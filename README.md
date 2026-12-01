@@ -10,6 +10,11 @@ A browser-based 3D one-on-one basketball game prototype.
 - Shooting, layups/dunks, blocks, steals, rebounds, and dribble moves
 - All 55 supplied players have individual appearance presets (skin tone, hair, facial hair, height, and build)
 - Articulated procedural player rigs with separate shoulder, elbow, hip, and knee pivots for more natural movement and action poses
+- Blended Three.js AnimationMixer clips for idle, running, dribbling, crossover, between-the-legs, behind-the-back, spin, in-and-out, reverse dribble, drive, jump shot, layup, dunk, block, and stumble
+- Ball position follows the active hand during possession; shot scoring uses a narrow rim-opening check with rim and backboard collision response
+- Acceleration and braking on player movement, plus a ball-aware camera that gently reframes airborne shots and close finishes
+- Subtle desktop bloom with mobile post-processing disabled to reduce rendering cost
+- Player geometry, materials, and canvas textures are disposed on match restart to limit GPU memory buildup
 - Refined jerseys, trim, shorts, wrist details, layered basketball shoes, and front/back jersey markings
 - Procedural hardwood parquet texture, center-court branding, detailed basketball surface, arena banner, tiered seating, and instanced crowd silhouettes
 - Soft player contact shadows and higher-resolution directional shadows on desktop
