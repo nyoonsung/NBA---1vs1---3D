@@ -491,8 +491,20 @@ function makePlayer(playerData, isUser) {
   const numberCanvas=document.createElement('canvas');numberCanvas.width=128;numberCanvas.height=128;
   const ctx=numberCanvas.getContext('2d');ctx.fillStyle='#fff';ctx.font='900 74px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(look.number??'0'),64,66);
   const numberTex=new THREE.CanvasTexture(numberCanvas);
-  const number=new THREE.Mesh(new THREE.PlaneGeometry(.3,.34),new THREE.MeshBasicMaterial({map:numberTex,transparent:true,depthWrite:false}));
+  const numberGeometry=new THREE.PlaneGeometry(.3,.34);
+  const numberMaterial=new THREE.MeshBasicMaterial({map:numberTex,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+  const number=new THREE.Mesh(numberGeometry,numberMaterial);
   number.position.set(0,1.35,.37);group.add(number);
+  const backNumber=new THREE.Mesh(numberGeometry,numberMaterial);
+  backNumber.position.set(0,1.35,-.285);backNumber.rotation.y=Math.PI;group.add(backNumber);
+
+  const nameCanvas=document.createElement('canvas');nameCanvas.width=512;nameCanvas.height=64;
+  const nameCtx=nameCanvas.getContext('2d');
+  nameCtx.fillStyle='#fff';nameCtx.font='900 27px Arial';nameCtx.textAlign='center';nameCtx.textBaseline='middle';
+  nameCtx.fillText(playerData.name.toUpperCase(),256,32,490);
+  const nameTexture=new THREE.CanvasTexture(nameCanvas);
+  const namePlate=new THREE.Mesh(new THREE.PlaneGeometry(.56,.075),new THREE.MeshBasicMaterial({map:nameTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+  namePlate.position.set(0,1.64,-.286);namePlate.rotation.y=Math.PI;group.add(namePlate);
   const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
   group.scale.set(build[0],build[1]*playerHeight,build[2]);
   scene.add(group);
