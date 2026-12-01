@@ -1,8 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&display=swap');
-:root{font-family:'DM Sans',Arial,sans-serif;color:#f7fbff;background:#91d4e6;font-synthesis:none;text-rendering:optimizeLegibility;--orange:#ff7a3d;--gold:#ffd27e;--cyan:#73e4ef;--navy:#102236;--teal:#2bb6bd}
+:root{font-family:'DM Sans',Arial,sans-serif;color:#f7fbff;background:#101c32;font-synthesis:none;text-rendering:optimizeLegibility;--orange:#ff7a3d;--gold:#ffd27e;--cyan:#73e4ef;--navy:#102236;--teal:#2bb6bd}
 *{box-sizing:border-box}
 html,body,#app{margin:0;width:100%;height:100%;overflow:hidden}
-body{background:#91d4e6}
+body{background:#101c32}
 button,select{font:inherit}
 button{cursor:pointer}
 #game-root{position:absolute;inset:0}

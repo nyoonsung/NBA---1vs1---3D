@@ -433,8 +433,8 @@ document.querySelectorAll('[data-mode]').forEach(button=>{
 });
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x7fb9c8);
-scene.fog = new THREE.Fog(0x7fb9c8, 44, 96);
+scene.background = new THREE.Color(0x39525b);
+scene.fog = new THREE.Fog(0x39525b, 44, 96);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(0, 5.25, 12.45);
 camera.lookAt(0, 1.25, -2.0);
@@ -2341,9 +2341,11 @@ function beginCharge() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held'||game.charging)return;
   game.charging=true;
   game.chargeDuration=getShotChargeDuration(user.data);
-  game.chargeStart=performance.now()/1000;game.chargeValue=0;
-  $('shot-meter').classList.remove('hidden');
+  game.chargeStart=performance.now()/1000;
+  game.chargeValue=0;
+  $('meter-fill').style.width='0%';
   $('meter-grade').textContent='HOLD';
+  $('shot-meter').classList.remove('hidden');
 }
 function releaseShot(type='jump') {
   if(!game.charging||!user)return;
@@ -3249,3 +3251,7 @@ window.addEventListener('resize',()=>{
 
 setStatus('CHOOSE YOUR PLAYER','SELECT YOUR PLAYER · TIP OFF');
 updateScoreboard();
+
+// Bootstrap the render + simulation loop once after scene and input setup.
+let lastFrame=performance.now();
+requestAnimationFrame(updateFrame);

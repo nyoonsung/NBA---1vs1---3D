@@ -88,3 +88,33 @@ test('score impacts create a reusable expanding hoop shockwave and stronger net 
   assert.ok(source.includes('const SCORE_PARTICLE_COUNT=48'));
   assert.ok(css.includes('@keyframes scoreHalo'));
 });
+
+
+test('render and simulation loop is bootstrapped once after scene and input setup', () => {
+  const start=source.indexOf('function updateFrame(now) {');
+  const end=source.indexOf('\nfunction pauseGame()',start);
+  const bootstrap=source.lastIndexOf('requestAnimationFrame(updateFrame);');
+  assert.ok(start>=0&&end>start);
+  assert.ok(source.includes('let lastFrame=performance.now();'));
+  assert.ok(bootstrap>end,'initial RAF call must be outside updateFrame, after its declaration');
+  assert.ok(source.slice(start,end).includes('requestAnimationFrame(updateFrame);'),
+    'each frame must schedule the next frame');
+});
+
+test('shot charge resets its visible meter before the frame loop fills it', () => {
+  const start=source.indexOf('function beginCharge()');
+  const end=source.indexOf('\nfunction releaseShot',start);
+  const charge=source.slice(start,end);
+  assert.ok(charge.includes("$('meter-fill').style.width='0%'"));
+  assert.ok(charge.includes("$('shot-meter').classList.remove('hidden')"));
+  const frameStart=source.indexOf('function updateFrame(now) {');
+  const frameEnd=source.indexOf('\nfunction pauseGame()',frameStart);
+  const frame=source.slice(frameStart,frameEnd);
+  assert.ok(frame.includes("$('meter-fill').style.width=(game.chargeValue*100)+'%'"));
+});
+
+test('blank-page fallback and arena atmosphere are no longer bright cyan', () => {
+  assert.ok(css.includes('background:#101c32'));
+  assert.ok(source.includes('new THREE.Color(0x39525b)'));
+  assert.ok(source.includes('new THREE.Fog(0x39525b, 44, 96)'));
+});
