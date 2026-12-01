@@ -51,6 +51,37 @@ const CURRY_LIKE_GUARDS = new Set([
   'Jordan Clarkson','Mikal Bridges'
 ]);
 
+const PLAYER_GEAR = {
+  'Stephen Curry':{armSleeve:'none',wristbands:'right',sockHeight:.27},
+  'Shai Gilgeous-Alexander':{armSleeve:'none',wristbands:'left',sockHeight:.3},
+  'Luka Dončić':{armSleeve:'none',wristbands:'none',sockHeight:.26},
+  'Kyrie Irving':{armSleeve:'right',wristbands:'both',sockHeight:.28},
+  'James Harden':{armSleeve:'right',wristbands:'left',sockHeight:.3},
+  'Derrick Rose':{armSleeve:'left',wristbands:'both',sockHeight:.27},
+  'Russell Westbrook':{armSleeve:'none',wristbands:'both',sockHeight:.28,headband:true},
+  'Dwyane Wade':{armSleeve:'left',wristbands:'right',sockHeight:.27},
+  'Klay Thompson':{armSleeve:'none',wristbands:'none',sockHeight:.25},
+  'Devin Booker':{armSleeve:'none',wristbands:'left',sockHeight:.27},
+  'Anthony Edwards':{armSleeve:'none',wristbands:'both',sockHeight:.28},
+  'Zach LaVine':{armSleeve:'none',wristbands:'left',sockHeight:.27},
+  'Ray Allen':{armSleeve:'none',wristbands:'none',sockHeight:.25},
+  'LeBron James':{armSleeve:'left',wristbands:'both',sockHeight:.3,headband:true},
+  'Kevin Durant':{armSleeve:'right',wristbands:'left',sockHeight:.3},
+  'Kawhi Leonard':{armSleeve:'none',wristbands:'both',sockHeight:.29},
+  'Jayson Tatum':{armSleeve:'none',wristbands:'left',sockHeight:.29},
+  'Jaylen Brown':{armSleeve:'none',wristbands:'both',sockHeight:.28},
+  'Jimmy Butler':{armSleeve:'left',wristbands:'right',sockHeight:.3},
+  'Mikal Bridges':{armSleeve:'left',wristbands:'right',sockHeight:.3},
+  'Giannis Antetokounmpo':{armSleeve:'none',wristbands:'both',sockHeight:.3},
+  'Draymond Green':{armSleeve:'none',wristbands:'both',sockHeight:.28},
+  'Victor Wembanyama':{armSleeve:'none',wristbands:'left',sockHeight:.32},
+  'Nikola Jokić':{armSleeve:'none',wristbands:'none',sockHeight:.26},
+  'Joel Embiid':{armSleeve:'none',wristbands:'both',sockHeight:.3},
+  'Anthony Davis':{armSleeve:'none',wristbands:'left',sockHeight:.3},
+  'Clint Capela':{armSleeve:'none',wristbands:'none',sockHeight:.3},
+  'Steven Adams':{armSleeve:'none',wristbands:'none',sockHeight:.28}
+};
+
 const PLAYER_JERSEY_NAMES = {
   'Shai Gilgeous-Alexander':'GILGEOUS-ALEXANDER',
   'Dennis Schröder':'SCHRODER','Manu Ginóbili':'GINOBILI',
@@ -82,11 +113,15 @@ const PLAYER_SHOT_CHARGE_SECONDS = {
 
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 
+export function getPlayerGearProfile(playerName) {
+  return {armSleeve:'none',wristbands:'none',sockHeight:.28,...(PLAYER_GEAR[playerName]||{})};
+}
+
 export function applyPlayerAppearance(playerName,baseLook) {
   const teamId=PLAYER_TEAMS[playerName]||'gsw';
   const curryFit=CURRY_LIKE_GUARDS.has(playerName);
   return {
-    ...baseLook,teamId,curryFit,
+    ...baseLook,...getPlayerGearProfile(playerName),teamId,curryFit,
     build:curryFit?'compact':baseLook.build,
     jerseyName:PLAYER_JERSEY_NAMES[playerName]||playerName.split(' ').at(-1).toUpperCase()
   };
