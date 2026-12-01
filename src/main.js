@@ -751,6 +751,7 @@ function closeSettings(){
   if(game.started&&!game.finished&&!settingsReturnPaused)game.paused=false;
 }
 $('settings-btn').addEventListener('click',openSettings);
+$('prestart-settings-btn').addEventListener('click',openSettings);
 $('close-settings').addEventListener('click',closeSettings);
 $('reset-bindings').addEventListener('click',()=>{
   keyBindings={...defaultBindings};activeBinding=null;saveBindings();showToast('DEFAULT KEYS RESTORED','#ffbd76');
