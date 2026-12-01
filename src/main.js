@@ -278,34 +278,225 @@ function makeSegment(parent, material, from, to, radiusA, radiusB=radiusA) {
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
   mesh.castShadow=true;parent.add(mesh);return mesh;
 }
+const PLAYER_LOOKS = {
+  'Stephen Curry':{skin:0xb98260,hair:'short-curl',beard:'short',build:'compact',height:1.00,number:30},
+  'Shai Gilgeous-Alexander':{skin:0x80583f,hair:'short-twist',beard:'short',build:'lean',height:1.04,number:2},
+  'Luka Dončić':{skin:0xd5a17c,hair:'short-brown',beard:'full',build:'stocky',height:1.04,number:77},
+  'Kyrie Irving':{skin:0x986747,hair:'short-curl',beard:'full',build:'lean',height:1.00,number:11,headband:true},
+  'James Harden':{skin:0x80563d,hair:'close',beard:'long',build:'power',height:1.02,number:13},
+  'Chris Paul':{skin:0x916748,hair:'close',beard:'goatee',build:'compact',height:.96,number:3},
+  'Derrick Rose':{skin:0x80563c,hair:'short-fade',beard:'goatee',build:'athletic',height:.98,number:1},
+  'Russell Westbrook':{skin:0x80573f,hair:'short-curl',beard:'short',build:'power',height:1.00,number:0,headband:true},
+  'Jamal Murray':{skin:0xa87554,hair:'short-curl',beard:'short',build:'athletic',height:1.00,number:27},
+  'Lonzo Ball':{skin:0x956748,hair:'curly-top',beard:'short',build:'lean',height:1.02,number:2},
+  'Dwyane Wade':{skin:0x754b36,hair:'close',beard:'short',build:'power',height:1.00,number:3},
+  'Manu Ginóbili':{skin:0xd1a07f,hair:'close',beard:'full',build:'lean',height:1.00,number:20},
+  'Klay Thompson':{skin:0xd2a17e,hair:'short-brown',beard:'stubble',build:'lean',height:1.02,number:11},
+  'Devin Booker':{skin:0x9a6b4c,hair:'short-fade',beard:'short',build:'athletic',height:1.00,number:1},
+  'Anthony Edwards':{skin:0x80543b,hair:'short-curl',beard:'short',build:'power',height:1.01,number:5},
+  'Zach LaVine':{skin:0x9c6d4f,hair:'short-fade',beard:'short',build:'athletic',height:1.02,number:8},
+  'DeMar DeRozan':{skin:0x724a35,hair:'close',beard:'short',build:'power',height:1.00,number:10},
+  'Ray Allen':{skin:0x80563d,hair:'bald',beard:'none',build:'athletic',height:1.00,number:34},
+  'Dennis Schröder':{skin:0x80543a,hair:'short-twist',beard:'goatee',build:'lean',height:.97,number:17},
+  'Seth Curry':{skin:0xb98260,hair:'short-curl',beard:'short',build:'lean',height:.98,number:30},
+  'Jordan Clarkson':{skin:0xb27d5c,hair:'long-wave',beard:'goatee',build:'athletic',height:.99,number:00},
+  'LeBron James':{skin:0x815438,hair:'bald',beard:'full',build:'power',height:1.04,number:23,headband:true},
+  'Kevin Durant':{skin:0x956747,hair:'close',beard:'goatee',build:'long-lean',height:1.13,number:7},
+  'Kawhi Leonard':{skin:0x80543a,hair:'short-braid',beard:'short',build:'power',height:1.03,number:2},
+  'Jayson Tatum':{skin:0x9d6e4f,hair:'short-curl',beard:'short',build:'athletic',height:1.04,number:0},
+  'Paul George':{skin:0x916243,hair:'short-fade',beard:'short',build:'lean',height:1.04,number:13},
+  'Jaylen Brown':{skin:0x805439,hair:'short-curl',beard:'short',build:'power',height:1.02,number:7},
+  'Jimmy Butler':{skin:0x80563d,hair:'short-fade',beard:'full',build:'power',height:1.01,number:22},
+  'Paul Pierce':{skin:0x82593f,hair:'short-fade',beard:'short',build:'stocky',height:1.00,number:34},
+  'Andrew Wiggins':{skin:0x956747,hair:'short-curl',beard:'short',build:'athletic',height:1.02,number:22},
+  'Mikal Bridges':{skin:0x80553a,hair:'short-curl',beard:'short',build:'lean',height:1.03,number:25},
+  'Dillon Brooks':{skin:0x9a6b4c,hair:'short-fade',beard:'short',build:'power',height:1.00,number:9},
+  'Gordon Hayward':{skin:0xd8ad8d,hair:'short-brown',beard:'stubble',build:'athletic',height:1.02,number:20},
+  'Giannis Antetokounmpo':{skin:0x80543a,hair:'short-curl',beard:'short',build:'giant-power',height:1.15,number:34},
+  'Karl Malone':{skin:0xb98260,hair:'short-brown',beard:'stubble',build:'giant-power',height:1.08,number:32},
+  'Dirk Nowitzki':{skin:0xdab18e,hair:'short-blond',beard:'stubble',build:'long-lean',height:1.14,number:41},
+  'Jaren Jackson Jr.':{skin:0x80543a,hair:'short-curl',beard:'short',build:'long-athletic',height:1.10,number:13},
+  'Zion Williamson':{skin:0x80543a,hair:'short-fade',beard:'short',build:'stocky-power',height:1.04,number:1},
+  'Blake Griffin':{skin:0xd5a17e,hair:'short-brown',beard:'full',build:'power',height:1.07,number:23},
+  'Dennis Rodman':{skin:0x80543a,hair:'colored-curl',beard:'none',build:'athletic',height:1.02,number:91,hairColor:0x38d66b},
+  'Lauri Markkanen':{skin:0xdab18e,hair:'short-blond',beard:'stubble',build:'long-lean',height:1.12,number:23},
+  'Draymond Green':{skin:0x80543a,hair:'short-fade',beard:'full',build:'stocky-power',height:1.02,number:23},
+  'Kyle Anderson':{skin:0x9a6a4a,hair:'short-fade',beard:'short',build:'stocky',height:1.04,number:1},
+  'Jonathan Kuminga':{skin:0x80543a,hair:'short-curl',beard:'goatee',build:'athletic',height:1.04,number:00},
+  'Victor Wembanyama':{skin:0x986747,hair:'high-curl',beard:'goatee',build:'ultra-tall-lean',height:1.25,number:1},
+  'Nikola Jokić':{skin:0xd7a986,hair:'short-brown',beard:'full',build:'giant-stocky',height:1.14,number:15},
+  'Joel Embiid':{skin:0x80543a,hair:'short-fade',beard:'full',build:'giant-power',height:1.12,number:21},
+  'Anthony Davis':{skin:0x80543a,hair:'short-curl',beard:'full',build:'long-power',height:1.12,number:3,unibrow:true},
+  'Hakeem Olajuwon':{skin:0x80543a,hair:'short-fade',beard:'stubble',build:'athletic',height:1.11,number:34},
+  'Pau Gasol':{skin:0xd5a17e,hair:'short-brown',beard:'full',build:'long-lean',height:1.12,number:16},
+  'Bam Adebayo':{skin:0x80543a,hair:'short-curl',beard:'short',build:'power',height:1.06,number:13},
+  'Ben Wallace':{skin:0x80543a,hair:'bald',beard:'goatee',build:'giant-power',height:1.07,number:3},
+  'Clint Capela':{skin:0x80543a,hair:'short-braid',beard:'short',build:'long-athletic',height:1.10,number:15},
+  'Jusuf Nurkić':{skin:0xd1a07f,hair:'short-brown',beard:'full',build:'giant-stocky',height:1.08,number:27},
+  'Steven Adams':{skin:0xd6b18e,hair:'long-wave',beard:'full',build:'giant-power',height:1.09,number:12}
+};
+
+function playerLook(playerData){
+  return PLAYER_LOOKS[playerData.name]||{
+    skin:0x986b50,hair:'short-fade',beard:'short',
+    build:playerData.position==='C'?'giant-power':playerData.position==='PF'?'power':'athletic',
+    height:playerData.position==='C'?1.1:playerData.position==='PF'?1.06:1,
+    number:playerData.position==='PG'?3:playerData.position==='SG'?8:playerData.position==='SF'?22:playerData.position==='PF'?23:15
+  };
+}
+function addFaceDetails(group,look,skinMat,hairMat){
+  const eyeWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.55});
+  const eyeDark=new THREE.MeshStandardMaterial({color:0x171513,roughness:.55});
+  const featureMat=new THREE.MeshStandardMaterial({color:0x3a2119,roughness:.9});
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),eyeWhite);
+  const eyeR=eyeL.clone();
+  eyeL.position.set(-.078,1.995,.198);eyeR.position.set(.078,1.995,.198);
+  group.add(eyeL,eyeR);
+  for(const x of [-.078,.078]){
+    const pupil=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),eyeDark);
+    pupil.position.set(x,1.993,.221);group.add(pupil);
+  }
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),skinMat);
+  nose.scale.set(.72,1.1,.85);nose.position.set(0,1.945,.212);group.add(nose);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.075,.012,.012),featureMat);
+  mouth.position.set(0,1.895,.205);group.add(mouth);
+  for(const x of [-.078,.078]){
+    const brow=new THREE.Mesh(new THREE.BoxGeometry(.062,.012,.014),hairMat);
+    brow.position.set(x,2.04,.202);group.add(brow);
+    const ear=new THREE.Mesh(new THREE.SphereGeometry(.044,10,8),skinMat);
+    ear.scale.set(.65,1,.65);ear.position.set(x*2.85,1.96,0);group.add(ear);
+  }
+  if(look.unibrow){
+    const brow=new THREE.Mesh(new THREE.BoxGeometry(.18,.018,.018),hairMat);
+    brow.position.set(0,2.043,.205);group.add(brow);
+  }
+  if(look.beard&&look.beard!=='none'){
+    const beardColor=look.hairColor||0x211a17;
+    const beardMat=new THREE.MeshStandardMaterial({color:beardColor,roughness:1});
+    if(look.beard==='full'||look.beard==='long'){
+      const beard=new THREE.Mesh(new THREE.SphereGeometry(.17,14,10),beardMat);
+      beard.scale.set(.92,.55,.62);beard.position.set(0,1.868,.117);group.add(beard);
+    }else if(look.beard==='goatee'){
+      const beard=new THREE.Mesh(new THREE.SphereGeometry(.105,12,8),beardMat);
+      beard.scale.set(.85,.5,.55);beard.position.set(0,1.86,.16);group.add(beard);
+    }else if(look.beard==='short'||look.beard==='stubble'){
+      const beard=new THREE.Mesh(new THREE.SphereGeometry(.155,12,8),beardMat);
+      beard.scale.set(.9,.36,.5);beard.position.set(0,1.875,.145);group.add(beard);
+    }
+    if(look.beard!=='goatee'){
+      const moustache=new THREE.Mesh(new THREE.SphereGeometry(.068,10,7),beardMat);
+      moustache.scale.set(1,.38,.36);moustache.position.set(0,1.925,.198);group.add(moustache);
+    }
+  }
+}
+function addHairStyle(group,look,hairMat){
+  const style=look.hair||'short-fade';
+  if(style==='bald')return;
+  if(style==='long-wave'){
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.236,16,10,0,Math.PI*2,0,Math.PI*.58),hairMat);
+    cap.position.set(0,2.045,-.005);group.add(cap);
+    for(const side of [-1,1]){
+      const tail=new THREE.Mesh(new THREE.CapsuleGeometry(.048,.28,4,7),hairMat);
+      tail.position.set(side*.17,1.91,-.105);tail.rotation.z=side*.18;group.add(tail);
+    }
+    return;
+  }
+  if(style==='short-braid'){
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.236,16,10,0,Math.PI*2,0,Math.PI*.48),hairMat);
+    cap.position.y=2.045;group.add(cap);
+    for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+      const braid=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.19,3,5),hairMat);
+      braid.position.set(-.15+col*.1,2.04,-.02-row*.055);braid.rotation.z=(col-1.5)*.09;group.add(braid);
+    }
+    return;
+  }
+  if(style==='high-curl'||style==='colored-curl'){
+    const afro=new THREE.Mesh(new THREE.SphereGeometry(style==='high-curl'?.265:.25,18,12),hairMat);
+    afro.scale.set(1,.84,1);afro.position.set(0,2.11,-.005);group.add(afro);
+    if(style==='high-curl'){
+      const top=new THREE.Mesh(new THREE.SphereGeometry(.13,12,8),hairMat);
+      top.scale.set(1,.8,1);top.position.set(0,2.27,-.005);group.add(top);
+    }
+    return;
+  }
+  if(style==='short-curl'||style==='curly-top'||style==='short-twist'){
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.238,16,10,0,Math.PI*2,0,Math.PI*.52),hairMat);
+    cap.position.y=2.045;group.add(cap);
+    const count=style==='short-twist'?13:style==='curly-top'?16:11;
+    for(let i=0;i<count;i++){
+      const angle=(i/count)*Math.PI*2;
+      const radius=style==='curly-top'?.15:.18;
+      const curl=new THREE.Mesh(new THREE.SphereGeometry(style==='short-twist'?.036:.042,8,6),hairMat);
+      curl.position.set(Math.cos(angle)*radius,2.12+(i%3)*.012,Math.sin(angle)*radius);
+      group.add(curl);
+    }
+    return;
+  }
+  const cap=new THREE.Mesh(new THREE.SphereGeometry(.232,16,10,0,Math.PI*2,0,Math.PI*.5),hairMat);
+  cap.position.y=2.045;group.add(cap);
+  if(style==='short-blond'){
+    const front=new THREE.Mesh(new THREE.SphereGeometry(.105,10,7),hairMat);
+    front.scale.set(1,.36,.65);front.position.set(0,2.12,.145);group.add(front);
+  }
+}
 function makePlayer(playerData, isUser) {
   const group=new THREE.Group();
+  const look=playerLook(playerData);
   const jersey=new THREE.MeshStandardMaterial({color:isUser?0x2674af:(jerseyColors[playerData.position]||0x984d35),roughness:.68});
   const shorts=new THREE.MeshStandardMaterial({color:isUser?0x16365f:0x222a3b,roughness:.78});
-  const skin=new THREE.MeshStandardMaterial({color:0x986b50,roughness:.88});
+  const skin=new THREE.MeshStandardMaterial({color:look.skin,roughness:.88});
+  const hairMat=new THREE.MeshStandardMaterial({color:look.hairColor||0x211a17,roughness:1});
   const shoe=new THREE.MeshStandardMaterial({color:0x151a22,roughness:.55});
   const trim=new THREE.MeshStandardMaterial({color:0xf3f3ec,roughness:.5});
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.64,5,10),jersey);
+  const build={
+    compact:[.94,.98,.94],lean:[.94,1.02,.93],athletic:[1,1.02,1],
+    power:[1.12,1.03,1.04],stocky:[1.12,1,1.08],
+    'stocky-power':[1.18,1.04,1.1],'giant-power':[1.2,1.12,1.12],
+    'giant-stocky':[1.23,1.1,1.17],'long-lean':[.94,1.14,.94],
+    'long-athletic':[1.02,1.11,1],'long-power':[1.12,1.12,1.05],
+    'ultra-tall-lean':[.89,1.23,.91]
+  }[look.build]||[1,1,1];
+  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.64,5,12),jersey);
   torso.position.y=1.32;torso.castShadow=true;group.add(torso);
-  const chest=new THREE.Mesh(new THREE.BoxGeometry(.65,.15,.16),trim);chest.position.set(0,1.25,.28);group.add(chest);
-  const shortsMesh=new THREE.Mesh(new THREE.BoxGeometry(.64,.38,.39),shorts);shortsMesh.position.y=.84;shortsMesh.castShadow=true;group.add(shortsMesh);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.225,16,12),skin);head.position.y=1.98;head.castShadow=true;group.add(head);
-  const hair=new THREE.Mesh(new THREE.SphereGeometry(.23,14,9,0,Math.PI*2,0,Math.PI*.48),new THREE.MeshStandardMaterial({color:0x26201d,roughness:1}));hair.position.y=2.05;group.add(hair);
+  const chest=new THREE.Mesh(new THREE.BoxGeometry(.65,.15,.16),trim);
+  chest.position.set(0,1.25,.28);group.add(chest);
+  const sideStripeMat=new THREE.MeshStandardMaterial({color:isUser?0x8fd8f0:0xf1bc80,roughness:.65});
+  for(const side of [-1,1]){
+    const stripe=new THREE.Mesh(new THREE.BoxGeometry(.035,.72,.19),sideStripeMat);
+    stripe.position.set(side*.32,1.29,.02);group.add(stripe);
+  }
+  const shortsMesh=new THREE.Mesh(new THREE.BoxGeometry(.64,.38,.39),shorts);
+  shortsMesh.position.y=.84;shortsMesh.castShadow=true;group.add(shortsMesh);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.225,18,14),skin);
+  head.scale.set(.95,1.04,.96);head.position.y=1.98;head.castShadow=true;group.add(head);
+  const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.13,.2,12),skin);
+  neck.position.y=1.76;group.add(neck);
+  addHairStyle(group,look,hairMat);
+  addFaceDetails(group,look,skin,hairMat);
+  if(look.headband){
+    const band=new THREE.Mesh(new THREE.TorusGeometry(.216,.027,8,32),new THREE.MeshStandardMaterial({color:0xf1eee8,roughness:.72}));
+    band.rotation.x=Math.PI/2;band.position.set(0,2.055,0);band.scale.set(1,1,.96);group.add(band);
+  }
   const armL=makeSegment(group,skin,[-.38,1.56,0],[-.59,.99,-.02],.105,.075);
   const armR=makeSegment(group,skin,[.38,1.56,0],[.59,.99,-.02],.105,.075);
   const legL=makeSegment(group,skin,[-.19,.72,0],[-.22,.14,0],.12,.085);
   const legR=makeSegment(group,skin,[.19,.72,0],[.22,.14,0],.12,.085);
   const shoeL=new THREE.Mesh(new THREE.BoxGeometry(.23,.13,.36),shoe);shoeL.position.set(-.22,.1,-.07);group.add(shoeL);
   const shoeR=new THREE.Mesh(new THREE.BoxGeometry(.23,.13,.36),shoe);shoeR.position.set(.22,.1,-.07);group.add(shoeR);
+  const wristMat=new THREE.MeshStandardMaterial({color:look.headband?0xf2eee6:0x222a35,roughness:.7});
+  for(const side of [-1,1]){
+    const wrist=new THREE.Mesh(new THREE.CylinderGeometry(.082,.082,.08,10),wristMat);
+    wrist.rotation.z=Math.PI/2;wrist.position.set(side*.56,1.02,-.01);group.add(wrist);
+  }
   const numberCanvas=document.createElement('canvas');numberCanvas.width=128;numberCanvas.height=128;
-  const ctx=numberCanvas.getContext('2d');ctx.fillStyle='#fff';ctx.font='900 74px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(isUser?'30':'2',64,66);
+  const ctx=numberCanvas.getContext('2d');ctx.fillStyle='#fff';ctx.font='900 74px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(look.number??'0'),64,66);
   const numberTex=new THREE.CanvasTexture(numberCanvas);
   const number=new THREE.Mesh(new THREE.PlaneGeometry(.3,.34),new THREE.MeshBasicMaterial({map:numberTex,transparent:true,depthWrite:false}));
   number.position.set(0,1.35,.37);group.add(number);
-  const scale=playerData.position==='C'?1.12:playerData.position==='PF'?1.06:playerData.position==='PG'?.96:1;
-  group.scale.setScalar(scale);
+  const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
+  group.scale.set(build[0],build[1]*playerHeight,build[2]);
   scene.add(group);
-  return {data:playerData,group,armL,armR,legL,legR,torso,head,shoeL,shoeR,isUser,x:0,z:0,vy:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,action:'idle',actionTime:0,buffUntil:0,buffStat:'',buffAmount:0,signatureReady:true,signatureCooldown:0,stealCooldown:0,blockCooldown:0,skillCooldown:0,skillName:'',skillTimer:0,attackFacing:0};
+  return {data:playerData,look,group,armL,armR,legL,legR,torso,head,shoeL,shoeR,isUser,x:0,z:0,vy:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,action:'idle',actionTime:0,buffUntil:0,buffStat:'',buffAmount:0,signatureReady:true,signatureCooldown:0,stealCooldown:0,blockCooldown:0,skillCooldown:0,skillName:'',skillTimer:0,attackFacing:0};
 }
 
 let user=null,cpu=null;
