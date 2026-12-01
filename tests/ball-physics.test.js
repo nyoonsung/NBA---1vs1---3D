@@ -153,32 +153,32 @@ test('out-of-bounds restart awards the opposite team from the last touch',()=>{
 test('game uses faster shared movement values for user, CPU and support players',async()=>{
   const fs=await import('node:fs');
   const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.match(source,/PLAYER_MOVE_SPEED=3\\.8/);
-  assert.match(source,/PLAYER_SPRINT_SPEED=7\\.25/);
-  assert.match(source,/CPU_MOVE_SPEED=4\\.25/);
-  assert.match(source,/TEAMMATE_MOVE_SPEED=3\\.8/);
-  assert.match(source,/DRIVE_BURST_SPEED=5\\.1/);
+  assert.ok(source.includes('PLAYER_MOVE_SPEED=3.8'));
+  assert.ok(source.includes('PLAYER_SPRINT_SPEED=7.25'));
+  assert.ok(source.includes('CPU_MOVE_SPEED=4.25'));
+  assert.ok(source.includes('TEAMMATE_MOVE_SPEED=3.8'));
+  assert.ok(source.includes('DRIVE_BURST_SPEED=5.1'));
 });
 test('ball visuals use visible tube seams and stronger spin during shots',async()=>{
   const fs=await import('node:fs');
   const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.match(source,/new THREE\\.TubeGeometry\\(path,128,\\.0046,7,true\\)/);
-  assert.match(source,/ballAngularVelocity\\.set\\(-18/);
-  assert.match(source,/ballAngularVelocity\\.set\\(-17\\.5/);
+  assert.ok(source.includes('new THREE.TubeGeometry(path,128,.0046,7,true)'));
+  assert.ok(source.includes('ballAngularVelocity.set(-18'));
+  assert.ok(source.includes('ballAngularVelocity.set(-17.5'));
 });
 test('player restart uses last-touch possession after the ball leaves court',async()=>{
   const fs=await import('node:fs');
   const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.match(source,/getOutOfBoundsRestartTeam\\(game\\.lastTouchTeam\\)/);
-  assert.match(source,/resetForCheck\\(restartTeam\\)/);
-  assert.match(source,/lastTouchTeam:'user'/);
+  assert.ok(source.includes('getOutOfBoundsRestartTeam(game.lastTouchTeam)'));
+  assert.ok(source.includes('resetForCheck(restartTeam)'));
+  assert.ok(source.includes("lastTouchTeam:'user'"));
 });
 test('rigged player uniform has fabric, trim, split shorts and detailed sneakers',async()=>{
   const fs=await import('node:fs');
   const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.match(source,/createUniformFabricTexture/);
-  assert.match(source,/chestBadgeCore/);
-  assert.match(source,/hemRing/);
-  assert.match(source,/laceBar/);
-  assert.match(source,/wristBand/);
+  assert.ok(source.includes('createUniformFabricTexture'));
+  assert.ok(source.includes('chestBadgeCore'));
+  assert.ok(source.includes('hemRing'));
+  assert.ok(source.includes('laceBar'));
+  assert.ok(source.includes('wristBand'));
 });
