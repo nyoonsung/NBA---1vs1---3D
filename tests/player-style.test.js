@@ -61,3 +61,25 @@ test('unlisted players use a stats-based fallback timing', () => {
   const center=getShotChargeDuration({name:'Custom Center',position:'C',stats:{shooting:60,handle:50}});
   assert.ok(guard<center);
 });
+
+test('gear is individualized instead of forcing every player into the same sleeve and wristband', async () => {
+  const { getPlayerGearProfile } = await import('../src/player-style.js');
+  const curry=getPlayerGearProfile('Stephen Curry');
+  const kyrie=getPlayerGearProfile('Kyrie Irving');
+  const klay=getPlayerGearProfile('Klay Thompson');
+  assert.notEqual(curry.wristbands,klay.wristbands);
+  assert.equal(kyrie.armSleeve,'right');
+  assert.equal(klay.armSleeve,'none');
+  assert.equal(curry.armSleeve,'none');
+  assert.notEqual(curry.sockHeight,klay.sockHeight);
+});
+
+test('every roster player receives a valid individual equipment profile', async () => {
+  const { playerTeamAssignments,getPlayerGearProfile } = await import('../src/player-style.js');
+  for(const name of Object.keys(playerTeamAssignments)){
+    const gear=getPlayerGearProfile(name);
+    assert.ok(['left','right','none'].includes(gear.armSleeve),name);
+    assert.ok(['left','right','both','none'].includes(gear.wristbands),name);
+    assert.ok(gear.sockHeight>=.24&&gear.sockHeight<=.34,name);
+  }
+});

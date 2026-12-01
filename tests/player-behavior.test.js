@@ -71,3 +71,22 @@ test('CPU chooses between pass, shot, finish, dribble and attack by game context
   assert.equal(chooseCpuOffenseIntent({distanceToHoop:4.4,defenderDistance:.8,handle:95,dribbleReady:true}),'dribble');
   assert.equal(chooseCpuOffenseIntent({distanceToHoop:5.8,defenderDistance:1.5,drive:80}),'attack');
 });
+
+test('all named roster players have dedicated shot and locomotion style mappings', async () => {
+  const { playerTeamAssignments } = await import('../src/player-style.js');
+  const { playerShotStyleAssignments,playerMotionStyleAssignments } = await import('../src/player-behavior.js');
+  const names=Object.keys(playerTeamAssignments);
+  assert.deepEqual(names.filter(name=>!playerShotStyleAssignments[name]),[]);
+  assert.deepEqual(names.filter(name=>!playerMotionStyleAssignments[name]),[]);
+});
+
+test('per-player shot forms stay finite throughout the entire release animation', () => {
+  const names=['Stephen Curry','Klay Thompson','Luka Dončić','Kevin Durant','Hakeem Olajuwon','Nikola Jokić'];
+  for(const name of names){
+    const form=getPlayerShotForm(name,'PG',{shooting:88});
+    for(const t of [0,.15,.35,.55,.78,1]){
+      const pose=evaluateShotPose(form,t);
+      assert.ok(Object.values(pose).every(Number.isFinite),name+' at '+t);
+    }
+  }
+});

@@ -83,7 +83,7 @@ export function getPlayerShotForm(name,position='PG',stats={}) {
   const style=PLAYER_SHOT_STYLES[name]||FALLBACK_SHOT_BY_POSITION[position]||'fluid';
   const base=SHOT_ARCHETYPES[style];
   const hash=hashName(name);
-  const variation=((hash% nine())-4)*.72;
+  const variation=((hash%9)-4)*.72;
   const shooting=clamp(stats.shooting??75,40,100);
   const abilityBias=(shooting-75)*.035;
   return {
@@ -98,7 +98,8 @@ export function getPlayerShotForm(name,position='PG',stats={}) {
     releaseWindow:.78
   };
 }
-function nine(){return 9;}
+export const playerShotStyleAssignments=PLAYER_SHOT_STYLES;
+export const playerMotionStyleAssignments=PLAYER_MOTION_STYLES;
 
 export function evaluateShotPose(form,progress) {
   const t=clamp(progress,0,1);

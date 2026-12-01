@@ -1764,6 +1764,7 @@ function makePlayer(playerData,isUser) {
   player.motionProfile=getPlayerMotionProfile(playerData.name,playerData.position,playerData.stats);
   player.gear=getPlayerGearProfile(playerData.name);
   player.shotPose=null;player.aiBurst=null;player.aiMoveCooldown=0;player.aiBlockCooldown=0;
+  player.aiLaneChoice=null;player.aiLaneUntil=0;
   return player;
 }
 
@@ -1816,8 +1817,12 @@ function setPlayerPosition(player,x,z) {
 }
 function resetForCheck(scorer='user') {
   game.carrier=scorer;game.lastTouchTeam=scorer;game.ballState='held';game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;game.passTarget=null;game.passTimer=0;
-  if(user){user.vx=0;user.vz=0;user.dribbleMove=null;}
-  if(cpu){cpu.vx=0;cpu.vz=0;cpu.dribbleMove=null;cpu.aiBurst=null;cpu.shotPose=null;}
+  matchPlayers.forEach((player)=>{
+    player.vx=0;player.vz=0;player.moveX=0;player.moveZ=0;
+    player.dribbleMove=null;player.aiBurst=null;player.shotPose=null;
+    player.action='idle';player.actionTime=0;player.isSprinting=false;
+    if(player===cpu){player.aiLaneChoice=null;player.aiLaneUntil=0;player.aiMoveCooldown=game.clock+.55;}
+  });
   if(selectedMode==='3v3'){
     if(scorer==='user'){
       setPlayerPosition(user,0,0.65);setPlayerPosition(cpu,0,-0.85);
@@ -2091,10 +2096,14 @@ function updateTeamAI(dt) {
     });
   };
   const setDefensiveSpots=(defenders,attackers,handler)=>{
+    const unmarked=attackers.filter(p=>p!==handler);
     defenders.forEach(player=>{
-      const mark=attackers.filter(p=>p!==handler).sort((a,b)=>
-        Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z)
-      )[0]||handler;
+      let mark=handler,bestIndex=-1,bestDistance=Infinity;
+      unmarked.forEach((candidate,index)=>{
+        const distance=Math.hypot(candidate.x-player.x,candidate.z-player.z);
+        if(distance<bestDistance){bestDistance=distance;bestIndex=index;mark=candidate;}
+      });
+      if(bestIndex>=0)unmarked.splice(bestIndex,1);
       const dx=mark.x,dz=mark.z+6.35,length=Math.hypot(dx,dz)||1;
       moveSupportPlayer(player,mark.x-dx/length*.82,mark.z-dz/length*.82,dt);
     });
@@ -2296,6 +2305,7 @@ function startCpuDribble(name,direction=0) {
   };
   cpu.aiMoveCooldown=game.clock+2.15;cpu.action='dribble';cpu.actionTime=duration;
   cpu.skillName=name;cpu.targetYaw=endYaw;cpu.isSprinting=false;
+  cpu.aiBurst.startHand=hand;cpu.aiBurst.handSwapped=false;
   return true;
 }
 function advanceCpuBurst(dt) {
@@ -2303,6 +2313,9 @@ function advanceCpuBurst(dt) {
   if(!move)return false;
   move.elapsed=Math.min(move.duration,move.elapsed+dt);
   const t=clamp(move.elapsed/move.duration,0,1),eased=t*t*(3-2*t);
+  if(t>=.5&&!move.handSwapped){
+    cpu.dribbleHand=-(move.startHand||-1);move.handSwapped=true;
+  }
   setPlayerPosition(cpu,move.startX+move.dx*eased,move.startZ+move.dz*eased);
   cpu.moveX=move.dx/move.duration;cpu.moveZ=move.dz/move.duration;
   cpu.vx=cpu.moveX;cpu.vz=cpu.moveZ;
@@ -2369,10 +2382,10 @@ function cpuThink(dt) {
       distanceToHoop,defenderDistance,shooting:getEffectiveStat(cpu,'shooting'),
       drive:getEffectiveStat(cpu,'drive'),handle:getEffectiveStat(cpu,'handle'),
       dunk:getEffectiveStat(cpu,'dunk'),shotClock:game.shotClock,
-      openPassScore:bestPass?.score??-Infinity,threeVThree:selectedMode==='3v3',
-      dribbleReady:cpu.aiMoveCooldown<=game.clock
+      openPassScore:game.clock>=game.cpuPassCooldown?(bestPass?.score??-Infinity):-Infinity,
+      threeVThree:selectedMode==='3v3',dribbleReady:cpu.aiMoveCooldown<=game.clock
     });
-    if(intent==='pass'&&bestPass?.player){
+    if(intent==='pass'&&bestPass?.player&&game.clock>=game.cpuPassCooldown){
       game.cpuPassCooldown=game.clock+2.4;beginTeamPass('cpu',cpu,bestPass.player);return;
     }
     if((intent==='shoot'||intent==='layup'||intent==='dunk')&&game.aiShotCooldown<=game.clock){
@@ -2382,8 +2395,11 @@ function cpuThink(dt) {
       const direction=cpu.x>=nearest.player.x?1:-1;
       if(startCpuDribble('cross',direction))return;
     }
-    const lane=chooseAttackLane(cpu,defenders,{x:0,z:-6.35});
-    targetX=lane.x;targetZ=lane.z;
+    if(!cpu.aiLaneChoice||game.clock>=cpu.aiLaneUntil){
+      cpu.aiLaneChoice=chooseAttackLane(cpu,defenders,{x:0,z:-6.35});
+      cpu.aiLaneUntil=game.clock+1.05;
+    }
+    targetX=cpu.aiLaneChoice.x;targetZ=cpu.aiLaneChoice.z;
     if(intent==='drive'&&distanceToHoop<3.1){
       targetX=lerp(cpu.x,0,dt*2.4);targetZ=lerp(cpu.z,-5.15,dt*2.4);
     }
@@ -2843,7 +2859,7 @@ function updateCamera(dt) {
   if(!user)return;
   const ballInAir=game.started&&game.ballState==='flight';
   const closeFinish=game.started&&(
-    (['dunk','layup','shoot'].includes(user.action)&&user.actionTime>.18)||
+    (['dunk','layup','shoot','jump'].includes(user.action)&&user.actionTime>.18)||
     (['dunk','layup','shoot'].includes(cpu.action)&&cpu.actionTime>.18)
   );
   const wideMode=selectedMode==='3v3';
