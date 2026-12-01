@@ -299,7 +299,7 @@ const PLAYER_LOOKS = {
   'Ray Allen':{skin:0x80563d,hair:'bald',beard:'none',build:'athletic',height:1.00,number:34},
   'Dennis Schröder':{skin:0x80543a,hair:'short-twist',beard:'goatee',build:'lean',height:.97,number:17},
   'Seth Curry':{skin:0xb98260,hair:'short-curl',beard:'short',build:'lean',height:.98,number:30},
-  'Jordan Clarkson':{skin:0xb27d5c,hair:'long-wave',beard:'goatee',build:'athletic',height:.99,number:00},
+  'Jordan Clarkson':{skin:0xb27d5c,hair:'long-wave',beard:'goatee',build:'athletic',height:.99,number:0},
   'LeBron James':{skin:0x815438,hair:'bald',beard:'full',build:'power',height:1.04,number:23,headband:true},
   'Kevin Durant':{skin:0x956747,hair:'close',beard:'goatee',build:'long-lean',height:1.13,number:7},
   'Kawhi Leonard':{skin:0x80543a,hair:'short-braid',beard:'short',build:'power',height:1.03,number:2},
