@@ -40,7 +40,7 @@ test('shot camera zoom transitions toward the hoop and baseline camera is closer
   const camera=source.slice(start,end);
   assert.ok(camera.includes('const zoomTarget=ballInAir?1.12:closeFinish?1.28:0'));
   assert.ok(camera.includes('game.cameraZoom=lerp'));
-  assert.ok(camera.includes('wideMode?12.15'));
+  assert.ok(camera.includes('wideMode?14.35:12.15'));
 });
 
 test('score awards trigger score overlay, scoreboard pulse and reusable particles', () => {
