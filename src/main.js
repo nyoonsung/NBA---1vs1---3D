@@ -118,13 +118,264 @@ const signatureStat = (player) => {
   return ['handle', 18];
 };
 
+
+const SAVE_KEY = 'courtside-streetleague-save-v1';
+const STARTER_IDS = ['lonzo-ball','mikal-bridges','clint-capela'];
+const LEGENDARY_IDS = new Set([
+  'stephen-curry','shai-gilgeous-alexander','luka-doncic','kyrie-irving',
+  'lebron-james','kevin-durant','giannis-antetokounmpo','victor-wembanyama',
+  'nikola-jokic','hakeem-olajuwon'
+]);
+const rarityOf = (player) => LEGENDARY_IDS.has(player.id) ? 'LEGEND' : player.tier === 'SUPERSTAR' ? 'EPIC' : 'RARE';
+const defaultSave = () => ({
+  version: 1, coins: 2600, training: 4, wins: 0, matches: 0,
+  owned: {
+    'lonzo-ball': { level: 1, copies: 1 },
+    'mikal-bridges': { level: 1, copies: 1 },
+    'clint-capela': { level: 1, copies: 1 }
+  },
+  lineup: [...STARTER_IDS]
+});
+function loadPlayerSave() {
+  let stored = null;
+  try { stored = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch {}
+  if (!stored || typeof stored !== 'object') return defaultSave();
+  const save = {
+    ...defaultSave(),
+    ...stored,
+    owned: stored.owned && typeof stored.owned === 'object' ? { ...stored.owned } : {}
+  };
+  if (!Object.keys(save.owned).length) {
+    save.owned = { ...defaultSave().owned };
+    save.coins = Math.max(Number(save.coins) || 0, 1800);
+    save.training = Math.max(Number(save.training) || 0, 3);
+  }
+  for (const id of STARTER_IDS) {
+    if (!save.owned[id]) save.owned[id] = { level: 1, copies: 1 };
+  }
+  save.coins = Math.max(0, Number(save.coins) || 0);
+  save.training = Math.max(0, Number(save.training) || 0);
+  save.wins = Math.max(0, Number(save.wins) || 0);
+  save.matches = Math.max(0, Number(save.matches) || 0);
+  const validLineup = Array.isArray(save.lineup) ? save.lineup.filter((id, index, all) =>
+    save.owned[id] && all.indexOf(id) === index && roster.some(p => p.id === id)
+  ) : [];
+  save.lineup = [...validLineup, ...STARTER_IDS.filter(id => !validLineup.includes(id))].slice(0, 3);
+  return save;
+}
+let playerSave = loadPlayerSave();
+let selectedCardId = STARTER_IDS[0];
+let latestPackPulls = [];
+let selectedMode = '1v1';
+function persistPlayerSave() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(playerSave)); } catch (error) {
+    console.warn('Player save could not be stored in this browser.', error);
+  }
+}
+function ownedPlayers() {
+  return Object.keys(playerSave.owned)
+    .map(id => roster.find(player => player.id === id))
+    .filter(Boolean)
+    .sort((a,b) => {
+      const order = { LEGEND: 0, EPIC: 1, RARE: 2 };
+      return order[rarityOf(a)] - order[rarityOf(b)] || a.name.localeCompare(b.name);
+    });
+}
+function progressPlayerData(base) {
+  const record = playerSave.owned[base.id];
+  const level = Math.max(1, Math.min(10, Number(record?.level) || 1));
+  const increase = (level - 1) * 2;
+  const stats = Object.fromEntries(Object.entries(base.stats).map(([key,value]) =>
+    [key, Math.min(120, value + increase)]
+  ));
+  return { ...base, stats, progressionLevel: level };
+}
+function randomFrom(list) {
+  return list[Math.floor(Math.random() * list.length)] || roster[0];
+}
+function rollPlayerFromPack() {
+  const roll = Math.random();
+  const legendary = roster.filter(p => rarityOf(p) === 'LEGEND');
+  const epic = roster.filter(p => rarityOf(p) === 'EPIC');
+  const rare = roster.filter(p => rarityOf(p) === 'RARE');
+  if (roll < .06) return randomFrom(legendary);
+  if (roll < .34) return randomFrom(epic);
+  return randomFrom(rare);
+}
+function rarityStars(rarity) {
+  return rarity === 'LEGEND' ? '★★★★★' : rarity === 'EPIC' ? '★★★★' : '★★★';
+}
+function refreshOwnedPlayerSelects() {
+  const owned = ownedPlayers();
+  const previous = playerSelect.value;
+  playerSelect.innerHTML = '';
+  for (const player of owned) {
+    const option = document.createElement('option');
+    option.value = player.id;
+    option.textContent = player.name + ' · Lv.' + (playerSave.owned[player.id]?.level || 1);
+    playerSelect.appendChild(option);
+  }
+  playerSelect.value = owned.some(p => p.id === previous) ? previous : (playerSave.lineup[0] || owned[0]?.id);
+}
+function refreshTeamSlots() {
+  const slots = [ $('team-slot-1'), $('team-slot-2'), $('team-slot-3') ];
+  const owned = ownedPlayers();
+  slots.forEach((select,index) => {
+    if (!select) return;
+    const previous = playerSave.lineup[index] || STARTER_IDS[index];
+    select.innerHTML = '';
+    owned.forEach(player => {
+      const option = document.createElement('option');
+      option.value = player.id;
+      option.textContent = player.name + ' · Lv.' + (playerSave.owned[player.id]?.level || 1);
+      select.appendChild(option);
+    });
+    select.value = owned.some(p => p.id === previous) ? previous : (owned[index]?.id || owned[0]?.id);
+  });
+}
+function renderPackResults() {
+  const result = $('pack-results');
+  if (!result) return;
+  if (!latestPackPulls.length) {
+    result.innerHTML = '<div class="pack-empty">OPEN A BOX TO DISCOVER YOUR NEXT STARTER.</div>';
+    return;
+  }
+  result.innerHTML = latestPackPulls.map(({player,duplicate}) =>
+    '<div class="pull-result rarity-' + rarityOf(player).toLowerCase() + '">' +
+      '<span class="pull-stars">' + rarityStars(rarityOf(player)) + '</span>' +
+      '<strong>' + player.name + '</strong>' +
+      '<small>' + player.position + ' · ' + rarityOf(player) + (duplicate ? ' · DUPLICATE → TRAINING' : ' · NEW PLAYER') + '</small>' +
+    '</div>'
+  ).join('');
+}
+function renderSelectedCard() {
+  const panel = $('selected-card');
+  const upgradeButton = $('upgrade-player-btn');
+  if (!panel || !upgradeButton) return;
+  const player = roster.find(p => p.id === selectedCardId && playerSave.owned[p.id]);
+  if (!player) {
+    panel.innerHTML = '<div class="selected-empty">선수를 선택해.</div>';
+    upgradeButton.disabled = true;
+    return;
+  }
+  const record = playerSave.owned[player.id];
+  const level = Math.max(1, Number(record.level) || 1);
+  const rarity = rarityOf(player);
+  const nextCost = 350 + level * 250;
+  panel.innerHTML =
+    '<div class="selected-rarity rarity-' + rarity.toLowerCase() + '">' + rarity + ' PLAYER · ' + rarityStars(rarity) + '</div>' +
+    '<div class="selected-name">' + player.name + '</div>' +
+    '<div class="selected-meta">' + player.position + ' · ' + player.style + '</div>' +
+    '<div class="selected-level">LEVEL <strong>' + level + '</strong><span> / 10</span></div>' +
+    '<div class="level-track"><i style="width:' + (level * 10) + '%"></i></div>' +
+    '<div class="selected-stats">' +
+      '<span>SHOOT <b>' + Math.min(120,player.stats.shooting + (level-1)*2) + '</b></span>' +
+      '<span>HANDLE <b>' + Math.min(120,player.stats.handle + (level-1)*2) + '</b></span>' +
+      '<span>SPEED <b>' + Math.min(120,player.stats.speed + (level-1)*2) + '</b></span>' +
+      '<span>DEFENSE <b>' + Math.min(120,player.stats.defense + (level-1)*2) + '</b></span>' +
+    '</div>' +
+    '<div class="upgrade-cost">NEXT UPGRADE · ' + nextCost.toLocaleString() + ' COINS + 1 TRAINING</div>';
+  upgradeButton.textContent = level >= 10 ? 'MAX LEVEL REACHED' : 'UPGRADE PLAYER  ↗';
+  upgradeButton.disabled = level >= 10 || playerSave.coins < nextCost || playerSave.training < 1;
+}
+function renderCollection() {
+  const grid = $('collection-grid');
+  if (!grid) return;
+  $('collection-coins').textContent = playerSave.coins.toLocaleString();
+  $('collection-training').textContent = playerSave.training.toLocaleString();
+  $('collection-count').textContent = ownedPlayers().length + ' / ' + roster.length;
+  grid.innerHTML = ownedPlayers().map(player => {
+    const rarity = rarityOf(player);
+    const level = playerSave.owned[player.id]?.level || 1;
+    const selected = player.id === selectedCardId ? ' selected' : '';
+    return '<button class="collection-card rarity-' + rarity.toLowerCase() + selected + '" data-card-id="' + player.id + '">' +
+      '<span class="collection-card-stars">' + rarityStars(rarity) + '</span>' +
+      '<strong>' + player.name + '</strong>' +
+      '<small>' + player.position + ' · Lv.' + level + '</small>' +
+    '</button>';
+  }).join('');
+  renderPackResults();
+  renderSelectedCard();
+  refreshOwnedPlayerSelects();
+  refreshTeamSlots();
+  updatePickMeta();
+}
+function drawPlayerPack(amount) {
+  const cost = amount === 5 ? 2200 : 500;
+  if (playerSave.coins < cost) {
+    showToast('NOT ENOUGH COINS', '#ff9a7a');
+    return;
+  }
+  playerSave.coins -= cost;
+  latestPackPulls = [];
+  for (let i=0;i<amount;i++) {
+    const player = rollPlayerFromPack();
+    const duplicate = Boolean(playerSave.owned[player.id]);
+    if (duplicate) {
+      playerSave.owned[player.id].copies = (playerSave.owned[player.id].copies || 1) + 1;
+      playerSave.training += 1;
+      playerSave.coins += 100;
+    } else {
+      playerSave.owned[player.id] = { level: 1, copies: 1 };
+    }
+    latestPackPulls.push({player,duplicate});
+    selectedCardId = player.id;
+  }
+  persistPlayerSave();
+  renderCollection();
+  showToast(amount === 5 ? 'FIVE PLAYER PACK OPENED' : 'PLAYER PACK OPENED', '#ffd27e');
+}
+function upgradeSelectedPlayer() {
+  const player = roster.find(p => p.id === selectedCardId && playerSave.owned[p.id]);
+  if (!player) return;
+  const record = playerSave.owned[player.id];
+  const level = Math.max(1, Number(record.level) || 1);
+  if (level >= 10) return;
+  const cost = 350 + level * 250;
+  if (playerSave.coins < cost || playerSave.training < 1) {
+    showToast('NEED COINS + TRAINING', '#ff9a7a');
+    return;
+  }
+  playerSave.coins -= cost;
+  playerSave.training -= 1;
+  record.level = level + 1;
+  persistPlayerSave();
+  renderCollection();
+  showToast(player.name.toUpperCase() + ' · LEVEL ' + (level+1), '#8ee5c7');
+}
+function saveTeamLineup() {
+  const slots = [ $('team-slot-1'), $('team-slot-2'), $('team-slot-3') ];
+  const ids = slots.map(select => select?.value).filter(Boolean);
+  if (ids.length !== 3 || new Set(ids).size !== 3) {
+    showToast('CHOOSE THREE DIFFERENT PLAYERS', '#ff9a7a');
+    return;
+  }
+  if (ids.some(id => !playerSave.owned[id])) {
+    showToast('PLAYER NOT IN YOUR COLLECTION', '#ff9a7a');
+    return;
+  }
+  playerSave.lineup = ids;
+  persistPlayerSave();
+  $('team-screen').classList.add('hidden');
+  renderCollection();
+  showToast('STARTING FIVE? NOT TODAY · LINEUP SAVED', '#8ee5c7');
+}
+function openCollectionScreen() {
+  renderCollection();
+  $('collection-screen').classList.remove('hidden');
+}
+function openTeamScreen() {
+  refreshTeamSlots();
+  $('team-screen').classList.remove('hidden');
+}
+
 const playerSelect = $('player-select');
 const opponentSelect = $('opponent-select');
-const fillRoster = (select) => {
+const fillRoster = (select, players = roster) => {
   ['PG','SG','SF','PF','C'].forEach((pos) => {
     const group = document.createElement('optgroup');
     group.label = pos;
-    roster.filter((p) => p.position === pos).forEach((p) => {
+    players.filter((p) => p.position === pos).forEach((p) => {
       const option = document.createElement('option');
       option.value = p.id;
       option.textContent = p.name;
@@ -133,9 +384,9 @@ const fillRoster = (select) => {
     select.appendChild(group);
   });
 };
-fillRoster(playerSelect);
-fillRoster(opponentSelect);
-playerSelect.value = roster[0].id;
+fillRoster(playerSelect, ownedPlayers());
+fillRoster(opponentSelect, roster);
+playerSelect.value = playerSave.lineup[0] || STARTER_IDS[0];
 opponentSelect.value = roster.find((p) => p.name === 'Kawhi Leonard').id;
 
 const getSelected = (select) => roster.find((p) => p.id === select.value) || roster[0];
@@ -148,6 +399,31 @@ const updatePickMeta = () => {
 playerSelect.addEventListener('change', updatePickMeta);
 opponentSelect.addEventListener('change', updatePickMeta);
 updatePickMeta();
+renderCollection();
+const teamSlotSelects = [ $('team-slot-1'), $('team-slot-2'), $('team-slot-3') ];
+$('collection-grid').addEventListener('click',(event)=>{
+  const card=event.target.closest('[data-card-id]');
+  if(!card)return;
+  selectedCardId=card.dataset.cardId;
+  renderCollection();
+});
+$('open-collection-btn').addEventListener('click',openCollectionScreen);
+$('close-collection-btn').addEventListener('click',()=>$('collection-screen').classList.add('hidden'));
+$('open-team-btn').addEventListener('click',openTeamScreen);
+$('close-team-btn').addEventListener('click',()=>$('team-screen').classList.add('hidden'));
+$('save-team-btn').addEventListener('click',saveTeamLineup);
+$('open-box-btn').addEventListener('click',()=>drawPlayerPack(1));
+$('open-five-box-btn').addEventListener('click',()=>drawPlayerPack(5));
+$('upgrade-player-btn').addEventListener('click',upgradeSelectedPlayer);
+document.querySelectorAll('[data-mode]').forEach(button=>{
+  button.addEventListener('click',()=>{
+    selectedMode=button.dataset.mode;
+    document.querySelectorAll('[data-mode]').forEach(item=>item.classList.toggle('active',item===button));
+    $('menu-mode-tag').textContent=selectedMode==='3v3'?'3V3 SQUAD':'1V1 SOLO';
+    $('start-btn').innerHTML=selectedMode==='3v3'?'<span>TIP OFF · 3V3</span><b>↗</b>':'<span>TIP OFF</span><b>↗</b>';
+    $('top-mode-label').textContent=selectedMode==='3v3'?'STREET LEAGUE · 3 ON 3':'STREET LEAGUE · 1 ON 1';
+  });
+});
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9bd6e6);
@@ -1251,6 +1527,9 @@ function makePlayer(playerData,isUser) {
 
 
 let user=null,cpu=null;
+let userTeam=[];
+let cpuTeam=[];
+let matchPlayers=[];
 const game={
   started:false,paused:false,finished:false,scoreYou:0,scoreCpu:0,shotClock:12,clock:0,
   carrier:'user',ballState:'held',ballVelocity:new THREE.Vector3(),ballSpin:0,
@@ -1258,7 +1537,7 @@ const game={
   shotResolved:false,releaseAt:0,lastBallY:0,looseTimer:0,
   defensiveAssist:false,blockWindow:0,toastTimer:0,aiShotCooldown:0,
   startAt:0,elapsed:0,signatureCooldown:0,moveDir:new THREE.Vector3(),netPulse:0,rimCollisionUntil:0,previousBallZ:0,
-  lastScoreBy:'',lastAction:''
+  lastScoreBy:'',lastAction:'',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),cpuPassCooldown:2
 };
 const tmpVec=new THREE.Vector3();
 const hoopTarget=new THREE.Vector3(0,3.05,-6.35);
@@ -1303,6 +1582,22 @@ function resetForCheck(scorer='user') {
     setPlayerPosition(cpu,0,0.65);setPlayerPosition(user,0,-0.85);
     faceToward(cpu,0,-6);faceToward(user,0,0.65);
   }
+  if(selectedMode==='3v3'){
+    const blueZ=scorer==='user'?.65:-.85;
+    const redZ=scorer==='user'?-.85:.65;
+    userTeam.forEach((player,index)=>{
+      if(player===user)return;
+      const x=index===1?-4.15:4.15;
+      setPlayerPosition(player,x,blueZ);
+      faceToward(player,0,redZ);
+    });
+    cpuTeam.forEach((player,index)=>{
+      if(player===cpu)return;
+      const x=index===1?-4.15:4.15;
+      setPlayerPosition(player,x,redZ);
+      faceToward(player,0,blueZ);
+    });
+  }
   ball.position.set(0,1,0.2);
   $('shot-meter').classList.add('hidden');
   setStatus('CHECK THE BALL',scorer==='user'?'PRESS E TO CHECK · THEN ATTACK':'DEFEND THE CHECK');
@@ -1317,20 +1612,53 @@ async function startGame() {
   startButton.disabled=true;
   startButton.innerHTML='<span>LOADING PLAYERS...</span><b>⌛</b>';
   await playerBasePromise;
-  if(user){scene.remove(user.group);disposePlayer(user);}
-  if(cpu){scene.remove(cpu.group);disposePlayer(cpu);}
-  if(playerSelect.value===opponentSelect.value){
-    opponentSelect.value=roster.find((p)=>p.id!==playerSelect.value)?.id||roster[1].id;
-    updatePickMeta();
+  for(const player of matchPlayers){
+    scene.remove(player.group);
+    disposePlayer(player);
   }
-  user=makePlayer(getSelected(playerSelect),true);
-  cpu=makePlayer(getSelected(opponentSelect),false);
+  matchPlayers=[];
+  userTeam=[];cpuTeam=[];
+  const blueIds=selectedMode==='3v3'?[...playerSave.lineup]:[playerSelect.value];
+  if(selectedMode==='3v3'&&(blueIds.length!==3||new Set(blueIds).size!==3||blueIds.some(id=>!playerSave.owned[id]))){
+    gameStartLoading=false;
+    startButton.disabled=false;startButton.innerHTML=previousStartHtml;
+    openTeamScreen();
+    showToast('SET YOUR 3 PLAYER LINEUP FIRST','#ffd27e');
+    return;
+  }
+  const firstCpu=getSelected(opponentSelect);
+  const redIds=selectedMode==='3v3'
+    ? [firstCpu.id,...roster.filter(p=>p.id!==firstCpu.id&&!blueIds.includes(p.id)).sort(()=>Math.random()-.5).slice(0,2).map(p=>p.id)]
+    : [firstCpu.id];
+  userTeam=blueIds.map(id=>{
+    const base=roster.find(p=>p.id===id)||roster[0];
+    return makePlayer(progressPlayerData(base),true);
+  });
+  cpuTeam=redIds.map(id=>{
+    const base=roster.find(p=>p.id===id)||roster[1];
+    return makePlayer(base,false);
+  });
+  matchPlayers=[...userTeam,...cpuTeam];
+  user=userTeam[0];cpu=cpuTeam[0];
   game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
   game.defensiveAssist=false;game.signatureCooldown=0;game.pendingCheck=true;game.carrier='user';game.ballState='held';game.shotClock=12;game.ballVelocity.set(0,0,0);
-  setPlayerPosition(user,0,0.65);setPlayerPosition(cpu,0,-0.85);
-  faceToward(user,0,-6);faceToward(cpu,0,0.65);
+  game.passTarget=null;game.passTimer=0;game.cpuPassCooldown=2.8;
+  userTeam.forEach((player,index)=>{
+    const positions=[[0,.65],[-4.15,1.55],[4.15,1.55]];
+    const point=positions[index]||[0,1.5];
+    setPlayerPosition(player,point[0],point[1]);
+    faceToward(player,0,-6);
+  });
+  cpuTeam.forEach((player,index)=>{
+    const positions=[[0,-.85],[-4.15,-1.8],[4.15,-1.8]];
+    const point=positions[index]||[0,-1.8];
+    setPlayerPosition(player,point[0],point[1]);
+    faceToward(player,0,.65);
+  });
   $('start-screen').classList.add('hidden');$('splash-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('resume-btn').classList.remove('hidden');
-  resetForCheck('user');updateScoreboard();
+  resetForCheck('user');
+  if(selectedMode==='3v3')setStatus('3V3 · CHECK THE BALL','PASS TO TEAMMATES · P');
+  updateScoreboard();
   startButton.disabled=false;startButton.innerHTML=previousStartHtml;gameStartLoading=false;
 }
 function disposePlayer(player) {
@@ -1370,8 +1698,17 @@ function disposePlayer(player) {
   });
 }
 function endGame(winner) {
+  if(game.finished)return;
   game.finished=true;game.pendingCheck=true;game.charging=false;
-  showToast(winner==='user'?'YOU OWN THE COURT':'GAME OVER',winner==='user'?'#ffbd76':'#c3d5e8');
+  const won=winner==='user';
+  const reward=selectedMode==='3v3'?(won?520:220):(won?360:150);
+  playerSave.coins+=reward;
+  playerSave.training+=won?2:1;
+  playerSave.matches+=1;
+  if(won)playerSave.wins+=1;
+  persistPlayerSave();
+  renderCollection();
+  showToast((won?'VICTORY':'GAME OVER')+' · +'+reward+' COINS',won?'#ffbd76':'#c3d5e8');
   setStatus(winner==='user'?'VICTORY · FIRST TO 11':'DEFEAT · RUN IT BACK');
   setTimeout(()=>{$('pause-screen').classList.remove('hidden');$('pause-screen').querySelector('h2').textContent=winner==='user'?'YOU OWN THE COURT':'RUN IT BACK.';$('resume-btn').classList.add('hidden');},850);
 }
@@ -1402,6 +1739,119 @@ function ballAtHand(player, time) {
     );
   }
   return new THREE.Vector3(player.x+side*.43,Math.max(.26,.56+bounce),player.z-.35);
+}
+function beginTeamPass(teamName, passer, target) {
+  if(!target||!passer)return false;
+  const start=ballAtHand(passer,game.clock);
+  game.passStart.copy(start);
+  game.passTarget=target;
+  game.passTeam=teamName;
+  game.passTimer=0;
+  game.ballState='pass';
+  game.carrier=teamName;
+  passer.action='pass';passer.actionTime=.24;
+  setStatus('PASS IN THE AIR','MOVE TO RECEIVE · P');
+  return true;
+}
+function passBall() {
+  if(!game.started||game.paused||game.finished||game.pendingCheck||selectedMode!=='3v3'||game.carrier!=='user'||game.ballState!=='held') {
+    if(selectedMode!=='3v3')showToast('PASS IS AVAILABLE IN 3V3','#ffd27e');
+    return;
+  }
+  const options=userTeam.filter(player=>player!==user);
+  if(!options.length)return;
+  const target=options.sort((a,b)=>{
+    const openA=Math.hypot(a.x-cpu.x,a.z-cpu.z);
+    const openB=Math.hypot(b.x-cpu.x,b.z-cpu.z);
+    return openB-openA;
+  })[0];
+  if(beginTeamPass('user',user,target))showToast('FIND THE OPEN MAN!','#8de6ff');
+}
+function applyPassFlight(dt) {
+  const target=game.passTarget;
+  if(!target){game.ballState='held';return;}
+  game.passTimer+=dt;
+  const t=clamp(game.passTimer/game.passDuration,0,1);
+  let end=new THREE.Vector3(target.x,1.25,target.z);
+  const receiveHand=target.handR||target.handL;
+  if(receiveHand){
+    receiveHand.updateWorldMatrix(true,false);
+    receiveHand.getWorldPosition(tmpVec);
+    end.copy(tmpVec);
+    end.y=Math.max(.92,end.y-.08);
+  }
+  ball.position.lerpVectors(game.passStart,end,t);
+  ball.position.y+=Math.sin(t*Math.PI)*.55;
+  ball.rotation.x+=dt*8;ball.rotation.z+=dt*5;
+  if(t>=1){
+    if(game.passTeam==='user')user=target;else cpu=target;
+    game.carrier=game.passTeam;
+    game.ballState='held';
+    game.passTarget=null;
+    updateScoreboard();
+    setStatus(game.passTeam==='user'?'CATCH · YOUR BALL':'CPU RECEIVED THE PASS');
+    if(game.passTeam==='user')showToast('CATCH & GO!','#8de6ff');
+  }
+}
+function moveSupportPlayer(player,targetX,targetZ,dt) {
+  const dx=targetX-player.x,dz=targetZ-player.z;
+  const distance=Math.hypot(dx,dz);
+  const maxSpeed=(player.data.stats.speed||70)/100*3.15;
+  const targetVX=distance>.18?dx/distance*maxSpeed:0;
+  const targetVZ=distance>.18?dz/distance*maxSpeed:0;
+  const blend=clamp(dt*(distance>.18?4.5:8),0,1);
+  player.vx=lerp(player.vx||0,targetVX,blend);
+  player.vz=lerp(player.vz||0,targetVZ,blend);
+  if(distance>.18){
+    setPlayerPosition(player,player.x+player.vx*dt,player.z+player.vz*dt);
+    player.moveX=player.vx/(maxSpeed||1);
+    player.moveZ=player.vz/(maxSpeed||1);
+  }else{
+    player.moveX=0;player.moveZ=0;
+  }
+  const focus=game.carrier==='user'?user:cpu;
+  if(focus)faceToward(player,focus.x,focus.z);
+}
+function updateTeamAI(dt) {
+  if(selectedMode!=='3v3'||!game.started||game.paused||game.finished||game.ballState==='pass')return;
+  const blueHasBall=game.carrier==='user'&&game.ballState==='held';
+  const redHasBall=game.carrier==='cpu'&&game.ballState==='held';
+  const blueSupport=userTeam.filter(player=>player!==user);
+  const redSupport=cpuTeam.filter(player=>player!==cpu);
+  if(blueHasBall){
+    blueSupport.forEach((player,index)=>{
+      const side=index===0?-1:1;
+      const tx=side*4.1;
+      const tz=clamp(user.z-1.4,-4.8,3.4);
+      moveSupportPlayer(player,tx,tz,dt);
+    });
+    redSupport.forEach((player,index)=>{
+      const mark=blueSupport[index]||user;
+      const tx=mark.x*.82;
+      const tz=mark.z-0.62;
+      moveSupportPlayer(player,tx,tz,dt);
+    });
+  }else if(redHasBall){
+    redSupport.forEach((player,index)=>{
+      const side=index===0?-1:1;
+      moveSupportPlayer(player,side*4.0,clamp(cpu.z-1.25,-5.1,2.8),dt);
+    });
+    blueSupport.forEach((player,index)=>{
+      const mark=redSupport[index]||cpu;
+      moveSupportPlayer(player,mark.x*.8,mark.z+.72,dt);
+    });
+  }else if(game.ballState==='loose'){
+    blueSupport.forEach(player=>moveSupportPlayer(player,ball.position.x,ball.position.z,dt));
+    redSupport.forEach(player=>moveSupportPlayer(player,ball.position.x,ball.position.z,dt));
+  }
+}
+function closestPlayerInTeam(team) {
+  let closest=null,distance=Infinity;
+  for(const player of team){
+    const d=Math.hypot(player.x-ball.position.x,player.z-ball.position.z);
+    if(d<distance){distance=d;closest=player;}
+  }
+  return {player:closest,distance};
 }
 function getEffectiveStat(player,key) {
   const base=player.data.stats[key]??70;
@@ -1553,6 +2003,15 @@ function cpuThink(dt) {
     faceToward(cpu,user.x,user.z);
     if(d<1.08&&Math.random()<dt*.16&&cpu.stealCooldown<game.clock){cpu.stealCooldown=game.clock+.8;if(Math.random()<.12){resetForCheck('cpu');showToast('CPU STEAL · CHECK','#ffa16f');}}
   }else if(cpuHasBall){
+    if(selectedMode==='3v3'&&game.clock>game.cpuPassCooldown&&Math.hypot(cpu.x-user.x,cpu.z-user.z)<1.75&&Math.random()<dt*.5){
+      const options=cpuTeam.filter(player=>player!==cpu);
+      if(options.length){
+        const target=options.sort((a,b)=>Math.hypot(a.x-user.x,a.z-user.z)-Math.hypot(b.x-user.x,b.z-user.z))[0];
+        game.cpuPassCooldown=game.clock+3.4;
+        beginTeamPass('cpu',cpu,target);
+        return;
+      }
+    }
     const dist=Math.hypot(cpu.x,cpu.z+6.35);
     if(dist>3.6){targetX=lerp(cpu.x,0,dt*1.4);targetZ=lerp(cpu.z,-3.9,dt*1.35);}
     else if(game.aiShotCooldown<game.clock){
@@ -1705,6 +2164,7 @@ function animatePlayer(player,dt,time) {
   if(player.signatureCooldown<=0)player.signatureReady=true;
 }
 function updateShot(dt) {
+  if(game.ballState==='pass'){applyPassFlight(dt);return;}
   if(game.ballState==='flight'||game.ballState==='loose'){
     const previousZ=ball.position.z;
     game.ballVelocity.y-=9.8*dt;
@@ -1745,14 +2205,20 @@ function updateShot(dt) {
         if(Math.abs(game.ballVelocity.y)<.65)game.ballVelocity.y=0;
       }
       if(game.looseTimer>.35){
-        const du=Math.hypot(user.x-ball.position.x,user.z-ball.position.z);
-        const dc=Math.hypot(cpu.x-ball.position.x,cpu.z-ball.position.z);
-        if(du<.92||dc<.92){
-          const winner=du<dc?'user':'cpu';
-          if(winner!==game.carrier){resetForCheck(winner);}
-          else{game.carrier=winner;game.ballState='held';game.pendingCheck=false;game.shotClock=12;}
-          showToast(winner==='user'?'REBOUND!':'CPU REBOUND',winner==='user'?'#ffbd76':'#a9c8ff');
-          setStatus(winner===game.carrier&&winner==='user'?'YOUR BALL · GO':winner==='user'?'CHECK THE BALL':'DEFEND THE BALL');
+        const blue=closestPlayerInTeam(userTeam.length?userTeam:[user]);
+        const red=closestPlayerInTeam(cpuTeam.length?cpuTeam:[cpu]);
+        const winner=blue.distance<red.distance?'user':'cpu';
+        const closest=winner==='user'?blue:red;
+        if(closest.player&&closest.distance<.96){
+          if(winner==='user')user=closest.player;else cpu=closest.player;
+          if(winner!==game.carrier){
+            resetForCheck(winner);
+          }else{
+            game.carrier=winner;game.ballState='held';game.pendingCheck=false;game.shotClock=12;
+            updateScoreboard();
+          }
+          showToast(winner==='user'?'TEAM REBOUND!':'CPU REBOUND',winner==='user'?'#ffbd76':'#a9c8ff');
+          setStatus(winner==='user'?'YOUR TEAM · BALL':'DEFEND THE BALL');
         }
       }
     }
@@ -1817,7 +2283,7 @@ function updateMovement(dt) {
 const keys=new Set();
 const mobileMove={x:0,y:0};
 
-const defaultBindings={shoot:'Space',drive:'KeyE',steal:'KeyF',block:'KeyG',signature:'KeyQ',assist:'KeyR',pause:'Escape'};
+const defaultBindings={shoot:'Space',drive:'KeyE',steal:'KeyF',block:'KeyG',signature:'KeyQ',assist:'KeyR',pass:'KeyP',pause:'Escape'};
 const bindingStorageKey='courtside-1v1-keybinds-v1';
 let keyBindings={...defaultBindings};
 let activeBinding=null;
@@ -1841,7 +2307,7 @@ function updateBindingUI(){
     button.textContent=keyDisplay(keyBindings[binding]);
     button.classList.toggle('waiting',activeBinding===binding);
   });
-  const actionLabels={shoot:'shoot',drive:'drive',steal:'steal',block:'block',signature:'signature'};
+  const actionLabels={shoot:'shoot',drive:'drive',steal:'steal',block:'block',signature:'signature',pass:'pass'};
   Object.entries(actionLabels).forEach(([binding,actionName])=>{
     const label=document.querySelector('[data-action="'+actionName+'"] .action-key');
     if(label)label.textContent=keyDisplay(keyBindings[binding]);
@@ -1936,7 +2402,8 @@ function updateFrame(now) {
     if(!game.pendingCheck&&game.ballState!=='loose'){game.shotClock-=dt;if(game.shotClock<=0){game.shotClock=0;showToast('SHOT CLOCK VIOLATION','#ff8b64');scored(game.carrier==='user'?'cpu':'user',0);}}
     updateMovement(dt);
     cpuThink(dt);
-    animatePlayer(user,dt,game.clock);animatePlayer(cpu,dt,game.clock);
+    updateTeamAI(dt);
+    matchPlayers.forEach(player=>animatePlayer(player,dt,game.clock));
     if(user.moveX===0&&user.moveZ===0)user.action='idle';
     if(cpu.moveX===0&&cpu.moveZ===0&&cpu.action==='stumble'&&cpu.actionTime<=0)cpu.action='idle';
     updateShot(dt);
@@ -1993,6 +2460,7 @@ function action(name,phase='tap') {
   if(name==='block')tryBlock();
   if(name==='assist'){game.defensiveAssist=!game.defensiveAssist;showToast('DEFENSE ASSIST '+(game.defensiveAssist?'ON':'OFF'));}
   if(name==='signature')triggerSignature();
+  if(name==='pass')passBall();
   if(name==='check')checkBall();
 }
 document.querySelectorAll('[data-action]').forEach((btn)=>{
@@ -2030,6 +2498,7 @@ window.addEventListener('keydown',(e)=>{
   if(e.code===keyBindings.block)tryBlock();
   if(e.code===keyBindings.assist)action('assist');
   if(e.code===keyBindings.signature)triggerSignature();
+  if(e.code===keyBindings.pass)passBall();
   if(e.code===keyBindings.pause)pauseGame();
 });
 window.addEventListener('keyup',(e)=>{

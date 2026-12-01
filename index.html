@@ -15,7 +15,7 @@
         <a class="brand" href="#" aria-label="Courtside home">
           <span class="brand-mark">C</span><span>COURT<span class="brand-light">SIDE</span></span>
         </a>
-        <div class="top-center"><span class="live-dot"></span><span>STREET LEAGUE · 1 ON 1</span></div>
+        <div class="top-center"><span class="live-dot"></span><span id="top-mode-label">STREET LEAGUE · 1 ON 1</span></div>
         <div class="top-actions">
           <button id="settings-btn" class="icon-btn" aria-label="조작 설정">⚙</button>
           <button id="pause-btn" class="icon-btn" aria-label="일시정지">Ⅱ</button>
@@ -57,19 +57,27 @@
         <div class="menu-panel">
           <div class="menu-topline">
             <div class="menu-brand"><span class="menu-ball"></span><span>COURTSIDE <small>STREET LEAGUE</small></span></div>
-            <div class="menu-tag"><span class="live-dot"></span> QUICK MATCH <b>1V1</b></div>
+            <div class="menu-tag"><span class="live-dot"></span> QUICK MATCH <b id="menu-mode-tag">1V1 SOLO</b></div>
           </div>
           <div class="menu-layout">
             <div class="menu-intro">
               <div class="eyebrow"><span class="eyebrow-line"></span> THE BLACKTOP IS YOURS</div>
               <h2>OWN THE<br><em>STREET.</em></h2>
               <p class="menu-copy">코트를 선택하고, 선수를 고르고, 승부를 시작해.<br>첫 11점. 2점 차 승리. 마지막까지 밀어붙여.</p>
+              <div class="mode-picker">
+                <button class="mode-option active" data-mode="1v1"><strong>1V1</strong><small>SOLO DUEL</small></button>
+                <button class="mode-option" data-mode="3v3"><strong>3V3</strong><small>FULL SQUAD</small></button>
+              </div>
               <div class="menu-rule-row">
                 <div><strong>11</strong><span>POINTS TO WIN</span></div>
                 <div><strong>1v1</strong><span>HALF COURT</span></div>
                 <div><strong>∞</strong><span>NO LIMITS</span></div>
               </div>
               <button id="start-btn" class="primary-btn"><span>TIP OFF</span><b>↗</b></button>
+              <div class="meta-menu-actions">
+                <button id="open-team-btn" class="meta-menu-button">✦ MY SQUAD</button>
+                <button id="open-collection-btn" class="meta-menu-button">▣ PLAYER BOX</button>
+              </div>
               <button id="prestart-settings-btn" class="prestart-settings">⚙ CONTROL SETTINGS</button>
             </div>
             <div class="menu-select">
@@ -91,6 +99,57 @@
               <div class="menu-footnote">SELECT YOUR PLAYER · TAKE YOUR SHOT · OWN YOUR COURT</div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section id="collection-screen" class="overlay-screen hidden collection-screen">
+        <div class="collection-panel">
+          <div class="collection-heading">
+            <div><div class="eyebrow">BUILD YOUR LEGACY</div><h2>PLAYER <em>BOX.</em></h2></div>
+            <button id="close-collection-btn" class="icon-btn">✕</button>
+          </div>
+          <div class="collection-wallet">
+            <span>COINS <strong id="collection-coins">2,600</strong></span>
+            <span>TRAINING <strong id="collection-training">4</strong></span>
+            <span>ROSTER <strong id="collection-count">3 / 55</strong></span>
+          </div>
+          <div class="collection-layout">
+            <div class="collection-left">
+              <div class="box-card">
+                <div class="box-glow">✦</div>
+                <div class="box-copy"><small>COURTSIDE PLAYER PACK</small><strong>FIND YOUR<br>FRANCHISE STAR.</strong><span>6% LEGEND · 28% EPIC · 66% RARE</span></div>
+                <div class="box-actions">
+                  <button id="open-box-btn" class="box-open-button">OPEN 1 BOX <b>500 COINS</b></button>
+                  <button id="open-five-box-btn" class="box-open-button secondary">OPEN 5 BOXES <b>2,200 COINS</b></button>
+                </div>
+              </div>
+              <div class="pack-results" id="pack-results"><div class="pack-empty">OPEN A BOX TO DISCOVER YOUR NEXT STARTER.</div></div>
+              <div class="collection-subheading"><strong>MY PLAYER COLLECTION</strong><span>SELECT A PLAYER TO UPGRADE</span></div>
+              <div id="collection-grid" class="collection-grid"></div>
+            </div>
+            <aside class="collection-detail-panel">
+              <div class="detail-label">PLAYER DEVELOPMENT</div>
+              <div id="selected-card" class="selected-card"></div>
+              <button id="upgrade-player-btn" class="primary-btn">UPGRADE PLAYER ↗</button>
+              <p class="upgrade-note">중복 선수는 TRAINING 재료로 전환돼. 강화하면 선수 능력치가 상승해.</p>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section id="team-screen" class="overlay-screen hidden team-screen">
+        <div class="team-panel">
+          <div class="collection-heading">
+            <div><div class="eyebrow">YOUR STARTING UNIT</div><h2>MY <em>SQUAD.</em></h2></div>
+            <button id="close-team-btn" class="icon-btn">✕</button>
+          </div>
+          <p class="team-intro">3대3 경기에 출전할 세 명을 직접 편성해. 소유한 선수만 선택할 수 있어.</p>
+          <div class="team-slots">
+            <label class="team-slot"><span>01 · BALL HANDLER</span><select id="team-slot-1"></select></label>
+            <label class="team-slot"><span>02 · WING</span><select id="team-slot-2"></select></label>
+            <label class="team-slot"><span>03 · BIG</span><select id="team-slot-3"></select></label>
+          </div>
+          <div class="team-panel-foot"><span>3 PLAYERS · 3V3 STREET RULES</span><button id="save-team-btn" class="primary-btn">SAVE LINEUP ↗</button></div>
         </div>
       </section>
 
@@ -125,6 +184,7 @@
             <div class="binding-row"><span>BLOCK / REBOUND</span><button class="bind-button" data-bind="block">G</button></div>
             <div class="binding-row"><span>SIGNATURE SKILL</span><button class="bind-button" data-bind="signature">Q</button></div>
             <div class="binding-row"><span>DEFENSE ASSIST</span><button class="bind-button" data-bind="assist">R</button></div>
+            <div class="binding-row"><span>PASS TO TEAMMATE</span><button class="bind-button" data-bind="pass">P</button></div>
           </div>
           <div class="settings-actions">
             <button id="reset-bindings" class="text-btn">RESET DEFAULTS</button>
@@ -155,6 +215,7 @@
           <button class="action-btn" data-action="steal"><span class="action-icon">✋</span><span class="action-key">F</span><strong>STEAL</strong></button>
           <button class="action-btn" data-action="block"><span class="action-icon">⇧</span><span class="action-key">G</span><strong>BLOCK</strong></button>
           <button class="action-btn" data-action="signature"><span class="action-icon">✦</span><span class="action-key">Q</span><strong>SIGNATURE</strong></button>
+          <button class="action-btn" data-action="pass"><span class="action-icon">↗</span><span class="action-key">P</span><strong>PASS</strong></button>
         </div>
       </section>
       <section class="mobile-controls">
@@ -162,10 +223,10 @@
         <div class="mobile-actions">
           <button data-action="shoot">SHOOT</button><button data-action="drive">DRIVE</button>
           <button data-action="cross">CROSS</button><button data-action="steal">STEAL</button>
-          <button data-action="block">BLOCK</button><button data-action="signature">SKILL</button>
+          <button data-action="block">BLOCK</button><button data-action="signature">SKILL</button><button data-action="pass">PASS</button>
         </div>
       </section>
-      <footer class="bottom-hint"><span>↑ ↓ ← → <i>MOVE</i></span><span>SHIFT + ARROWS <i>DRIBBLE</i></span><span>SPACE <i>HOLD & RELEASE</i></span></footer>
+      <footer class="bottom-hint"><span>↑ ↓ ← → <i>MOVE</i></span><span>SHIFT + ARROWS <i>DRIBBLE</i></span><span>SPACE <i>HOLD & RELEASE</i></span><span>P <i>PASS · 3V3</i></span></footer>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
