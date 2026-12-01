@@ -684,8 +684,11 @@ function updateMovement(dt) {
     if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=1;
     if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=1;
   }else if(game.ballState==='loose'){
-    if(keys.has('KeyA'))dx-=1;if(keys.has('KeyD'))dx+=1;
-    if(keys.has('KeyW'))dz-=1;if(keys.has('KeyS'))dz+=1;
+    const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    if(keys.has('KeyA')||(!shiftHeld&&keys.has('ArrowLeft')))dx-=1;
+    if(keys.has('KeyD')||(!shiftHeld&&keys.has('ArrowRight')))dx+=1;
+    if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=1;
+    if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=1;
   }
   const d=Math.hypot(dx,dz);
   if(d>1){dx/=d;dz/=d;}
@@ -860,26 +863,41 @@ document.querySelectorAll('[data-action]').forEach((btn)=>{
 window.addEventListener('keydown',(e)=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
+
+  if(activeBinding){
+    if(e.code==='Escape'){
+      activeBinding=null;updateBindingUI();return;
+    }
+    if(e.code.startsWith('Arrow')||e.code.startsWith('Shift'))return;
+    const conflict=Object.entries(keyBindings).find(([name,code])=>name!==activeBinding&&code===e.code);
+    if(conflict){showToast('KEY ALREADY IN USE','#ef9c78');return;}
+    keyBindings[activeBinding]=e.code;
+    activeBinding=null;saveBindings();showToast('KEY BINDING SAVED','#7ee8bd');
+    return;
+  }
+
+  const shiftHeld=e.shiftKey||keys.has('ShiftLeft')||keys.has('ShiftRight');
+  if(e.code.startsWith('Arrow')&&shiftHeld){
+    handleShiftDirection(e.code);return;
+  }
+
   keys.add(e.code);
-  if(e.code==='Space'){beginCharge();}
-  if(e.code==='KeyE'){if(game.pendingCheck)checkBall();else startDrive();}
-  if(e.code==='KeyJ')performDribble('cross');
-  if(e.code==='KeyK')performDribble('legs');
-  if(e.code==='KeyL')performDribble('behind');
-  if(e.code==='KeyU')performDribble('spin');
-  if(e.code==='KeyI')performDribble('inout');
-  if(e.code==='KeyO')performDribble('reverse');
-  if(e.code==='KeyF')trySteal();
-  if(e.code==='KeyG')tryBlock();
-  if(e.code==='KeyR')action('assist');
-  if(e.code==='KeyQ')triggerSignature();
-  if(e.code==='Escape')pauseGame();
+  if(e.code===keyBindings.shoot)beginCharge();
+  if(e.code===keyBindings.drive){if(game.pendingCheck)checkBall();else startDrive();}
+  if(e.code===keyBindings.steal)trySteal();
+  if(e.code===keyBindings.block)tryBlock();
+  if(e.code===keyBindings.assist)action('assist');
+  if(e.code===keyBindings.signature)triggerSignature();
+  if(e.code===keyBindings.pause)pauseGame();
 });
 window.addEventListener('keyup',(e)=>{
   keys.delete(e.code);
-  if(e.code==='Space')releaseShot();
+  if(e.code===keyBindings.shoot)releaseShot();
+  if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&pendingDribble)flushPendingDribble();
 });
-window.addEventListener('blur',()=>{keys.clear();if(game.charging)releaseShot();});
+window.addEventListener('blur',()=>{
+  keys.clear();if(game.charging)releaseShot();if(pendingDribble)flushPendingDribble();
+});
 
 const mobileStick=$('mobile-stick');
 const knob=$('stick-knob');
