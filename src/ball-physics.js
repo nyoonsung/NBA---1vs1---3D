@@ -177,6 +177,12 @@ export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
   return {position:p,velocity:v,angularVelocity:w,state,goalCrossed,floorBounces,rim,events};
 }
 
+export function getOutOfBoundsRestartTeam(lastTouchTeam){
+  if(lastTouchTeam==='user')return 'cpu';
+  if(lastTouchTeam==='cpu')return 'user';
+  throw new TypeError("lastTouchTeam must be 'user' or 'cpu'");
+}
+
 export function isTwoPointShot(position,arcCenterZ=-5.7,arcRadius=6.55){
   if(!position||!Number.isFinite(position.x)||!Number.isFinite(position.z)||
     !Number.isFinite(arcCenterZ)||!Number.isFinite(arcRadius)||arcRadius<=0)
@@ -196,7 +202,7 @@ export function advanceBallFrame(input,deltaTime,options=BALL_PHYSICS){
     if(current.state==='loose')looseDelta+=step;
     for(const key of Object.keys(events))events[key] ||= current.events[key];
     remaining-=step;
-    if(events.scored)break;
+    if(events.scored||events.outOfBounds)break;
   }
   return {...current,events,looseDelta};
 }

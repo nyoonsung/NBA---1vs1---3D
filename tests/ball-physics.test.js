@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL_PHYSICS, advanceBallFrame, calculatePassFlight, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity, stepBallPhysics } from '../src/ball-physics.js';
+import { BALL_PHYSICS, advanceBallFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity, stepBallPhysics } from '../src/ball-physics.js';
 const rim={x:0,y:3.05,z:-6.35};
 const vec=(x=0,y=0,z=0)=>({x,y,z});
 const state=(position,velocity,extra={})=>({position,velocity,angularVelocity:vec(),state:'flight',goalCrossed:false,floorBounces:0,rim,...extra});
@@ -135,4 +135,50 @@ test('extreme rim crossing remains detectable with adaptive sweep sampling',()=>
   const current=stepBallPhysics(state(vec(-1,rim.y,rim.z),vec(180,0,0)),1/120);
   assert.equal(current.events.rim,true);
   assert.ok(current.velocity.x<0);
+});
+
+
+test('out-of-bounds event stops the frame and leaves the ball ready for a restart',()=>{
+  const start=state(vec(7.54,1.2,0),vec(9,0,0));
+  const current=advanceBallFrame(start,1/30);
+  assert.equal(current.events.outOfBounds,true);
+  assert.equal(current.state,'loose');
+  assert.equal(current.position.x,BALL_PHYSICS.courtHalfWidth);
+});
+test('out-of-bounds restart awards the opposite team from the last touch',()=>{
+  assert.equal(getOutOfBoundsRestartTeam('user'),'cpu');
+  assert.equal(getOutOfBoundsRestartTeam('cpu'),'user');
+  assert.throws(()=>getOutOfBoundsRestartTeam('none'),TypeError);
+});
+test('game uses faster shared movement values for user, CPU and support players',async()=>{
+  const fs=await import('node:fs');
+  const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/PLAYER_MOVE_SPEED=3\\.8/);
+  assert.match(source,/PLAYER_SPRINT_SPEED=7\\.25/);
+  assert.match(source,/CPU_MOVE_SPEED=4\\.25/);
+  assert.match(source,/TEAMMATE_MOVE_SPEED=3\\.8/);
+  assert.match(source,/DRIVE_BURST_SPEED=5\\.1/);
+});
+test('ball visuals use visible tube seams and stronger spin during shots',async()=>{
+  const fs=await import('node:fs');
+  const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/new THREE\\.TubeGeometry\\(path,128,\\.0046,7,true\\)/);
+  assert.match(source,/ballAngularVelocity\\.set\\(-18/);
+  assert.match(source,/ballAngularVelocity\\.set\\(-17\\.5/);
+});
+test('player restart uses last-touch possession after the ball leaves court',async()=>{
+  const fs=await import('node:fs');
+  const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/getOutOfBoundsRestartTeam\\(game\\.lastTouchTeam\\)/);
+  assert.match(source,/resetForCheck\\(restartTeam\\)/);
+  assert.match(source,/lastTouchTeam:'user'/);
+});
+test('rigged player uniform has fabric, trim, split shorts and detailed sneakers',async()=>{
+  const fs=await import('node:fs');
+  const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.match(source,/createUniformFabricTexture/);
+  assert.match(source,/chestBadgeCore/);
+  assert.match(source,/hemRing/);
+  assert.match(source,/laceBar/);
+  assert.match(source,/wristBand/);
 });
