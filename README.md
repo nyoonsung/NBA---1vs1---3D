@@ -44,13 +44,17 @@ npm run build
 
 The production output is in `dist/`.
 
-## Cloudflare Pages
-Connect this repository to Cloudflare Pages and use:
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Node.js version: `22`
+## Cloudflare Workers deployment
+This repository is configured to serve the Vite production build as **Workers Static Assets**. The Worker name is `nba---1vs1---3d`, matching the intended `workers.dev` address.
 
-A `wrangler.toml` is included for Pages configuration. A GitHub Actions workflow also runs a production build check on pushes and pull requests.
+The GitHub Actions workflow `.github/workflows/deploy.yml` builds the game and deploys `dist/` whenever a commit is pushed to `main`. To enable deployment, add these repository secrets under **Settings → Secrets and variables → Actions**:
+
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID
+- `CLOUDFLARE_API_TOKEN`: an account API token with the **Edit Cloudflare Workers** permission, scoped to the account that owns the Worker
+
+Do not put the API token in source files, commit history, or chat messages. After both secrets are added, pushing to `main` (or manually running the workflow) triggers a Worker deployment. The build output directory is `dist/`.
+
+Cloudflare's official guides: [Workers Static Assets](https://developers.cloudflare.com/workers/static-assets/) · [GitHub Actions deployment](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/).
 
 ## Controls
 - Arrow keys: move (WASD is also supported)
