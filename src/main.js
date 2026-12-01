@@ -1084,7 +1084,8 @@ function makeRiggedPlayer(playerData,isUser) {
   const waistMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.62});
   const waist=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.305,.018,6,32),waistMat,ownedGeometries,ownedMaterials);
   waist.rotation.x=Math.PI/2;waist.position.y=.18;
-  const hairMat=new THREE.MeshStandardMaterial({color:look.hairColor||0x211a17,roughness:.94});
+  const hairColor=look.hairColor||(look.hair==='short-blond'?0xb58a4c:look.hair==='short-brown'?0x5a3b29:0x211a17);
+  const hairMat=new THREE.MeshStandardMaterial({color:hairColor,roughness:.94});
   ownedMaterials.add(hairMat);
   if(headBone){
     const hairStyle=look.hair||'short-fade';
@@ -1092,16 +1093,34 @@ function makeRiggedPlayer(playerData,isUser) {
       const cap=addOwnedMesh(headBone,new THREE.SphereGeometry(.12,16,12,0,Math.PI*2,0,Math.PI*.58),hairMat,ownedGeometries,ownedMaterials);
       cap.position.set(0,.075,0);
       if(['high-curl','colored-curl','curly-top','short-twist'].includes(hairStyle)){
-        for(let i=0;i<9;i++){
-          const a=i/9*Math.PI*2;
-          const curl=addOwnedMesh(headBone,new THREE.SphereGeometry(.025,8,6),hairMat,ownedGeometries,ownedMaterials);
-          curl.position.set(Math.cos(a)*.085,.125,Math.sin(a)*.065);
+        const count=hairStyle==='high-curl'?15:hairStyle==='curly-top'?13:hairStyle==='short-twist'?11:9;
+        for(let i=0;i<count;i++){
+          const a=i/count*Math.PI*2;
+          const radius=hairStyle==='high-curl'?.096:.085;
+          const curl=addOwnedMesh(headBone,new THREE.SphereGeometry(hairStyle==='short-twist'?.022:.025,8,6),hairMat,ownedGeometries,ownedMaterials);
+          curl.position.set(Math.cos(a)*radius,.12+(i%3)*.008,Math.sin(a)*.065);
         }
+      }else if(hairStyle==='long-wave'){
+        for(const side of [-1,1]){
+          const tail=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.034,.16,4,7),hairMat,ownedGeometries,ownedMaterials);
+          tail.position.set(side*.09,-.065,-.018);
+          tail.rotation.z=side*.12;
+        }
+      }else if(hairStyle==='short-braid'){
+        for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+          const braid=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.014,.075,3,5),hairMat,ownedGeometries,ownedMaterials);
+          braid.position.set(-.075+col*.075,.055,-.03-row*.025);
+        }
+      }else if(hairStyle==='short-blond'||hairStyle==='short-brown'){
+        const fringe=addOwnedMesh(headBone,new THREE.SphereGeometry(.075,10,7),hairMat,ownedGeometries,ownedMaterials);
+        fringe.scale.set(1,.35,.65);fringe.position.set(0,.105,.07);
       }
     }
     if(look.beard&&look.beard!=='none'){
-      const beard=addOwnedMesh(headBone,new THREE.SphereGeometry(.09,12,8),hairMat,ownedGeometries,ownedMaterials);
-      beard.scale.set(1,.48,.68);beard.position.set(0,-.065,.075);
+      const beardRadius=look.beard==='long'?.105:look.beard==='full'?.095:look.beard==='goatee'?.072:.082;
+      const beard=addOwnedMesh(headBone,new THREE.SphereGeometry(beardRadius,12,8),hairMat,ownedGeometries,ownedMaterials);
+      beard.scale.set(1,look.beard==='long'?.9:look.beard==='full'?.68:.42,.68);
+      beard.position.set(0,look.beard==='long'?-.075:-.065,.075);
     }
     if(look.headband){
       const bandMat=new THREE.MeshStandardMaterial({color:0xf2eee6,roughness:.72});
@@ -1150,7 +1169,14 @@ function makeRiggedPlayer(playerData,isUser) {
   };
 }
 function makePlayer(playerData,isUser) {
-  return playerBaseScene?makeRiggedPlayer(playerData,isUser):makeProceduralPlayer(playerData,isUser);
+  if(playerBaseScene){
+    try{return makeRiggedPlayer(playerData,isUser);}
+    catch(error){
+      console.error('Could not build the rigged player; using the procedural fallback for '+playerData.name,error);
+      return makeProceduralPlayer(playerData,isUser);
+    }
+  }
+  return makeProceduralPlayer(playerData,isUser);
 }
 
 
