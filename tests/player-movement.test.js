@@ -80,3 +80,28 @@ test('check-ball movement can proceed without requiring E first', async () => {
   const block=source.slice(start,end);
   assert.ok(block.includes("game.carrier==='user'&&game.ballState==='held'&&input.magnitude>.04)checkBall()"));
 });
+
+
+test('shoot input can start the check-ball and show the charge meter immediately', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function beginCharge()');
+  const end=source.indexOf('function releaseShot',start);
+  const block=source.slice(start,end);
+  assert.ok(block.indexOf('if(game.pendingCheck&&!checkBall())return;') < block.indexOf('game.charging=true;'));
+  assert.ok(block.includes("$('shot-meter').classList.remove('hidden')"));
+});
+
+test('movement keys are captured in the capture phase and cleared on key release', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes("window.addEventListener('keydown',(event)=>trackMovementKey(event,true),true)"));
+  assert.ok(source.includes("window.addEventListener('keyup',(event)=>trackMovementKey(event,false),true)"));
+  assert.ok(source.includes("movementKeyAliases[String(event.key||'').toLowerCase()]"));
+});
+
+test('optional player model loading cannot block starting a match', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('async function startGame()');
+  const end=source.indexOf('function disposePlayer',start);
+  assert.ok(start>=0&&end>start);
+  assert.ok(!source.slice(start,end).includes('await playerBasePromise'));
+});

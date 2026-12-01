@@ -2142,8 +2142,9 @@ async function startGame() {
   const startButton=$('start-btn');
   const previousStartHtml=startButton.innerHTML;
   startButton.disabled=true;
-  startButton.innerHTML='<span>LOADING PLAYERS...</span><b>⌛</b>';
-  await playerBasePromise;
+  startButton.innerHTML='<span>선수 배치 중...</span><b>⌛</b>';
+  // Start immediately with procedural players if the optional GLB is still loading.
+  // The GLB remains available for the next match once it finishes loading.
   for(const player of matchPlayers){
     scene.remove(player.group);
     disposePlayer(player);
@@ -2428,7 +2429,9 @@ function ballReleasePoint(player) {
   return new THREE.Vector3(player.x+side*.34,1.82+player.group.position.y,player.z-.24);
 }
 function beginCharge() {
-  if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held'||game.charging)return;
+  if(!game.started||game.paused||game.finished||game.carrier!=='user'||game.ballState!=='held'||game.charging)return;
+  // The first shoot input also confirms check-ball; users do not need a separate E press.
+  if(game.pendingCheck&&!checkBall())return;
   game.charging=true;
   game.chargeDuration=getShotChargeDuration(user.data);
   game.chargeStart=performance.now()/1000;
@@ -3049,6 +3052,16 @@ function updateMovement(dt) {
 }
 const keys=new Set();
 const mobileMove={x:0,y:0};
+const movementKeyAliases={w:'KeyW',a:'KeyA',s:'KeyS',d:'KeyD'};
+function trackMovementKey(event,pressed){
+  const code=['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(event.code)
+    ?event.code:movementKeyAliases[String(event.key||'').toLowerCase()];
+  if(!code)return;
+  if(pressed)keys.add(code);else keys.delete(code);
+}
+// Capture before focused controls can consume keyboard events.
+window.addEventListener('keydown',(event)=>trackMovementKey(event,true),true);
+window.addEventListener('keyup',(event)=>trackMovementKey(event,false),true);
 let sprintHeld=false;
 
 const defaultBindings={shoot:'Space',drive:'KeyE',steal:'KeyF',block:'KeyG',signature:'KeyQ',assist:'KeyR',pass:'KeyP',sprint:'ControlLeft',pause:'Escape'};
@@ -3213,6 +3226,7 @@ $('resume-btn').addEventListener('click',()=>{game.paused=false;$('pause-screen'
 $('restart-btn').addEventListener('click',()=>{game.paused=false;startGame();});
 function action(name,phase='tap') {
   if(name==='shoot'){if(phase==='down')beginCharge();else if(phase==='up')releaseShot();return;}
+  if(game.pendingCheck&&game.carrier==='user'&&['drive','cross','legs','behind','spin','inout','reverse','signature','pass'].includes(name))checkBall();
   if(name==='drive'){if(game.pendingCheck)checkBall();else startDrive();}
   if(name==='cross')performDribble('cross');
   if(name==='legs')performDribble('legs');
@@ -3230,8 +3244,8 @@ function action(name,phase='tap') {
 document.querySelectorAll('[data-action]').forEach((btn)=>{
   const name=btn.dataset.action;
   if(name==='shoot'){
-    btn.addEventListener('pointerdown',(e)=>{e.preventDefault();action(name,'down');});
-    ['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,()=>action(name,'up')));
+    btn.addEventListener('pointerdown',(e)=>{e.preventDefault();if(btn.setPointerCapture&&e.pointerId!==undefined)btn.setPointerCapture(e.pointerId);action(name,'down');});
+    ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>action(name,'up')));
   }else btn.addEventListener('click',()=>action(name));
 });
 document.querySelectorAll('[data-sprint]').forEach((button)=>{
@@ -3293,6 +3307,9 @@ window.addEventListener('blur',()=>{
   keys.clear();sprintHeld=false;
   document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
   if(game.charging)releaseShot();if(pendingDribble)flushPendingDribble();
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden){keys.clear();sprintHeld=false;if(game.charging)releaseShot();}
 });
 
 const mobileStick=$('mobile-stick');
