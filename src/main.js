@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
@@ -138,7 +142,8 @@ const camera = new THREE.PerspectiveCamera(44, innerWidth / innerHeight, 0.1, 10
 camera.position.set(0, 10.5, 16.8);
 camera.lookAt(0, 1.4, -1.3);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.35 : 1.8));
+const renderPixelRatio = () => Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.25 : 1.65);
+renderer.setPixelRatio(renderPixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -146,6 +151,18 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
 $('game-root').appendChild(renderer.domElement);
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(renderPixelRatio());
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(innerWidth, innerHeight),
+  innerWidth < 760 ? 0.14 : 0.28,
+  0.32,
+  0.88
+);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 
 scene.add(new THREE.HemisphereLight(0xb9d6ff, 0x273042, 1.8));
 const keyLight = new THREE.DirectionalLight(0xffe4c6, 3.3);
@@ -608,6 +625,7 @@ function makePlayer(playerData, isUser) {
   }[look.build]||[1,1,1];
 
   const torso=new THREE.Group();
+  torso.name='torso';
   torso.position.set(0,1.34,0);
   group.add(torso);
   const torsoShell=new THREE.Mesh(new THREE.CapsuleGeometry(.345,.54,8,18),jersey);
@@ -651,20 +669,26 @@ function makePlayer(playerData, isUser) {
     band.rotation.x=Math.PI/2;band.position.set(0,2.055,0);band.scale.set(1,1,.96);group.add(band);
   }
 
-  const armPivots={};
+  const armPivots={},elbowPivots={},handPivots={};
   for(const side of [-1,1]){
     const pivot=new THREE.Group();
+    pivot.name=side<0?'armL':'armR';
     pivot.position.set(side*.365,1.56,0);
     group.add(pivot);
-    const upper=makeSegment(pivot,skin,[0,0,0],[side*.045,-.31,.015],.105,.078);
+    makeSegment(pivot,skin,[0,0,0],[side*.045,-.31,.015],.105,.078);
+    const elbowPivot=new THREE.Group();
+    elbowPivot.name=side<0?'elbowL':'elbowR';
+    elbowPivot.position.set(side*.045,-.31,.015);
+    pivot.add(elbowPivot);
     const elbow=new THREE.Mesh(new THREE.SphereGeometry(.078,12,10),skin);
-    elbow.position.set(side*.045,-.31,.015);pivot.add(elbow);
-    makeSegment(pivot,skin,[side*.045,-.31,.015],[side*.075,-.59,.045],.078,.058);
+    elbow.position.set(0,0,0);elbowPivot.add(elbow);
+    makeSegment(elbowPivot,skin,[0,0,0],[side*.03,-.28,.03],.078,.058);
     const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.062,.062,.075,12),look.headband?trim:shoeAccent);
     cuff.rotation.z=Math.PI/2;
-    cuff.position.set(side*.075,-.57,.043);pivot.add(cuff);
+    cuff.position.set(side*.03,-.26,.028);elbowPivot.add(cuff);
     const hand=new THREE.Group();
-    hand.position.set(side*.075,-.65,.055);pivot.add(hand);
+    hand.name=side<0?'handL':'handR';
+    hand.position.set(side*.03,-.34,.04);elbowPivot.add(hand);
     const palm=new THREE.Mesh(new THREE.SphereGeometry(.072,12,10),skin);
     palm.scale.set(.9,1.1,.62);hand.add(palm);
     for(let finger=0;finger<4;finger++){
@@ -673,20 +697,23 @@ function makePlayer(playerData, isUser) {
       digit.rotation.z=(finger-1.5)*-.12;
       hand.add(digit);
     }
-    armPivots[side]=pivot;
+    armPivots[side]=pivot;elbowPivots[side]=elbowPivot;handPivots[side]=hand;
   }
   const armL=armPivots[-1],armR=armPivots[1];
+  const elbowL=elbowPivots[-1],elbowR=elbowPivots[1];
+  const handL=handPivots[-1],handR=handPivots[1];
 
   const legPivots={};
   const kneePivots={};
   const shoes={};
   for(const side of [-1,1]){
     const hip=new THREE.Group();
+    hip.name=side<0?'legL':'legR';
     hip.position.set(side*.17,.66,0);group.add(hip);
     makeSegment(hip,skin,[0,0,0],[0,-.34,0],.125,.091);
     const knee=new THREE.Mesh(new THREE.SphereGeometry(.092,12,10),skin);
     knee.position.set(0,-.34,0);hip.add(knee);
-    const shin=new THREE.Group();shin.position.set(0,-.34,0);hip.add(shin);
+    const shin=new THREE.Group();shin.name=side<0?'kneeL':'kneeR';shin.position.set(0,-.34,0);hip.add(shin);
     makeSegment(shin,skin,[0,0,0],[0,-.34,.015],.09,.068);
     const sock=new THREE.Mesh(new THREE.CylinderGeometry(.073,.083,.105,12),trim);
     sock.position.set(0,-.24,.005);shin.add(sock);
@@ -742,8 +769,9 @@ function makePlayer(playerData, isUser) {
   shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.025,0);shadow.scale.set(1.22,.82,1);shadow.renderOrder=1;
   scene.add(group,shadow);
   return {
-    data:playerData,look,group,armL,armR,legL,legR,kneeL,kneeR,torso,head,shoeL,shoeR,shadow,
-    isUser,x:0,z:0,vy:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,
+    data:playerData,look,group,armL,armR,elbowL,elbowR,handL,handR,legL,legR,kneeL,kneeR,torso,head,shoeL,shoeR,shadow,
+    mixer:new THREE.AnimationMixer(group),currentAnimation:'',currentAnimationAction:null,
+    isUser,x:0,z:0,vy:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,dribbleHand:isUser?1:-1,
     action:'idle',actionTime:0,buffUntil:0,buffStat:'',buffAmount:0,signatureReady:true,
     signatureCooldown:0,stealCooldown:0,blockCooldown:0,skillCooldown:0,skillName:'',
     skillTimer:0,attackFacing:0
@@ -757,7 +785,7 @@ const game={
   pendingCheck:true,charging:false,chargeStart:0,chargeValue:0,shotType:'jump',
   shotResolved:false,releaseAt:0,lastBallY:0,looseTimer:0,
   defensiveAssist:false,blockWindow:0,toastTimer:0,aiShotCooldown:0,
-  startAt:0,elapsed:0,signatureCooldown:0,moveDir:new THREE.Vector3(),
+  startAt:0,elapsed:0,signatureCooldown:0,moveDir:new THREE.Vector3(),netPulse:0,rimCollisionUntil:0,previousBallZ:0,
   lastScoreBy:'',lastAction:''
 };
 const tmpVec=new THREE.Vector3();
@@ -833,6 +861,7 @@ function endGame(winner) {
   setTimeout(()=>{$('pause-screen').classList.remove('hidden');$('pause-screen').querySelector('h2').textContent=winner==='user'?'YOU OWN THE COURT':'RUN IT BACK.';$('resume-btn').classList.add('hidden');},850);
 }
 function scored(by,points) {
+  game.netPulse=1;
   if(by==='user')game.scoreYou+=points;else game.scoreCpu+=points;
   game.lastScoreBy=by;
   showToast((by==='user'?'+':'−')+points+' POINT'+(points>1?'S':''),by==='user'?'#ffbd76':'#a7c6ff');
@@ -843,12 +872,21 @@ function scored(by,points) {
 }
 
 function ballAtHand(player, time) {
-  const side=(player.isUser?1:-1)*(player.skillTimer>0&&player.skillName==='cross'?-1:1);
-  const dribble=(game.ballState==='held'&&game.carrier===(player.isUser?'user':'cpu'));
-  const bounce=dribble?Math.abs(Math.sin(time*(player.data.stats.handle/13+4)))*.62:0.15;
-  const x=player.x+side*.43;
-  const z=player.z-.35;
-  return new THREE.Vector3(x,Math.max(.26,.56+bounce),z);
+  const side=player.dribbleHand??(player.isUser?1:-1);
+  const dribble=game.ballState==='held'&&game.carrier===(player.isUser?'user':'cpu');
+  const phase=time*(player.data.stats.handle/13+4);
+  const bounce=dribble?Math.abs(Math.sin(phase))*.72:0;
+  const hand=side>0?player.handR:player.handL;
+  if(hand){
+    hand.updateWorldMatrix(true,false);
+    hand.getWorldPosition(tmpVec);
+    return new THREE.Vector3(
+      tmpVec.x+side*.035,
+      dribble?Math.max(.255,.27+bounce):Math.max(.5,tmpVec.y-.24),
+      tmpVec.z+.09
+    );
+  }
+  return new THREE.Vector3(player.x+side*.43,Math.max(.26,.56+bounce),player.z-.35);
 }
 function getEffectiveStat(player,key) {
   const base=player.data.stats[key]??70;
@@ -1024,50 +1062,112 @@ function cpuThink(dt) {
   }else{cpu.moveX=0;cpu.moveZ=0;}
 }
 
+const makeRotationTrack=(node,axis,times,values)=>new THREE.NumberKeyframeTrack('.'+node+'.rotation['+axis+']',times,values);
+const makePoseClip=(name,duration,poses)=>new THREE.AnimationClip(
+  name,duration,
+  Object.entries(poses).flatMap(([target,axes])=>Object.entries(axes).map(([axis,values])=>{
+    const times=values.length===5?[0,duration*.25,duration*.5,duration*.75,duration]:values.length===3?[0,duration*.5,duration]:[0,duration];
+    return makeRotationTrack(target,axis,times,values);
+  }))
+);
+const PLAYER_ANIMATIONS={
+  idle:makePoseClip('idle',2,{
+    armL:{x:[-.025,-.04,-.025,-.01,-.025]},armR:{x:[.02,.035,.02,.005,.02]},
+    legL:{x:[0,.012,0,-.012,0]},legR:{x:[0,-.012,0,.012,0]},
+    torso:{x:[0,.012,0,-.01,0],z:[-.008,.008,-.008,.008,-.008]}
+  }),
+  run:makePoseClip('run',.72,{
+    legL:{x:[.56,0,-.56,0,.56]},legR:{x:[-.56,0,.56,0,-.56]},
+    kneeL:{x:[.12,.62,.12,0,.12]},kneeR:{x:[0,.12,.62,.12,0]},
+    armL:{x:[-.58,-.12,.58,.12,-.58]},armR:{x:[.58,.12,-.58,-.12,.58]},
+    elbowL:{x:[-.08,-.16,-.08,.04,-.08]},elbowR:{x:[-.08,.04,-.08,-.16,-.08]},
+    torso:{x:[-.04,-.08,-.04,.015,-.04],z:[-.035,0,.035,0,-.035]}
+  }),
+  dribble:makePoseClip('dribble',.56,{
+    armR:{x:[-.32,-.48,-.78,-.48,-.32]},elbowR:{x:[.12,.28,.48,.28,.12]},
+    armL:{x:[-.18,-.22,-.18,-.1,-.18]},torso:{x:[-.04,-.08,-.1,-.06,-.04]}
+  }),
+  cross:makePoseClip('cross',.42,{
+    armL:{x:[-.18,-.72,-.42,-.14,-.18],z:[0,.42,.55,.12,0]},
+    armR:{x:[-.25,-.6,-.82,-.42,-.25],z:[0,-.32,-.5,-.15,0]},
+    elbowL:{x:[.05,.4,.55,.2,.05]},elbowR:{x:[.05,.3,.45,.18,.05]},
+    torso:{x:[0,-.05,-.12,-.05,0],z:[0,.1,.16,.08,0]}
+  }),
+  legs:makePoseClip('legs',.48,{
+    armR:{x:[-.2,-.42,-.65,-.42,-.2]},armL:{x:[-.2,-.62,-.75,-.48,-.2]},
+    elbowL:{x:[.05,.28,.35,.18,.05]},elbowR:{x:[.05,.22,.3,.14,.05]},
+    legL:{x:[0,.18,.25,.08,0]},legR:{x:[0,-.15,-.22,-.06,0]},
+    torso:{x:[0,-.08,-.12,-.04,0]}
+  }),
+  behind:makePoseClip('behind',.45,{
+    armR:{x:[-.2,-.55,-.68,-.42,-.2],z:[0,-.2,-.45,-.2,0]},
+    armL:{x:[-.18,-.62,-.38,-.12,-.18],z:[0,.3,.55,.2,0]},
+    torso:{x:[0,-.08,-.12,-.04,0],z:[0,-.1,-.18,-.08,0]}
+  }),
+  spin:makePoseClip('spin',.62,{
+    armL:{x:[-.18,-.5,-.72,-.4,-.18]},armR:{x:[-.18,-.55,-.72,-.38,-.18]},
+    legL:{x:[0,.25,-.12,-.18,0]},legR:{x:[0,-.18,.12,.25,0]},
+    torso:{x:[0,-.05,-.12,-.05,0],z:[0,.14,.24,.12,0]}
+  }),
+  inout:makePoseClip('inout',.42,{
+    armR:{x:[-.22,-.68,-.32,-.12,-.22],z:[0,-.15,.18,.08,0]},
+    armL:{x:[-.18,-.3,-.18,-.1,-.18]},torso:{x:[0,-.08,-.04,.02,0]}
+  }),
+  reverse:makePoseClip('reverse',.48,{
+    armR:{x:[-.18,-.52,-.72,-.36,-.18]},armL:{x:[-.18,-.45,-.7,-.34,-.18]},
+    legL:{x:[0,-.12,.2,.12,0]},legR:{x:[0,.2,-.12,-.1,0]},
+    torso:{x:[0,-.1,-.14,-.04,0],z:[0,-.12,-.18,-.08,0]}
+  }),
+  drive:makePoseClip('drive',.52,{
+    armL:{x:[-.3,-.85,-.36,-.12,-.3]},armR:{x:[.25,-.3,-.72,-.2,.25]},
+    torso:{x:[-.08,-.18,-.2,-.12,-.08]},legL:{x:[.25,.45,-.05,-.25,.25]},legR:{x:[-.25,-.05,.45,.25,-.25]}
+  }),
+  shoot:makePoseClip('shoot',.74,{
+    armR:{x:[-.12,-1.2,-2.18],z:[0,.04,.08]},elbowR:{x:[.1,-.32,-.22]},
+    armL:{x:[-.12,-.9,-1.62],z:[0,-.08,-.12]},elbowL:{x:[.08,-.18,-.28]},
+    torso:{x:[0,-.12,-.08]},legL:{x:[0,-.1,-.04]},legR:{x:[0,-.08,-.04]}
+  }),
+  layup:makePoseClip('layup',.66,{
+    armR:{x:[-.12,-1.2,-2.28],z:[0,-.12,-.16]},armL:{x:[-.12,-.7,-1.05]},
+    elbowR:{x:[.08,-.28,-.18]},torso:{x:[0,-.16,-.14]},legL:{x:[0,.28,.08]},legR:{x:[0,-.18,-.04]}
+  }),
+  dunk:makePoseClip('dunk',.95,{
+    armR:{x:[-.1,-1.8,-2.85],z:[0,.02,.06]},armL:{x:[-.1,-1.6,-2.62],z:[0,-.04,-.08]},
+    elbowR:{x:[.08,-.24,-.08]},elbowL:{x:[.08,-.2,-.08]},
+    torso:{x:[0,-.16,-.18]},legL:{x:[0,.24,-.12]},legR:{x:[0,-.18,.16]}
+  }),
+  block:makePoseClip('block',.58,{
+    armL:{x:[-.1,-1.3,-2.72],z:[0,-.08,-.12]},armR:{x:[-.1,-1.3,-2.72],z:[0,.08,.12]},
+    elbowL:{x:[.08,-.22,-.12]},elbowR:{x:[.08,-.22,-.12]},torso:{x:[0,-.08,-.04]}
+  }),
+  stumble:makePoseClip('stumble',.5,{
+    armL:{x:[-.1,-.65,-.8],z:[0,.5,.75]},armR:{x:[-.1,-.4,-.35],z:[0,-.35,-.75]},
+    torso:{x:[0,-.04,.02],z:[0,.18,.28]},legL:{x:[0,-.15,.2]},legR:{x:[0,.2,-.12]}
+  })
+};
+
 function animatePlayer(player,dt,time) {
   const moving=Math.hypot(player.moveX,player.moveZ)>.04;
-  player.anim+=dt*(moving?10.5:2.4);
-  const stride=moving?Math.sin(player.anim):Math.sin(time*1.5)*.025;
-  player.legL.rotation.x=stride*.72;
-  player.legR.rotation.x=-stride*.72;
-  player.kneeL.rotation.x=Math.max(0,-stride)*.78;
-  player.kneeR.rotation.x=Math.max(0,stride)*.78;
-  player.armL.rotation.x=-stride*.36;
-  player.armR.rotation.x=stride*.36;
-  player.armL.rotation.z=moving?-.045:0;
-  player.armR.rotation.z=moving?.045:0;
-  player.torso.position.y=1.34+(moving?Math.abs(Math.sin(player.anim*2))*.025:0);
-  player.torso.rotation.set(0,0,moving?Math.sin(player.anim)*.035:0);
-
-  if(player.actionTime>0){
-    player.actionTime=Math.max(0,player.actionTime-dt);
-    if(player.action==='shoot'||player.action==='jump'){
-      player.armR.rotation.x=-2.18;player.armL.rotation.x=-1.62;
-      player.armR.rotation.z=.08;player.armL.rotation.z=-.12;
-      player.torso.rotation.x=-.08;
-    }else if(player.action==='layup'){
-      player.armR.rotation.x=-2.28;player.armL.rotation.x=-1.05;
-      player.armR.rotation.z=-.16;player.torso.rotation.x=-.14;
-    }else if(player.action==='dunk'){
-      player.armR.rotation.x=-2.85;player.armL.rotation.x=-2.62;
-      player.armR.rotation.z=.06;player.armL.rotation.z=-.08;
-      player.torso.rotation.x=-.18;
-    }else if(player.action==='block'){
-      player.armL.rotation.x=-2.72;player.armR.rotation.x=-2.72;
-      player.armL.rotation.z=-.12;player.armR.rotation.z=.12;
-    }else if(player.action==='drive'){
-      player.armR.rotation.x=-1.08;player.armL.rotation.x=-.72;
-      player.torso.rotation.x=-.16;
-    }else if(player.action==='dribble'){
-      player.armR.rotation.x=-.72;player.armL.rotation.x=-.22;
-      player.armR.rotation.z=.2;player.torso.rotation.x=-.09;
-    }else if(player.action==='stumble'){
-      player.torso.rotation.z=.28;player.armL.rotation.z=.75;player.armR.rotation.z=-.75;
-      player.armL.rotation.x=-.8;player.armR.rotation.x=-.35;
-    }
-  }else{
-    player.action='idle';
+  let desired=player.actionTime>0?player.action:(moving?'run':'idle');
+  if(desired==='jump')desired='shoot';
+  if(desired==='dribble'){
+    const move=player.skillName;
+    desired=['cross','legs','behind','spin','inout','reverse'].includes(move)?move:'dribble';
   }
+  if(!PLAYER_ANIMATIONS[desired])desired=moving?'run':'idle';
+  if(desired!==player.currentAnimation){
+    const next=player.mixer.clipAction(PLAYER_ANIMATIONS[desired]);
+    next.reset();
+    if(['idle','run','dribble'].includes(desired))next.setLoop(THREE.LoopRepeat,Infinity);
+    else{next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true;}
+    next.fadeIn(.12).play();
+    if(player.currentAnimationAction)player.currentAnimationAction.fadeOut(.12);
+    player.currentAnimationAction=next;
+    player.currentAnimation=desired;
+  }
+  if(player.actionTime>0)player.actionTime=Math.max(0,player.actionTime-dt);
+  else if(player.action!=='idle')player.action='idle';
+  player.mixer.update(dt);
   if(player.vy>0||!player.onGround){
     player.vy=Math.max(0,player.vy-dt*2.6);
     if(player.vy===0)player.onGround=true;
@@ -1082,31 +1182,38 @@ function animatePlayer(player,dt,time) {
   if(player.skillTimer>0)player.skillTimer=Math.max(0,player.skillTimer-dt);
   if(player.signatureCooldown>0)player.signatureCooldown=Math.max(0,player.signatureCooldown-dt);
   if(player.signatureCooldown<=0)player.signatureReady=true;
-  if(player.stamina<100)player.stamina=Math.min(100,player.stamina+dt*3.2);
 }
 function updateShot(dt) {
   if(game.ballState==='flight'||game.ballState==='loose'){
+    const previousZ=ball.position.z;
     game.ballVelocity.y-=9.8*dt;
     ball.position.addScaledVector(game.ballVelocity,dt);
     ball.rotation.x+=dt*7;ball.rotation.z+=dt*4;
     if(game.ballState==='flight'){
-      const distToRim=Math.hypot(ball.position.x,ball.position.z-hoopTarget.z);
-      if(game.lastBallY>hoopTarget.y&&ball.position.y<=hoopTarget.y&&game.ballVelocity.y<0&&distToRim<.53){
-        if(game.carrier==='user'){
-          const quality=game.shotQuality??.5;
-          const makeChance=clamp(.22+quality*.76,0,0.98);
-          if(Math.random()<makeChance){scored('user',game.shotPoints||1);return;}
-        }else{
-          const quality=game.shotQuality??.5;
-          const makeChance=clamp(.28+quality*.65,0,.92);
-          if(Math.random()<makeChance){scored('cpu',game.shotPoints||1);return;}
-        }
+      const radial=Math.hypot(ball.position.x,ball.position.z-hoopTarget.z);
+      const crossedRimPlane=game.lastBallY>hoopTarget.y&&ball.position.y<=hoopTarget.y&&game.ballVelocity.y<0;
+      if(crossedRimPlane&&radial<.195){
+        scored(game.carrier==='user'?'user':'cpu',game.shotPoints||1);
+        return;
       }
-      if(distToRim<.52&&ball.position.y>2.75&&ball.position.y<3.35){
-        const normal=new THREE.Vector3(ball.position.x,0,ball.position.z-hoopTarget.z).normalize();
-        game.ballVelocity.addScaledVector(normal,.9);game.ballVelocity.y=Math.max(game.ballVelocity.y,.9);
+      const boardFaceZ=-6.665;
+      if(previousZ>boardFaceZ&&ball.position.z<=boardFaceZ&&Math.abs(ball.position.x)<.91&&ball.position.y>2.92&&ball.position.y<4.06){
+        ball.position.z=boardFaceZ;
+        game.ballVelocity.z=Math.abs(game.ballVelocity.z)*.68;
+        game.ballVelocity.x+=rand(-.18,.18);
       }
-      if(ball.position.z<-6.52&&ball.position.y>2.5&&ball.position.y<4.4){game.ballVelocity.z=Math.abs(game.ballVelocity.z)*.6;game.ballVelocity.x+=rand(-.4,.4);}
+      const ringDistance=Math.hypot(radial-.47,ball.position.y-hoopTarget.y);
+      if(ringDistance<.28&&ringDistance>.001&&game.rimCollisionUntil<game.clock){
+        const vertical=(ball.position.y-hoopTarget.y)/ringDistance;
+        const horizontal=Math.sqrt(Math.max(0,1-vertical*vertical));
+        const nx=radial>1e-4?ball.position.x/radial*horizontal:horizontal;
+        const nz=radial>1e-4?(ball.position.z-hoopTarget.z)/radial*horizontal:0;
+        const normal=new THREE.Vector3(nx,vertical,nz);
+        const rimCenter=new THREE.Vector3(0,hoopTarget.y,hoopTarget.z);
+        ball.position.copy(rimCenter.addScaledVector(normal,.28));
+        if(game.ballVelocity.dot(normal)<0)game.ballVelocity.reflect(normal).multiplyScalar(.72);
+        game.rimCollisionUntil=game.clock+.075;
+      }
       game.lastBallY=ball.position.y;
       if(game.clock-game.releaseAt>2.2){game.ballState='loose';game.looseTimer=0;setStatus('REBOUND AVAILABLE','CRASH THE GLASS · G');}
     }else{
@@ -1301,7 +1408,16 @@ function updateFrame(now) {
     updateScoreboard();
   }
   if(user&&cpu){updateCamera(dt);}
-  renderer.render(scene,camera);
+  if(game.netPulse>0){
+    game.netPulse=Math.max(0,game.netPulse-dt*2.4);
+    const sway=game.netPulse;
+    net.rotation.x=lerp(net.rotation.x,Math.sin(game.clock*17)*sway*.12,dt*12);
+    net.rotation.z=lerp(net.rotation.z,Math.cos(game.clock*13)*sway*.09,dt*12);
+  }else{
+    net.rotation.x=lerp(net.rotation.x,0,dt*5);
+    net.rotation.z=lerp(net.rotation.z,0,dt*5);
+  }
+  composer.render();
   requestAnimationFrame(updateFrame);
 }
 let lastFrame=performance.now();
@@ -1396,7 +1512,8 @@ mobileStick.addEventListener('pointercancel',endStick);
 
 window.addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.setSize(innerWidth,innerHeight);
+  renderer.setPixelRatio(renderPixelRatio());renderer.setSize(innerWidth,innerHeight);
+  composer.setPixelRatio(renderPixelRatio());composer.setSize(innerWidth,innerHeight);
 });
 
 setStatus('CHOOSE YOUR PLAYER','SELECT YOUR PLAYER · TIP OFF');
