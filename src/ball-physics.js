@@ -22,12 +22,19 @@ export function interpolatePassPosition(start,target,progress,arcHeight){
   const t=Math.max(0,Math.min(1,progress));
   return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t+Math.sin(t*Math.PI)*arcHeight,z:a.z+(b.z-a.z)*t};
 }
-export function solveBallisticVelocity(start,target,flightTime,gravity=BALL_PHYSICS.gravity){
+export function solveBallisticVelocity(start,target,flightTime,gravity=BALL_PHYSICS.gravity,airDrag=BALL_PHYSICS.airDrag){
   const a=finiteVector(start,'start'),b=finiteVector(target,'target');
   if(!Number.isFinite(flightTime)||flightTime<=0)throw new RangeError('flightTime must be positive and finite');
   if(!Number.isFinite(gravity)||gravity<0)throw new RangeError('gravity must be finite and non-negative');
+  if(!Number.isFinite(airDrag)||airDrag<0)throw new RangeError('airDrag must be finite and non-negative');
   const t=Math.max(.12,flightTime);
-  return {x:(b.x-a.x)/t,y:(b.y-a.y+.5*gravity*t*t)/t,z:(b.z-a.z)/t};
+  if(airDrag<1e-8)return {x:(b.x-a.x)/t,y:(b.y-a.y+.5*gravity*t*t)/t,z:(b.z-a.z)/t};
+  const factor=airDrag/(1-Math.exp(-airDrag*t));
+  return {
+    x:(b.x-a.x)*factor,
+    y:(b.y-a.y+gravity*t/airDrag)*factor-gravity/airDrag,
+    z:(b.z-a.z)*factor
+  };
 }
 /** The production solver and Node regression tests share this exact substep. */
 export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
@@ -158,7 +165,7 @@ export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
   if(p.z< -halfL){p.z= -halfL;if(v.z<0)v.z= -v.z*.38;crossed=true;}
   else if(p.z>halfL){p.z=halfL;if(v.z>0)v.z= -v.z*.38;crossed=true;}
   if(crossed){events.outOfBounds=true;if(state==='flight')state='loose';goalCrossed=false;}
-  return {position:p,velocity:v,angularVelocity:w,state,goalCrossed,floorBounces,events};
+  return {position:p,velocity:v,angularVelocity:w,state,goalCrossed,floorBounces,rim,events};
 }
 
 export function isTwoPointShot(position,arcCenterZ=-5.7,arcRadius=6.55){

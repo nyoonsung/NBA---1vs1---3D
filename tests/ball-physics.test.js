@@ -7,7 +7,7 @@ const state=(position,velocity,extra={})=>({position,velocity,angularVelocity:ve
 
 test('ballistic launch reaches its target under gravity without air drag',()=>{
   const start=vec(-2,1.4,1),target=vec(.6,4.2,-5.5),t=1.25;
-  const velocity=solveBallisticVelocity(start,target,t);
+  const velocity=solveBallisticVelocity(start,target,t,BALL_PHYSICS.gravity,0);
   let current=state({...start},{...velocity});
   for(let i=0;i<Math.round(t/BALL_PHYSICS.fixedStep);i++)
     current=stepBallPhysics(current,BALL_PHYSICS.fixedStep,{...BALL_PHYSICS,airDrag:0});
@@ -93,4 +93,16 @@ test('3v3 passing initializes passEnd and uses the tested pass helpers',async()=
   assert.match(gameState,/passEnd:new THREE\.Vector3\(\)/);
   assert.match(mainSource,/calculatePassFlight\(game\.passStart,game\.passEnd\)/);
   assert.match(mainSource,/interpolatePassPosition\(game\.passStart/);
+});
+
+
+test('drag-compensated jump shot reaches the rim opening instead of arriving short',()=>{
+  const start=vec(0,1.5,.4),target=vec(0,3.05,-6.35),flight=1.2;
+  const velocity=solveBallisticVelocity(start,target,flight);
+  let current=state({...start},{...velocity}),basket=false;
+  for(let i=0;i<160;i++){
+    current=advanceBallFrame(current,BALL_PHYSICS.fixedStep);
+    if(current.events.scored){basket=true;break;}
+  }
+  assert.equal(basket,true,'drag-compensated trajectory should pass through the clear rim');
 });
