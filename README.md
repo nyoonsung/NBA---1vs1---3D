@@ -38,19 +38,19 @@ Connect this repository to Cloudflare Pages and use:
 A `wrangler.toml` is included for Pages configuration. A GitHub Actions workflow also runs a production build check on pushes and pull requests.
 
 ## Controls
-- WASD: move
-- Shift: sprint
+- Arrow keys: move (WASD is also supported)
+- Hold Shift + Left/Right: crossover
+- Hold Shift + Up: between-the-legs dribble
+- Hold Shift + Down: behind-the-back dribble
+- Hold Shift and tap Left → Right (or Right → Left): spin move
+- Hold Shift and tap Up → Down: in-and-out
+- Hold Shift and tap Down → Up: reverse dribble
 - Space: shoot (hold to charge, release to shoot)
 - E: check ball / drive when attacking
-- J: crossover
-- K: between-the-legs dribble
-- L: behind-the-back dribble
-- U: spin move
-- I: in-and-out
-- O: reverse dribble
 - F: steal
 - G: block / jump for rebound
 - Q: activate the selected player's signature skill
 - R: toggle defensive assist
-- E: check ball after a score or possession change
 - Esc: pause / resume
+
+Open the ⚙ controls menu in-game to remap shooting, driving/check, stealing, blocking, signature skill, and defensive assist keys. Custom bindings are saved in the browser.
