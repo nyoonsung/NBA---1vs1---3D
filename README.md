@@ -29,6 +29,14 @@ npm run build
 
 The production output is in `dist/`.
 
+## Cloudflare Pages
+Connect this repository to Cloudflare Pages and use:
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Node.js version: `22`
+
+A `wrangler.toml` is included for Pages configuration. A GitHub Actions workflow also runs a production build check on pushes and pull requests.
+
 ## Controls
 - WASD: move
 - Shift: sprint
@@ -41,6 +49,8 @@ The production output is in `dist/`.
 - I: in-and-out
 - O: reverse dribble
 - F: steal
-- G: block / rebound
+- G: block / jump for rebound
+- Q: activate the selected player's signature skill
 - R: toggle defensive assist
+- E: check ball after a score or possession change
 - Esc: pause / resume
