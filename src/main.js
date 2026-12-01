@@ -322,7 +322,7 @@ const PLAYER_LOOKS = {
   'Lauri Markkanen':{skin:0xdab18e,hair:'short-blond',beard:'stubble',build:'long-lean',height:1.12,number:23},
   'Draymond Green':{skin:0x80543a,hair:'short-fade',beard:'full',build:'stocky-power',height:1.02,number:23},
   'Kyle Anderson':{skin:0x9a6a4a,hair:'short-fade',beard:'short',build:'stocky',height:1.04,number:1},
-  'Jonathan Kuminga':{skin:0x80543a,hair:'short-curl',beard:'goatee',build:'athletic',height:1.04,number:00},
+  'Jonathan Kuminga':{skin:0x80543a,hair:'short-curl',beard:'goatee',build:'athletic',height:1.04,number:0},
   'Victor Wembanyama':{skin:0x986747,hair:'high-curl',beard:'goatee',build:'ultra-tall-lean',height:1.25,number:1},
   'Nikola Jokić':{skin:0xd7a986,hair:'short-brown',beard:'full',build:'giant-stocky',height:1.14,number:15},
   'Joel Embiid':{skin:0x80543a,hair:'short-fade',beard:'full',build:'giant-power',height:1.12,number:21},
