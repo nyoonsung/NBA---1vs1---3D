@@ -444,6 +444,7 @@ function releaseShot(type='jump') {
   const aimErrorX=rand(-accuracy,accuracy)*1.65;
   const aimErrorZ=rand(-accuracy,accuracy)*.7;
   const start=ballAtHand(user,game.clock);
+  start.y=1.82;
   const target=hoopTarget.clone().add(new THREE.Vector3(aimErrorX,0,aimErrorZ));
   const distance=Math.hypot(target.x-start.x,target.z-start.z);
   const flight=clamp(.9+distance*.055,.95,1.48);
@@ -557,6 +558,7 @@ function cpuThink(dt) {
     else if(game.aiShotCooldown<game.clock){
       game.aiShotCooldown=game.clock+2.8+Math.random()*1.5;
       const start=ballAtHand(cpu,game.clock);
+      start.y=1.82;
       const target=hoopTarget.clone().add(new THREE.Vector3(rand(-.18,.18),0,0));
       const flight=1.05+Math.hypot(target.x-start.x,target.z-start.z)*.05;
       game.ballVelocity.set((target.x-start.x)/flight,(target.y-start.y+4.9*flight*flight/2)/flight,(target.z-start.z)/flight);
