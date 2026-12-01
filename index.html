@@ -16,7 +16,10 @@
           <span class="brand-mark">C</span><span>COURT<span class="brand-light">SIDE</span></span>
         </a>
         <div class="top-center"><span class="live-dot"></span><span>1 ON 1 · HALF COURT</span></div>
-        <button id="pause-btn" class="icon-btn" aria-label="일시정지">Ⅱ</button>
+        <div class="top-actions">
+          <button id="settings-btn" class="icon-btn" aria-label="조작 설정">⚙</button>
+          <button id="pause-btn" class="icon-btn" aria-label="일시정지">Ⅱ</button>
+        </div>
       </header>
 
       <section id="scoreboard" class="scoreboard">
@@ -75,6 +78,36 @@
         <div id="meter-grade" class="meter-grade">RELEASE</div>
       </div>
 
+      <section id="settings-screen" class="overlay-screen hidden">
+        <div class="settings-panel">
+          <div class="eyebrow"><span class="eyebrow-line"></span> MAKE IT YOURS</div>
+          <h2>CONTROL<br><em>SETTINGS.</em></h2>
+          <p class="settings-copy">방향키로 이동하고 Shift를 누른 채 방향키를 입력하면 드리블 개인기가 발동해.</p>
+          <div class="combo-card">
+            <strong>DRIBBLE COMBOS</strong>
+            <span>SHIFT + ← / → <b>CROSSOVER</b></span>
+            <span>SHIFT + ↑ <b>BETWEEN THE LEGS</b></span>
+            <span>SHIFT + ↓ <b>BEHIND THE BACK</b></span>
+            <span>SHIFT + ← → <b>SPIN MOVE</b></span>
+            <span>SHIFT + ↑ ↓ <b>IN & OUT</b></span>
+            <span>SHIFT + ↓ ↑ <b>REVERSE DRIBBLE</b></span>
+          </div>
+          <div class="binding-grid">
+            <div class="binding-row"><span>SHOOT</span><button class="bind-button" data-bind="shoot">SPACE</button></div>
+            <div class="binding-row"><span>DRIVE / CHECK</span><button class="bind-button" data-bind="drive">E</button></div>
+            <div class="binding-row"><span>STEAL</span><button class="bind-button" data-bind="steal">F</button></div>
+            <div class="binding-row"><span>BLOCK / REBOUND</span><button class="bind-button" data-bind="block">G</button></div>
+            <div class="binding-row"><span>SIGNATURE SKILL</span><button class="bind-button" data-bind="signature">Q</button></div>
+            <div class="binding-row"><span>DEFENSE ASSIST</span><button class="bind-button" data-bind="assist">R</button></div>
+          </div>
+          <div class="settings-actions">
+            <button id="reset-bindings" class="text-btn">RESET DEFAULTS</button>
+            <button id="close-settings" class="primary-btn"><span>DONE</span><b>↗</b></button>
+          </div>
+          <p id="binding-prompt" class="binding-prompt">변경할 키를 누르면 바로 저장돼.</p>
+        </div>
+      </section>
+
       <div id="toast" class="toast hidden"></div>
 
       <aside class="left-hud">
@@ -93,14 +126,7 @@
           <button class="action-btn" data-action="block"><span class="action-key">G</span><strong>BLOCK</strong></button>
           <button class="action-btn" data-action="signature"><span class="action-key">Q</span><strong>SIGNATURE</strong></button>
         </div>
-        <div class="move-row">
-          <button class="move-btn" data-action="legs">K · LEG THROUGH</button>
-          <button class="move-btn" data-action="behind">L · BEHIND BACK</button>
-          <button class="move-btn" data-action="spin">U · SPIN</button>
-          <button class="move-btn" data-action="inout">I · IN & OUT</button>
-          <button class="move-btn" data-action="reverse">O · REVERSE</button>
-          <button class="move-btn" data-action="assist">R · AUTO DEF</button>
-        </div>
+        <div class="combo-guide">SHIFT + ARROWS <i>DRIBBLE COMBOS</i> <span>·</span> Q <i>SIGNATURE</i></div>
       </section>
 
       <div id="mobile-controls" class="mobile-controls">
@@ -115,7 +141,7 @@
         </div>
       </div>
 
-      <footer class="bottom-hint"><span>W A S D <i>MOVE</i></span><span>SHIFT <i>SPRINT</i></span><span>SPACE <i>HOLD & RELEASE</i></span><span>Q <i>SIGNATURE</i></span><span>R <i>DEFENSIVE ASSIST</i></span></footer>
+      <footer class="bottom-hint"><span>↑ ↓ ← → <i>MOVE</i></span><span>SHIFT + ARROWS <i>DRIBBLE</i></span><span>SPACE <i>HOLD & RELEASE</i></span><span>⚙ <i>KEY SETTINGS</i></span></footer>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
