@@ -68,3 +68,23 @@ test('court effects continue updating even when game simulation is paused', () =
   assert.ok(frame.indexOf('updateCourtEffects(dt)') > frame.indexOf('if(game.started&&!game.paused&&!game.finished)'));
   assert.ok(frame.includes('updateScoreParticles(dt)'));
 });
+
+
+test('shot framing uses a stronger zoom, tighter ball tracking and impact shake', () => {
+  const start=source.indexOf('function updateCamera(dt)');
+  const end=source.indexOf('\\nfunction updateFrame',start);
+  const camera=source.slice(start,end);
+  assert.ok(camera.includes('const shotPunch=ballInAir?0.88:closeFinish?0.42:game.charging?0.18:0'));
+  assert.ok(camera.includes('camera.updateProjectionMatrix()'));
+  assert.ok(camera.includes('camera.position.x+=Math.sin(game.elapsed*48)*shake'));
+  assert.ok(source.includes('updateBallTrail(dt)'));
+});
+
+test('score impacts create a reusable expanding hoop shockwave and stronger net response', () => {
+  assert.ok(source.includes('const scoreRing = new THREE.Mesh'));
+  assert.ok(source.includes('scoreRing.scale.setScalar(.28+eased*2.7)'));
+  assert.ok(source.includes('game.netPulse=Math.max(game.netPulse,2.75)'));
+  assert.ok(source.includes('game.cameraShake=Math.max(game.cameraShake'));
+  assert.ok(source.includes('const SCORE_PARTICLE_COUNT=48'));
+  assert.ok(css.includes('@keyframes scoreHalo'));
+});

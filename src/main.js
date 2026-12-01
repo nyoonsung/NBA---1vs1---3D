@@ -436,7 +436,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7fb9c8);
 scene.fog = new THREE.Fog(0x7fb9c8, 44, 96);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
-camera.position.set(0, 5.55, 13.6);
+camera.position.set(0, 5.25, 12.45);
 camera.lookAt(0, 1.25, -2.0);
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
 const renderPixelRatio = () => Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.25 : 1.65);
@@ -643,7 +643,7 @@ net.userData.strands=netStrands;
 hoop.add(net);
 
 // Reusable lightweight burst particles, allocated once for the whole match.
-const SCORE_PARTICLE_COUNT=28;
+const SCORE_PARTICLE_COUNT=48;
 const scoreParticleGeometry=new THREE.BufferGeometry();
 const scoreParticlePositions=new Float32Array(SCORE_PARTICLE_COUNT*3);
 scoreParticleGeometry.setAttribute('position',new THREE.BufferAttribute(scoreParticlePositions,3).setUsage(THREE.DynamicDrawUsage));
@@ -653,8 +653,45 @@ const scoreParticleMaterial=new THREE.PointsMaterial({
 });
 const scoreParticles=new THREE.Points(scoreParticleGeometry,scoreParticleMaterial);
 scoreParticles.frustumCulled=false;scoreParticles.visible=false;
-scoreParticles.userData={age:2,lifetime:.92,velocities:new Float32Array(SCORE_PARTICLE_COUNT*3)};
+scoreParticles.userData={age:2,lifetime:1.18,velocities:new Float32Array(SCORE_PARTICLE_COUNT*3)};
 scene.add(scoreParticles);
+
+// A single reusable expanding ring makes every made basket feel like an impact.
+const scoreRing = new THREE.Mesh(
+  new THREE.TorusGeometry(.34,.022,8,40),
+  new THREE.MeshBasicMaterial({
+    color:0xffc36e,transparent:true,opacity:0,
+    blending:THREE.AdditiveBlending,depthWrite:false
+  })
+);
+scoreRing.rotation.x=Math.PI/2;
+scoreRing.position.set(0,3.07,-6.35);
+scoreRing.visible=false;
+scoreRing.userData={age:0,lifetime:.78};
+scene.add(scoreRing);
+
+const scoreLight=new THREE.PointLight(0xffc36e,0,8,2);
+scoreLight.position.set(0,3.45,-6.35);
+scene.add(scoreLight);
+
+// A short, preallocated streak follows the ball during flight.
+const BALL_TRAIL_COUNT=10;
+const ballTrailGeometry=new THREE.BufferGeometry();
+const ballTrailPositions=new Float32Array(BALL_TRAIL_COUNT*3);
+ballTrailGeometry.setAttribute(
+  'position',
+  new THREE.BufferAttribute(ballTrailPositions,3).setUsage(THREE.DynamicDrawUsage)
+);
+const ballTrailMaterial=new THREE.LineBasicMaterial({
+  color:0xffd18b,transparent:true,opacity:.58,
+  blending:THREE.AdditiveBlending,depthWrite:false
+});
+const ballTrail=new THREE.Line(ballTrailGeometry,ballTrailMaterial);
+ballTrail.frustumCulled=false;
+ballTrail.visible=false;
+scene.add(ballTrail);
+let ballTrailSampleElapsed=0;
+let ballTrailPrimed=false;
 
 const standMaterial = new THREE.MeshStandardMaterial({color:0x36717a,roughness:.88});
 const seatMaterial = new THREE.MeshStandardMaterial({color:0xe9aa75,roughness:.8});
@@ -1797,7 +1834,7 @@ const game={
   shotResolved:false,releaseAt:0,lastBallY:0,looseTimer:0,
   defensiveAssist:false,blockWindow:0,toastTimer:0,aiShotCooldown:0,
   startAt:0,elapsed:0,signatureCooldown:0,moveDir:new THREE.Vector3(),netPulse:0,rimPulse:0,netAge:0,
-  cameraZoom:0,scoreFxSerial:0,rimCollisionUntil:0,previousBallZ:0,
+  cameraZoom:0,cameraShake:0,scoreFxSerial:0,rimCollisionUntil:0,previousBallZ:0,
   lastScoreBy:'',lastAction:'',lastTouchTeam:'user',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),passEnd:new THREE.Vector3(),passArcHeight:.58,cpuPassCooldown:2
 };
 const tmpVec=new THREE.Vector3();
@@ -1812,11 +1849,25 @@ function showToast(message,color='#fff') {
 }
 function triggerScoreEffects(by,points) {
   game.scoreFxSerial++;
+  if(points<=0)return;
   game.netPulse=Math.max(game.netPulse,1.45);
-  game.rimPulse=1;
+  game.netPulse=Math.max(game.netPulse,2.75);
+  game.rimPulse=Math.max(game.rimPulse,1.85);
+  game.cameraShake=Math.max(game.cameraShake,game.shotType==='dunk'?0.24:points>1?0.19:0.13);
+
+  scoreRing.material.color.setHex(by==='user'?0xffc36e:0x79caff);
+  scoreRing.scale.setScalar(.28);
+  scoreRing.material.opacity=.96;
+  scoreRing.userData.age=0;
+  scoreRing.visible=true;
+  scoreLight.color.setHex(by==='user'?0xffc36e:0x79caff);
+  scoreLight.intensity=3.2;
+
   const effect=$('score-effect');
   if(effect){
-    effect.innerHTML='<strong>'+(by==='user'?'+':'−')+points+'</strong><span>'+(points>1?'BIG BUCKET':'BUCKET')+'</span><small>'+(by==='user'?'BLUE SIDE':'RED SIDE')+'</small>';
+    const headline=game.shotType==='dunk'?'POSTER!':points>1?'SPLASH!':'BUCKET!';
+    const detail=(points>1?'2 POINTS':'1 POINT')+' · '+(by==='user'?'BLUE SIDE':'RED SIDE');
+    effect.innerHTML='<strong>'+(by==='user'?'+':'−')+points+'</strong><span>'+headline+'</span><small>'+detail+'</small>';
     effect.className='score-effect '+(by==='user'?'score-for-user':'score-for-cpu');
     void effect.offsetWidth;effect.classList.add('play');
   }
@@ -1827,45 +1878,105 @@ function triggerScoreEffects(by,points) {
   }
   const scoreNode=$(by==='user'?'you-score':'cpu-score');
   if(scoreNode){scoreNode.classList.remove('score-bump');void scoreNode.offsetWidth;scoreNode.classList.add('score-bump');}
+
   const positions=scoreParticles.geometry.attributes.position,velocities=scoreParticles.userData.velocities;
   scoreParticles.material.color.setHex(by==='user'?0xffc36e:0x7dcaff);
+  scoreParticles.material.size=.17;
   for(let i=0;i<SCORE_PARTICLE_COUNT;i++){
-    const angle=i/SCORE_PARTICLE_COUNT*Math.PI*2+Math.random()*.2,speed=.55+Math.random()*1.35;
-    positions.array[i*3]=Math.cos(angle)*(.12+Math.random()*.13);
-    positions.array[i*3+1]=3.03+Math.random()*.24;
-    positions.array[i*3+2]=-6.35+Math.sin(angle)*(.12+Math.random()*.13);
-    velocities[i*3]=Math.cos(angle)*speed;velocities[i*3+1]=1.1+Math.random()*2.35;velocities[i*3+2]=Math.sin(angle)*speed;
+    const angle=i/SCORE_PARTICLE_COUNT*Math.PI*2+Math.random()*.2;
+    const speed=.8+Math.random()*1.8;
+    positions.array[i*3]=Math.cos(angle)*(.13+Math.random()*.16);
+    positions.array[i*3+1]=3.03+Math.random()*.28;
+    positions.array[i*3+2]=-6.35+Math.sin(angle)*(.13+Math.random()*.16);
+    velocities[i*3]=Math.cos(angle)*speed;
+    velocities[i*3+1]=1.5+Math.random()*2.8;
+    velocities[i*3+2]=Math.sin(angle)*speed;
   }
-  positions.needsUpdate=true;scoreParticles.userData.age=0;scoreParticles.visible=true;
+  positions.needsUpdate=true;
+  scoreParticles.userData.age=0;
+  scoreParticles.visible=true;
 }
 function updateScoreParticles(dt) {
-  const burst=scoreParticles.userData;if(!scoreParticles.visible)return;
+  if(scoreRing.visible){
+    const ring=scoreRing.userData;
+    ring.age+=dt;
+    const t=clamp(ring.age/ring.lifetime,0,1);
+    const eased=1-Math.pow(1-t,2);
+    scoreRing.scale.setScalar(.28+eased*2.7);
+    scoreRing.material.opacity=(1-t)*.88;
+    scoreRing.rotation.z+=dt*1.8;
+    if(t>=1)scoreRing.visible=false;
+  }
+  if(scoreLight.intensity>0)scoreLight.intensity=Math.max(0,scoreLight.intensity-dt*7.5);
+
+  const burst=scoreParticles.userData;
+  if(!scoreParticles.visible)return;
   burst.age+=dt;const t=burst.age;
   if(t>=burst.lifetime){scoreParticles.visible=false;scoreParticles.material.opacity=0;return;}
   const positions=scoreParticles.geometry.attributes.position,velocities=burst.velocities;
   for(let i=0;i<SCORE_PARTICLE_COUNT;i++){
-    positions.array[i*3]=Math.cos(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.12+velocities[i*3]*t;
-    positions.array[i*3+1]=3.03+velocities[i*3+1]*t-3.6*t*t;
-    positions.array[i*3+2]=-6.35+Math.sin(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.12+velocities[i*3+2]*t;
+    positions.array[i*3]=Math.cos(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.13+velocities[i*3]*t;
+    positions.array[i*3+1]=3.03+velocities[i*3+1]*t-3.2*t*t;
+    positions.array[i*3+2]=-6.35+Math.sin(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.13+velocities[i*3+2]*t;
   }
-  positions.needsUpdate=true;scoreParticles.material.opacity=1-t/burst.lifetime;
+  positions.needsUpdate=true;
+  scoreParticles.material.opacity=1-t/burst.lifetime;
+}
+
+function updateBallTrail(dt) {
+  if(game.ballState!=='flight'){
+    ballTrail.visible=false;
+    ballTrailSampleElapsed=0;
+    ballTrailPrimed=false;
+    return;
+  }
+  ballTrailSampleElapsed+=dt;
+  if(!ballTrailPrimed){
+    for(let i=0;i<BALL_TRAIL_COUNT;i++){
+      ballTrailPositions[i*3]=ball.position.x;
+      ballTrailPositions[i*3+1]=ball.position.y;
+      ballTrailPositions[i*3+2]=ball.position.z;
+    }
+    ballTrailPrimed=true;
+  }
+  if(ballTrailSampleElapsed>=.026){
+    ballTrailSampleElapsed=0;
+    for(let i=BALL_TRAIL_COUNT-1;i>0;i--){
+      ballTrailPositions[i*3]=ballTrailPositions[(i-1)*3];
+      ballTrailPositions[i*3+1]=ballTrailPositions[(i-1)*3+1];
+      ballTrailPositions[i*3+2]=ballTrailPositions[(i-1)*3+2];
+    }
+    ballTrailPositions[0]=ball.position.x;
+    ballTrailPositions[1]=ball.position.y;
+    ballTrailPositions[2]=ball.position.z;
+    ballTrailGeometry.attributes.position.needsUpdate=true;
+  }
+  ballTrailMaterial.color.setHex(game.carrier==='user'?0xffd18b:0x9bd7ff);
+  ballTrailMaterial.opacity=.58;
+  ballTrail.visible=true;
 }
 function updateCourtEffects(dt) {
-  game.netAge+=dt;game.netPulse=Math.max(0,game.netPulse-dt*1.72);game.rimPulse=Math.max(0,game.rimPulse-dt*2.5);
+  game.netAge+=dt;
+  game.netPulse=Math.max(0,game.netPulse-dt*1.72);
+  game.rimPulse=Math.max(0,game.rimPulse-dt*2.5);
   const pulse=game.netPulse,strands=net.userData.strands||[];
   for(let i=0;i<strands.length;i++){
-    const {strand,a,b}=strands[i],phase=game.netAge*25+i*.72;
-    const snap=Math.sin(phase)*pulse,sway=Math.cos(phase*.73)*pulse;
+    const {strand,a,b}=strands[i],phase=game.netAge*29+i*.72;
+    const snap=Math.sin(phase)*pulse+Math.sin(phase*.55-i*.3)*pulse*.22;
+    const sway=Math.cos(phase*.73)*pulse;
     const p1=[Math.cos(a)*(RIM_RADIUS-.012),2.98,Math.sin(a)*(RIM_RADIUS-.012)];
-    const r2=.132+snap*.042,r3=.132+Math.sin(phase+.9)*pulse*.042;
-    const p2=[Math.cos(a)*r2-sway*.018,2.25-pulse*(.09+.035*Math.sin(phase*.6)),Math.sin(a)*r2+sway*.018];
-    const p3=[Math.cos(b)*r3-sway*.018,2.25-pulse*(.09+.035*Math.sin(phase*.6+.4)),Math.sin(b)*r3+sway*.018];
+    const r2=.132+snap*.055,r3=.132+Math.sin(phase+.9)*pulse*.055;
+    const sag=pulse*(.12+.05*Math.sin(phase*.6));
+    const p2=[Math.cos(a)*r2-sway*.026,2.25-sag,Math.sin(a)*r2+sway*.026];
+    const p3=[Math.cos(b)*r3-sway*.026,2.25-pulse*(.12+.05*Math.sin(phase*.6+.4)),Math.sin(b)*r3+sway*.026];
     const attr=strand.geometry.attributes.position;attr.array.set([...p1,...p2,...p3]);attr.needsUpdate=true;
   }
-  net.rotation.x=Math.sin(game.netAge*18)*pulse*.075;
-  net.rotation.z=Math.cos(game.netAge*15)*pulse*.095;
+  net.rotation.x=Math.sin(game.netAge*21)*pulse*.09;
+  net.rotation.z=Math.cos(game.netAge*18)*pulse*.12;
   rim.rotation.z=Math.sin(game.netAge*20)*game.rimPulse*.035;
-  rim.scale.set(1+game.rimPulse*.018,1,1+game.rimPulse*.018);
+  rim.rotation.z+=Math.sin(game.netAge*31)*game.rimPulse*.018;
+  rim.rotation.x=Math.cos(game.netAge*17)*game.rimPulse*.022;
+  rim.scale.set(1+game.rimPulse*.026,1,1+game.rimPulse*.026);
 }
 function updateScoreboard() {
   $('you-score').textContent=game.scoreYou;
@@ -2271,6 +2382,8 @@ function releaseShot(type='jump') {
   game.shotPoints=isTwoPointShot(user)?2:1;
   game.shotQuality=quality;
   ball.position.copy(start);
+  game.cameraShake=Math.max(game.cameraShake,type==='dunk'?0.09:0.05);
+  ballTrail.visible=false;ballTrailPrimed=false;ballTrailSampleElapsed=0;
   user.action=type;
   user.shotPose=type==='jump'?{elapsed:0,duration:user.shotForm.duration,form:user.shotForm}:null;
   user.actionTime=type==='dunk'?1.05:type==='layup'?.78:user.shotForm.duration;
@@ -2944,18 +3057,26 @@ function updateCamera(dt) {
     (['dunk','layup','shoot'].includes(cpu.action)&&cpu.actionTime>.18)
   );
   const wideMode=selectedMode==='3v3';
-  const cameraX=user.x*.22+(ballInAir?(ball.position.x-user.x)*.13:0);
+  const cameraX=user.x*.22+(ballInAir?(ball.position.x-user.x)*.36:0);
   const zoomTarget=ballInAir?1.12:closeFinish?1.28:0;
-  game.cameraZoom=lerp(game.cameraZoom,zoomTarget,1-Math.exp(-dt*5.2));
-  const cameraZ=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):(wideMode?14.35:12.15))-game.cameraZoom*.78;
-  const cameraY=(closeFinish?6.0:ballInAir?6.35:(wideMode?6.45:5.55))-game.cameraZoom*.22;
+  const shotPunch=ballInAir?0.88:closeFinish?0.42:game.charging?0.18:0;
+  game.cameraZoom=lerp(game.cameraZoom,zoomTarget+shotPunch,1-Math.exp(-dt*5.8));
+  const cameraZ=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):(wideMode?14.35:12.15))-1.05-game.cameraZoom*1.02;
+  const cameraY=(closeFinish?6.0:ballInAir?6.35:(wideMode?6.45:5.55))-.22-game.cameraZoom*.3;
+  const targetFov=ballInAir?34.5:closeFinish?36:wideMode?41.5:39;
+  const nextFov=lerp(camera.fov,targetFov,1-Math.exp(-dt*4.6));
+  if(Math.abs(nextFov-camera.fov)>.015){camera.fov=nextFov;camera.updateProjectionMatrix();}
   const cameraBlend=1-Math.exp(-dt*4.2);
   camera.position.x=lerp(camera.position.x,cameraX,cameraBlend);
   camera.position.z=lerp(camera.position.z,cameraZ,cameraBlend);
   camera.position.y=lerp(camera.position.y,cameraY,cameraBlend);
-  const lookX=ballInAir?lerp(user.x*.15,ball.position.x,.27):user.x*.15;
-  const lookY=ballInAir?lerp(1.28,ball.position.y,.2):1.28;
-  const lookZ=ballInAir?lerp(-2.05,ball.position.z,.25):-2.05;
+  const lookX=ballInAir?lerp(user.x*.15,ball.position.x,.4):user.x*.15;
+  const lookY=ballInAir?lerp(1.28,ball.position.y,.28):1.28;
+  const lookZ=ballInAir?lerp(-2.05,ball.position.z,.38):-2.05;
+  const shake=game.cameraShake;
+  game.cameraShake=lerp(game.cameraShake,0,1-Math.exp(-dt*8.5));
+  camera.position.x+=Math.sin(game.elapsed*48)*shake;
+  camera.position.y+=Math.cos(game.elapsed*39)*shake*.45;
   camera.lookAt(lerp(0,lookX,.6),lookY,lookZ);
 }
 function updateFrame(now) {
@@ -2982,7 +3103,7 @@ function updateFrame(now) {
       updateScoreboard();
     }
     if(user&&cpu)updateCamera(dt);
-    updateCourtEffects(dt);updateScoreParticles(dt);
+    updateCourtEffects(dt);updateBallTrail(dt);updateScoreParticles(dt);
     composer.render();
   }catch(error){
     console.error('[COURTSIDE] Frame recovered after gameplay error:',error);

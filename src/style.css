@@ -330,3 +330,96 @@ button{cursor:pointer}
 @keyframes scorePop{0%{opacity:0;transform:translate(-50%,-36%) scale(.45)}14%{opacity:1;transform:translate(-50%,-50%) scale(1.08)}27%{transform:translate(-50%,-50%) scale(.98)}72%{opacity:1;transform:translate(-50%,-70%) scale(1)}100%{opacity:0;transform:translate(-50%,-100%) scale(.94)}}
 @keyframes scoreNumberBump{0%{transform:scale(1)}35%{transform:scale(1.55);color:#ffe1a3;text-shadow:0 0 18px rgba(255,190,100,.8)}100%{transform:scale(1)}}
 @media(max-width:760px){.score-effect{top:43%}.score-effect strong{font-size:74px}.score-effect span{font-size:13px}}
+
+
+/* Cinematic shot framing and heavier made-basket impact */
+.score-flash.play{
+  animation:scoreFlash .82s cubic-bezier(.12,.78,.2,1) both;
+}
+.score-effect{
+  top:37%;
+  min-width:220px;
+  filter:drop-shadow(0 14px 34px rgba(0,0,0,.58));
+}
+.score-effect::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  left:50%;
+  top:46%;
+  width:min(54vw,440px);
+  aspect-ratio:1;
+  border:2px solid rgba(255,218,157,.45);
+  border-radius:50%;
+  box-shadow:0 0 24px rgba(255,177,76,.26),inset 0 0 42px rgba(255,177,76,.12),0 0 0 22px rgba(255,255,255,.035);
+  transform:translate(-50%,-50%) scale(.35);
+  opacity:0;
+  pointer-events:none;
+}
+.score-effect.play::before{
+  animation:scoreHalo 1.12s cubic-bezier(.16,.8,.2,1) both;
+}
+.score-effect strong{
+  font-size:clamp(104px,15vw,166px);
+  line-height:.78;
+  letter-spacing:-4px;
+  color:#fff0c4;
+  text-shadow:0 0 12px rgba(255,226,166,.85),0 0 38px rgba(255,159,65,.8),0 7px 0 rgba(67,37,16,.68);
+}
+.score-effect span{
+  margin-top:15px;
+  font-size:clamp(20px,2.3vw,28px);
+  letter-spacing:6px;
+  text-shadow:0 0 18px rgba(255,190,112,.8),0 4px 15px rgba(0,0,0,.8);
+}
+.score-effect small{
+  margin-top:8px;
+  font-size:10px;
+  letter-spacing:3.8px;
+}
+.score-effect.score-for-cpu strong{
+  color:#e5f4ff;
+  text-shadow:0 0 12px rgba(193,230,255,.9),0 0 38px rgba(79,164,255,.82),0 7px 0 rgba(15,34,61,.68);
+}
+.score-effect.score-for-cpu::before{
+  border-color:rgba(143,207,255,.5);
+  box-shadow:0 0 24px rgba(92,174,255,.3),inset 0 0 42px rgba(92,174,255,.15),0 0 0 22px rgba(255,255,255,.035);
+}
+.score-effect.play{
+  animation:scorePop 1.28s cubic-bezier(.13,.82,.2,1) both;
+}
+.score-bump{
+  animation:scoreNumberBump .72s cubic-bezier(.16,.95,.2,1.35) both;
+}
+@keyframes scorePop{
+  0%{opacity:0;transform:translate(-50%,-30%) scale(.28)}
+  12%{opacity:1;transform:translate(-50%,-48%) scale(1.24)}
+  24%{transform:translate(-50%,-48%) scale(.94)}
+  43%{transform:translate(-50%,-54%) scale(1.04)}
+  76%{opacity:1;transform:translate(-50%,-72%) scale(1)}
+  100%{opacity:0;transform:translate(-50%,-108%) scale(.92)}
+}
+@keyframes scoreHalo{
+  0%{opacity:0;transform:translate(-50%,-50%) scale(.28)}
+  18%{opacity:1}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.22)}
+}
+@keyframes scoreFlash{
+  0%{opacity:0}
+  10%{opacity:1}
+  35%{opacity:.74}
+  100%{opacity:0}
+}
+@keyframes scoreNumberBump{
+  0%{transform:scale(1)}
+  28%{transform:scale(1.85);color:#ffe1a3;text-shadow:0 0 22px rgba(255,190,100,.95)}
+  55%{transform:scale(.93)}
+  100%{transform:scale(1)}
+}
+@media(max-width:760px){
+  .score-effect{top:41%;min-width:160px}
+  .score-effect strong{font-size:clamp(82px,18vw,116px);letter-spacing:-2px}
+  .score-effect span{font-size:17px;letter-spacing:4px}
+  .score-effect small{font-size:8px;letter-spacing:2.5px}
+  .score-effect::before{width:min(72vw,310px)}
+}
