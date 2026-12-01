@@ -3,14 +3,15 @@
 A browser-based 3D one-on-one basketball game prototype.
 
 ## Current prototype
-- Three.js 3D half-court, hoop, ball, and procedural player avatars
+- Three.js 3D half-court, hoop, ball, and skinned GLB player avatars
 - 1v1 against a CPU defender
 - Check-ball start and possession changes
 - 1-point shots inside the arc and 2-point shots outside
 - Shooting, layups/dunks, blocks, steals, rebounds, and dribble moves
-- All 55 supplied players have individual appearance presets (skin tone, hair, facial hair, height, and build)
-- Articulated procedural player rigs with separate shoulder, elbow, hip, and knee pivots for more natural movement and action poses
-- Blended Three.js AnimationMixer clips for idle, running, dribbling, crossover, between-the-legs, behind-the-back, spin, in-and-out, reverse dribble, drive, jump shot, layup, dunk, block, and stumble
+- All 55 supplied players share a real 65-joint skinned humanoid base while keeping individual appearance presets (skin tone, hair, facial hair, height, build, and jersey number)
+- Player models are cloned with independent skeletons, so each player's animation does not affect the opponent
+- Basketball jersey, shorts, nameplate, number, headwear details, and shoes are layered onto the rigged base
+- Blended Three.js AnimationMixer clips for idle, running, dribbling, crossover, between-the-legs, behind-the-back, spin, in-and-out, reverse dribble, drive, jump shot, layup, dunk, block, and stumble, applied to the actual character skeleton
 - Ball position follows the active hand during possession; shot scoring uses a narrow rim-opening check with rim and backboard collision response
 - Acceleration and braking on player movement, plus a ball-aware camera that gently reframes airborne shots and close finishes
 - Subtle desktop bloom with mobile post-processing disabled to reduce rendering cost
@@ -22,7 +23,10 @@ A browser-based 3D one-on-one basketball game prototype.
 - Player selection based on the roster supplied for this project
 - Keyboard controls, with a responsive HUD
 
-Player names and basketball-style attributes are used as game data. The prototype uses stylized procedural 3D avatars with player-specific visual cues. It does not use face scans, official NBA logos, team branding, or player photographs, and is not intended as a photorealistic likeness. This is an unofficial fan-made project, not affiliated with the NBA or its teams.
+Player names and basketball-style attributes are used as game data. The game uses a stylized, licensed base character with custom basketball clothing and player-specific visual variations. It does not use face scans, official NBA logos, team branding, or player photographs, and is not intended as a photorealistic likeness. This is an unofficial fan-made project, not affiliated with the NBA or its teams.
+
+## Character asset credit
+The rigged base model is adapted from **Quaternius — Universal Base Characters (Superhero Male)**. The source model is distributed under **CC0 1.0 Universal**. The original license is preserved in `public/assets/QUATERNIUS-LICENSE.txt`; the bundled model is `public/assets/player-base.glb`. See the [official asset page](https://quaternius.com/packs/universalbasecharacters.html).
 
 ## Run locally
 This is a Vite project.
