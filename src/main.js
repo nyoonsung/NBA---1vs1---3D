@@ -374,9 +374,9 @@ function startGame() {
   cpu=makePlayer(getSelected(opponentSelect),false);
   game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
   game.defensiveAssist=false;game.signatureCooldown=0;game.pendingCheck=true;game.carrier='user';game.ballState='held';game.shotClock=12;game.ballVelocity.set(0,0,0);
-  setPlayerPosition(user,0,4.25);setPlayerPosition(cpu,0,2.2);
-  faceToward(user,0,-6);faceToward(cpu,0,4.25);
-  $('start-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');
+  setPlayerPosition(user,0,0.65);setPlayerPosition(cpu,0,-0.85);
+  faceToward(user,0,-6);faceToward(cpu,0,0.65);
+  $('start-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('resume-btn').classList.remove('hidden');
   resetForCheck('user');updateScoreboard();
 }
 function disposePlayer(player) {
