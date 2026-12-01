@@ -54,9 +54,15 @@ test('score awards trigger score overlay, scoreboard pulse and reusable particle
   assert.ok(css.includes('@keyframes scorePop'));
 });
 
-test('rim net strands deform over time and the rim kicks on scores', () => {
+test('rim net strands deform over time using reusable typed arrays and the rim kicks on scores', () => {
   assert.ok(source.includes('net.userData.strands=netStrands'));
-  assert.ok(source.includes('attr.array.set([...p1,...p2,...p3])'));
+  const start=source.indexOf('function updateCourtEffects(dt)');
+  const end=source.indexOf('\\nfunction updateScoreboard()',start);
+  const courtEffects=source.slice(start,end);
+  assert.ok(courtEffects.includes('const attr=strand.geometry.attributes.position,p=attr.array'));
+  assert.ok(courtEffects.includes('p[0]='));
+  assert.ok(courtEffects.includes('p[8]='));
+  assert.ok(!courtEffects.includes('attr.array.set([...p1,...p2,...p3])'));
   assert.ok(source.includes('rim.rotation.z=Math.sin(game.netAge*20)*game.rimPulse*.035'));
   assert.ok(source.includes('game.netPulse=Math.max(game.netPulse,1.45)'));
 });
