@@ -9,6 +9,10 @@ A browser-based 3D one-on-one basketball game prototype.
 - 1-point shots inside the arc and 2-point shots outside
 - Shooting, layups/dunks, blocks, steals, rebounds, and dribble moves
 - All 55 supplied players have individual appearance presets (skin tone, hair, facial hair, height, and build)
+- Articulated procedural player rigs with separate shoulder, elbow, hip, and knee pivots for more natural movement and action poses
+- Refined jerseys, trim, shorts, wrist details, layered basketball shoes, and front/back jersey markings
+- Procedural hardwood parquet texture, center-court branding, detailed basketball surface, arena banner, tiered seating, and instanced crowd silhouettes
+- Soft player contact shadows and higher-resolution directional shadows on desktop
 - Individual jersey numbers and player nameplates on the front/back of uniforms
 - Player selection based on the roster supplied for this project
 - Keyboard controls, with a responsive HUD
