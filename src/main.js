@@ -161,6 +161,7 @@ const bloomPass = new UnrealBloomPass(
   0.32,
   0.88
 );
+bloomPass.enabled = innerWidth >= 760;
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
@@ -771,7 +772,7 @@ function makePlayer(playerData, isUser) {
   return {
     data:playerData,look,group,armL,armR,elbowL,elbowR,handL,handR,legL,legR,kneeL,kneeR,torso,head,shoeL,shoeR,shadow,
     mixer:new THREE.AnimationMixer(group),currentAnimation:'',currentAnimationAction:null,
-    isUser,x:0,z:0,vy:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,dribbleHand:isUser?1:-1,
+    isUser,x:0,z:0,vx:0,vz:0,vy:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,dribbleHand:isUser?1:-1,
     action:'idle',actionTime:0,buffUntil:0,buffStat:'',buffAmount:0,signatureReady:true,
     signatureCooldown:0,stealCooldown:0,blockCooldown:0,skillCooldown:0,skillName:'',
     skillTimer:0,attackFacing:0
@@ -822,6 +823,8 @@ function setPlayerPosition(player,x,z) {
 }
 function resetForCheck(scorer='user') {
   game.carrier=scorer;game.ballState='held';game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);
+  if(user){user.vx=0;user.vz=0;}
+  if(cpu){cpu.vx=0;cpu.vz=0;}
   if(scorer==='user'){
     setPlayerPosition(user,0,0.65);setPlayerPosition(cpu,0,-0.85);
     faceToward(user,0,-6);faceToward(cpu,0,0.65);
@@ -1055,11 +1058,16 @@ function cpuThink(dt) {
   }
   const max=cpu.data.stats.speed/100*3.6;
   const dx=targetX-cpu.x,dz=targetZ-cpu.z,d=Math.hypot(dx,dz);
-  if(d>.03){
-    const step=Math.min(d,max*dt);
-    setPlayerPosition(cpu,cpu.x+dx/d*step,cpu.z+dz/d*step);
-    cpu.moveX=dx/d;cpu.moveZ=dz/d;
-  }else{cpu.moveX=0;cpu.moveZ=0;}
+  const targetVX=d>.03?dx/d*max:0;
+  const targetVZ=d>.03?dz/d*max:0;
+  const velocityBlend=clamp(dt*(d>.03?11:17),0,1);
+  cpu.vx=lerp(cpu.vx||0,targetVX,velocityBlend);
+  cpu.vz=lerp(cpu.vz||0,targetVZ,velocityBlend);
+  if(Math.abs(cpu.vx)>.012||Math.abs(cpu.vz)>.012){
+    setPlayerPosition(cpu,cpu.x+cpu.vx*dt,cpu.z+cpu.vz*dt);
+  }
+  cpu.moveX=max>.01?cpu.vx/max:0;
+  cpu.moveZ=max>.01?cpu.vz/max:0;
 }
 
 const makeRotationTrack=(node,axis,times,values)=>new THREE.NumberKeyframeTrack('.'+node+'.rotation['+axis+']',times,values);
@@ -1278,15 +1286,20 @@ function updateMovement(dt) {
   const d=Math.hypot(dx,dz);
   if(d>1){dx/=d;dz/=d;}
   user.moveX=dx;user.moveZ=dz;
-  if(d>.04){
-    const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight');
-    const speed=user.data.stats.speed/100*(sprint?5.4:3.5);
-    if(sprint)user.stamina=Math.max(0,user.stamina-dt*13);
-    const tired=user.stamina<12?.72:1;
-    setPlayerPosition(user,user.x+dx*speed*tired*dt,user.z+dz*speed*tired*dt);
-    if(active)faceToward(user,user.x+dx,user.z+dz);
-    else if(game.ballState==='loose')faceToward(user,ball.position.x,ball.position.z);
+  const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight');
+  const speed=user.data.stats.speed/100*(sprint?5.4:3.5);
+  if(sprint&&d>.04)user.stamina=Math.max(0,user.stamina-dt*13);
+  const tired=user.stamina<12?.72:1;
+  const targetVX=d>.04?dx*speed*tired:0;
+  const targetVZ=d>.04?dz*speed*tired:0;
+  const velocityBlend=clamp(dt*(d>.04?14:20),0,1);
+  user.vx=lerp(user.vx||0,targetVX,velocityBlend);
+  user.vz=lerp(user.vz||0,targetVZ,velocityBlend);
+  if(Math.abs(user.vx)>.012||Math.abs(user.vz)>.012){
+    setPlayerPosition(user,user.x+user.vx*dt,user.z+user.vz*dt);
   }
+  if(d>.04&&active)faceToward(user,user.x+dx,user.z+dz);
+  else if(d>.04&&game.ballState==='loose')faceToward(user,ball.position.x,ball.position.z);
 }
 const keys=new Set();
 const mobileMove={x:0,y:0};
@@ -1387,10 +1400,21 @@ function handleShiftDirection(code){
 }
 function updateCamera(dt) {
   if(!user)return;
-  camera.position.x=lerp(camera.position.x,user.x*.3,dt*1.6);
-  camera.position.z=lerp(camera.position.z,16.8,dt*1.5);
-  camera.position.y=lerp(camera.position.y,10.2,dt*1.5);
-  camera.lookAt(lerp(0,user.x*.16,.6),1.32,-1.55);
+  const ballInAir=game.started&&game.ballState==='flight';
+  const closeFinish=game.started&&(
+    (user.action==='dunk'||user.action==='layup')||
+    (cpu.action==='dunk'||cpu.action==='layup')
+  );
+  const cameraX=user.x*.3+(ballInAir?(ball.position.x-user.x)*.16:0);
+  const cameraZ=closeFinish?15.55:ballInAir?16.1:16.8;
+  const cameraY=closeFinish?9.8:ballInAir?10.55:10.2;
+  camera.position.x=lerp(camera.position.x,cameraX,dt*1.8);
+  camera.position.z=lerp(camera.position.z,cameraZ,dt*1.65);
+  camera.position.y=lerp(camera.position.y,cameraY,dt*1.65);
+  const lookX=ballInAir?lerp(user.x*.16,ball.position.x,.34):user.x*.16;
+  const lookY=ballInAir?lerp(1.32,ball.position.y,.24):1.32;
+  const lookZ=ballInAir?lerp(-1.55,ball.position.z,.34):-1.55;
+  camera.lookAt(lerp(0,lookX,.6),lookY,lookZ);
 }
 function updateFrame(now) {
   const dt=Math.min(.035,(now-lastFrame)/1000||0);lastFrame=now;
@@ -1514,6 +1538,8 @@ window.addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setPixelRatio(renderPixelRatio());renderer.setSize(innerWidth,innerHeight);
   composer.setPixelRatio(renderPixelRatio());composer.setSize(innerWidth,innerHeight);
+  bloomPass.enabled=innerWidth>=760;
+  bloomPass.strength=innerWidth<760?.14:.28;
 });
 
 setStatus('CHOOSE YOUR PLAYER','SELECT YOUR PLAYER · TIP OFF');
