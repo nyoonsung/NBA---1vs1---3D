@@ -76,13 +76,37 @@ export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
     if(clear>0&&Math.hypot(cx-rim.x,cz-rim.z)<clear)goalCrossed=true;
   }
 
-  // Ball-to-torus contact and restitution.
-  const dx=p.x-rim.x,dz=p.z-rim.z,radial=Math.hypot(dx,dz);
-  if(radial>1e-7){
-    const radialOffset=radial-rr,verticalOffset=p.y-rim.y;
-    const distance=Math.hypot(radialOffset,verticalOffset),contact=br+rt;
-    if(distance<contact){
-      const rx=dx/radial,rz=dz/radial;
+  // Swept ball-vs-torus collision. Path sampling catches fast rim impacts between substeps.
+  const contact=br+rt;
+  const distanceToRim=(point)=>{
+    const radialDistance=Math.hypot(point.x-rim.x,point.z-rim.z);
+    return Math.hypot(radialDistance-rr,point.y-rim.y);
+  };
+  let collisionT=null,previousT=0;
+  if(distanceToRim(previous)<=contact)collisionT=0;
+  else{
+    const samples=16;
+    for(let sample=1;sample<=samples;sample++){
+      const t=sample/samples;
+      const point={x:previous.x+(p.x-previous.x)*t,y:previous.y+(p.y-previous.y)*t,z:previous.z+(p.z-previous.z)*t};
+      if(distanceToRim(point)<=contact){
+        let low=previousT,high=t;
+        for(let iteration=0;iteration<10;iteration++){
+          const middle=(low+high)*.5;
+          const midpoint={x:previous.x+(p.x-previous.x)*middle,y:previous.y+(p.y-previous.y)*middle,z:previous.z+(p.z-previous.z)*middle};
+          if(distanceToRim(midpoint)<=contact)high=middle;else low=middle;
+        }
+        collisionT=high;break;
+      }
+      previousT=t;
+    }
+  }
+  if(collisionT!==null){
+    const contactPoint={x:previous.x+(p.x-previous.x)*collisionT,y:previous.y+(p.y-previous.y)*collisionT,z:previous.z+(p.z-previous.z)*collisionT};
+    const dx=contactPoint.x-rim.x,dz=contactPoint.z-rim.z,radial=Math.hypot(dx,dz);
+    if(radial>1e-7){
+      const rx=dx/radial,rz=dz/radial,radialOffset=radial-rr,verticalOffset=contactPoint.y-rim.y;
+      const distance=Math.hypot(radialOffset,verticalOffset);
       let nx,ny,nz;
       if(distance>1e-7){const nr=radialOffset/distance;nx=rx*nr;ny=verticalOffset/distance;nz=rz*nr;}
       else{nx=rx;ny=0;nz=rz;}
@@ -136,3 +160,28 @@ export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
   if(crossed){events.outOfBounds=true;if(state==='flight')state='loose';goalCrossed=false;}
   return {position:p,velocity:v,angularVelocity:w,state,goalCrossed,floorBounces,events};
 }
+
+export function isTwoPointShot(position,arcCenterZ=-5.7,arcRadius=6.55){
+  if(!position||!Number.isFinite(position.x)||!Number.isFinite(position.z)||
+    !Number.isFinite(arcCenterZ)||!Number.isFinite(arcRadius)||arcRadius<=0)
+    throw new TypeError('A finite player position and positive arc radius are required');
+  return Math.hypot(position.x,position.z-arcCenterZ)>arcRadius;
+}
+
+/** Advance one rendered frame with the same fixed substeps used by the production game. */
+export function advanceBallFrame(input,deltaTime,options=BALL_PHYSICS){
+  if(!Number.isFinite(deltaTime)||deltaTime<=0||deltaTime>.05)
+    throw new RangeError('deltaTime must be > 0 and <= 0.05 seconds');
+  let remaining=deltaTime,current=input,looseDelta=0;
+  const events={backboard:false,rim:false,floor:false,scored:false,outOfBounds:false};
+  while(remaining>1e-8){
+    const step=Math.min(options.fixedStep??BALL_PHYSICS.fixedStep,remaining);
+    current=stepBallPhysics(current,step,options);
+    if(current.state==='loose')looseDelta+=step;
+    for(const key of Object.keys(events))events[key] ||= current.events[key];
+    remaining-=step;
+    if(events.scored)break;
+  }
+  return {...current,events,looseDelta};
+}
+

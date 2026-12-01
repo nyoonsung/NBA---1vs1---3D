@@ -5,7 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
-import { BALL_PHYSICS, calculatePassFlight, interpolatePassPosition, solveBallisticVelocity, stepBallPhysics as simulateBallPhysicsStep } from './ball-physics.js';
+import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
@@ -2003,7 +2003,7 @@ function releaseShot(type='jump') {
   game.ballState='flight';game.carrier='user';game.shotResolved=false;
   game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType=type;game.pendingCheck=false;
   game.floorBounces=0;game.goalCrossed=false;
-  game.shotPoints=Math.hypot(user.x,user.z+6.35)>6.55?2:1;
+  game.shotPoints=isTwoPointShot(user)?2:1;
   game.shotQuality=quality;
   ball.position.copy(start);
   user.action=type;user.actionTime=type==='dunk'?1.05:.72;
@@ -2141,7 +2141,7 @@ function cpuThink(dt) {
       ball.position.copy(start);
       game.ballState='flight';game.goalCrossed=false;game.floorBounces=0;
       game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType='cpu';game.shotQuality=cpu.data.stats.shooting/100;
-      game.shotPoints=Math.hypot(cpu.x,cpu.z+6.35)>6.55?2:1;
+      game.shotPoints=isTwoPointShot(cpu)?2:1;
       cpu.action='shoot';cpu.actionTime=.7;game.blockWindow=game.clock+.35;
       setStatus('CONTEST THE SHOT','TIME YOUR BLOCK · G');
     }
@@ -2343,7 +2343,7 @@ function animatePlayer(player,dt,time) {
 }
 function stepBallPhysics(dt) {
   const previousState=game.ballState;
-  const result=simulateBallPhysicsStep({
+  const result=simulateBallPhysicsFrame({
     position:ball.position,
     velocity:game.ballVelocity,
     angularVelocity:game.ballAngularVelocity,
@@ -2351,22 +2351,21 @@ function stepBallPhysics(dt) {
     goalCrossed:game.goalCrossed,
     floorBounces:game.floorBounces,
     rim:hoopTarget
-  },dt);
+  },Math.min(dt,.05));
   ball.position.set(result.position.x,result.position.y,result.position.z);
   game.ballVelocity.set(result.velocity.x,result.velocity.y,result.velocity.z);
   game.ballAngularVelocity.set(result.angularVelocity.x,result.angularVelocity.y,result.angularVelocity.z);
   game.ballState=result.state;
   game.goalCrossed=result.goalCrossed;
   game.floorBounces=result.floorBounces;
+  game.looseTimer+=result.looseDelta;
   ball.rotation.x+=game.ballAngularVelocity.x*dt;
   ball.rotation.y+=game.ballAngularVelocity.y*dt;
   ball.rotation.z+=game.ballAngularVelocity.z*dt;
   if(result.events.floor&&previousState==='flight'&&game.ballState==='loose'){
-    game.looseTimer=0;
     setStatus('REBOUND AVAILABLE','CHASE THE BOUNCE · G');
   }
   if(result.events.outOfBounds&&previousState==='flight'){
-    game.looseTimer=0;
     setStatus('BALL OUT OF PLAY','RECOVER THE LOOSE BALL');
   }
   if(result.events.scored){
@@ -2378,18 +2377,12 @@ function stepBallPhysics(dt) {
 function updateShot(dt) {
   if(game.ballState==='pass'){applyPassFlight(dt);return;}
   if(game.ballState==='flight'||game.ballState==='loose'){
-    let remaining=Math.min(dt,.05);
-    while(remaining>1e-8){
-      const step=Math.min(BALL_FIXED_STEP,remaining);
-      remaining-=step;
-      if(stepBallPhysics(step))return;
-      if(game.ballState==='loose')game.looseTimer+=step;
-      if(game.ballState==='flight'&&game.clock-game.releaseAt>2.75){
-        game.ballState='loose';
-        game.looseTimer=0;
-        game.goalCrossed=false;
-        setStatus('REBOUND AVAILABLE','CRASH THE GLASS · G');
-      }
+    if(stepBallPhysics(dt))return;
+    if(game.ballState==='flight'&&game.clock-game.releaseAt>2.75){
+      game.ballState='loose';
+      game.looseTimer=0;
+      game.goalCrossed=false;
+      setStatus('REBOUND AVAILABLE','CRASH THE GLASS · G');
     }
     if(game.ballState==='loose'&&game.looseTimer>.25&&ball.position.y<1.1){
       const blue=closestPlayerInTeam(userTeam.length?userTeam:[user]);

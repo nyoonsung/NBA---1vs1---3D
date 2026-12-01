@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BALL_PHYSICS, calculatePassFlight, interpolatePassPosition, solveBallisticVelocity, stepBallPhysics } from '../src/ball-physics.js';
+import { BALL_PHYSICS, advanceBallFrame, calculatePassFlight, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity, stepBallPhysics } from '../src/ball-physics.js';
 const rim={x:0,y:3.05,z:-6.35};
 const vec=(x=0,y=0,z=0)=>({x,y,z});
 const state=(position,velocity,extra={})=>({position,velocity,angularVelocity:vec(),state:'flight',goalCrossed:false,floorBounces:0,rim,...extra});
@@ -60,4 +60,37 @@ test('invalid physics time steps and invalid ballistic launch arguments are reje
   assert.throws(()=>stepBallPhysics(state(vec(),vec()),.051),RangeError);
   assert.throws(()=>solveBallisticVelocity(vec(),vec(),0),RangeError);
   assert.throws(()=>solveBallisticVelocity({x:NaN,y:0,z:0},vec(),1),TypeError);
+});
+
+
+test('swept rim collision catches a very fast ball crossing the ring in one substep',()=>{
+  const current=stepBallPhysics(state(vec(-.5,rim.y,rim.z),vec(50,0,0)),BALL_PHYSICS.fixedStep);
+  assert.equal(current.events.rim,true);
+  assert.ok(current.velocity.x<0,'fast ball should rebound from the rim instead of tunnelling through');
+  assert.ok(current.position.x<0);
+});
+test('fixed-step frame advance is stable at 30 and 60 rendered FPS',()=>{
+  const start=state(vec(-1.5,2.1,1.2),vec(2.4,4.8,-3.2));
+  let at30=start,at60=start;
+  for(let i=0;i<30;i++)at30=advanceBallFrame(at30,1/30);
+  for(let i=0;i<60;i++)at60=advanceBallFrame(at60,1/60);
+  for(const axis of ['x','y','z']){
+    assert.ok(Math.abs(at30.position[axis]-at60.position[axis])<1e-8);
+    assert.ok(Math.abs(at30.velocity[axis]-at60.velocity[axis])<1e-8);
+  }
+});
+test('two-point classification matches the visible semicircle drawn on the court',()=>{
+  assert.equal(isTwoPointShot({x:0,z:.5}),false);
+  assert.equal(isTwoPointShot({x:0,z:1}),true);
+  assert.equal(isTwoPointShot({x:6.8,z:-5.7}),true);
+  assert.equal(isTwoPointShot({x:0,z:.85}),false);
+});
+
+test('3v3 passing initializes passEnd and uses the tested pass helpers',()=>{
+  const fsModule=await import('node:fs');
+  const mainSource=fsModule.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
+  const gameState=mainSource.match(/const game=\{[\s\S]*?\n\};/)?.[0]||'';
+  assert.match(gameState,/passEnd:new THREE\.Vector3\(\)/);
+  assert.match(mainSource,/calculatePassFlight\(game\.passStart,game\.passEnd\)/);
+  assert.match(mainSource,/interpolatePassPosition\(game\.passStart/);
 });
