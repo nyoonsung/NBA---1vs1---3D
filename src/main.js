@@ -6,6 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
+import { calculateSpecialDribbleMove } from './player-movement.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
@@ -1211,49 +1212,71 @@ const RIGGED_POSES={
     spine_02:rigPose([-3,0,0],[-5,0,0],[-7,0,0],[-5,0,0],[-3,0,0]),
     spine_03:rigPose([1,0,0],[2,0,0],[1,0,0],[0,0,0],[1,0,0])
   }},
-  cross:{duration:.42,poses:{
-    upperarm_l:rigPose([8,0,-22],[22,0,-36],[32,0,-42],[12,0,-18],[8,0,-22]),
-    upperarm_r:rigPose([5,0,18],[20,0,32],[34,0,40],[15,0,20],[5,0,18]),
-    lowerarm_l:rigPose([8,0,0],[30,0,0],[42,0,0],[18,0,0],[8,0,0]),
-    lowerarm_r:rigPose([8,0,0],[24,0,0],[38,0,0],[16,0,0],[8,0,0]),
-    spine_02:rigPose([0,0,0],[-4,0,-8],[-8,0,-13],[-4,0,-7],[0,0,0])
+  cross:{duration:.58,poses:{
+    upperarm_l:rigPose([8,0,-22],[26,0,-42],[38,0,-48],[16,0,-22],[8,0,-22]),
+    upperarm_r:rigPose([5,0,18],[23,0,38],[36,0,46],[16,0,22],[5,0,18]),
+    lowerarm_l:rigPose([8,0,0],[34,0,0],[48,0,0],[20,0,0],[8,0,0]),
+    lowerarm_r:rigPose([8,0,0],[28,0,0],[43,0,0],[18,0,0],[8,0,0]),
+    thigh_l:rigPose([0,0,0],[18,0,-8],[30,0,-12],[10,0,-4],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[-13,0,8],[-24,0,12],[-8,0,4],[0,0,0]),
+    calf_l:rigPose([0,0,0],[12,0,0],[24,0,0],[8,0,0],[0,0,0]),
+    calf_r:rigPose([0,0,0],[8,0,0],[18,0,0],[5,0,0],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-7,-8,-14],[-11,-13,-18],[-5,-5,-8],[0,0,0]),
+    spine_03:rigPose([0,0,0],[-3,-5,-8],[-5,-8,-11],[-2,-3,-5],[0,0,0])
   }},
-  legs:{duration:.48,poses:{
-    upperarm_l:rigPose([0,0,-8],[12,0,-18],[18,0,-25],[8,0,-10],[0,0,-8]),
-    upperarm_r:rigPose([0,0,8],[8,0,12],[12,0,18],[4,0,8],[0,0,8]),
-    lowerarm_l:rigPose([8,0,0],[18,0,0],[30,0,0],[14,0,0],[8,0,0]),
-    thigh_l:rigPose([0,0,0],[12,0,0],[18,0,0],[6,0,0],[0,0,0]),
-    thigh_r:rigPose([0,0,0],[-10,0,0],[-16,0,0],[-5,0,0],[0,0,0]),
-    spine_02:rigPose([0,0,0],[-4,0,0],[-8,0,0],[-3,0,0],[0,0,0])
+  legs:{duration:.62,poses:{
+    upperarm_l:rigPose([0,0,-8],[16,0,-22],[24,0,-30],[10,0,-13],[0,0,-8]),
+    upperarm_r:rigPose([0,0,8],[10,0,14],[16,0,22],[6,0,11],[0,0,8]),
+    lowerarm_l:rigPose([8,0,0],[23,0,0],[37,0,0],[16,0,0],[8,0,0]),
+    thigh_l:rigPose([0,0,0],[18,0,-8],[28,0,-13],[10,0,-4],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[-18,0,8],[-29,0,14],[-10,0,4],[0,0,0]),
+    calf_l:rigPose([0,0,0],[16,0,0],[32,0,0],[10,0,0],[0,0,0]),
+    calf_r:rigPose([0,0,0],[10,0,0],[22,0,0],[7,0,0],[0,0,0]),
+    foot_l:rigPose([0,0,0],[8,0,0],[14,0,0],[5,0,0],[0,0,0]),
+    foot_r:rigPose([0,0,0],[-7,0,0],[-12,0,0],[-4,0,0],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-7,-4,-5],[-10,-7,-8],[-4,-3,-3],[0,0,0])
   }},
-  behind:{duration:.45,poses:{
-    upperarm_l:rigPose([5,0,-12],[18,0,-26],[28,0,-38],[15,0,-20],[5,0,-12]),
-    upperarm_r:rigPose([8,0,10],[18,0,24],[28,0,36],[15,0,18],[8,0,10]),
-    lowerarm_l:rigPose([10,0,0],[26,0,0],[38,0,0],[18,0,0],[10,0,0]),
-    lowerarm_r:rigPose([10,0,0],[24,0,0],[36,0,0],[17,0,0],[10,0,0]),
-    spine_02:rigPose([0,0,0],[-5,0,8],[-9,0,15],[-4,0,7],[0,0,0])
+  behind:{duration:.60,poses:{
+    upperarm_l:rigPose([5,0,-12],[21,0,-30],[32,0,-42],[16,0,-22],[5,0,-12]),
+    upperarm_r:rigPose([8,0,10],[21,0,28],[32,0,40],[16,0,20],[8,0,10]),
+    lowerarm_l:rigPose([10,0,0],[30,0,0],[43,0,0],[19,0,0],[10,0,0]),
+    lowerarm_r:rigPose([10,0,0],[29,0,0],[42,0,0],[18,0,0],[10,0,0]),
+    thigh_l:rigPose([0,0,0],[14,0,8],[25,0,15],[9,0,5],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[-15,0,-8],[-26,0,-15],[-9,0,-5],[0,0,0]),
+    calf_l:rigPose([0,0,0],[11,0,0],[22,0,0],[7,0,0],[0,0,0]),
+    calf_r:rigPose([0,0,0],[14,0,0],[26,0,0],[9,0,0],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-7,5,11],[-11,8,18],[-5,4,8],[0,0,0]),
+    spine_03:rigPose([0,0,0],[-3,4,7],[-5,7,12],[-2,3,5],[0,0,0])
   }},
-  spin:{duration:.62,poses:{
-    upperarm_l:rigPose([8,0,-12],[18,0,-22],[28,0,-30],[16,0,-18],[8,0,-12]),
-    upperarm_r:rigPose([8,0,12],[18,0,22],[28,0,30],[16,0,18],[8,0,12]),
-    thigh_l:rigPose([0,0,0],[18,0,0],[-8,0,0],[-14,0,0],[0,0,0]),
-    thigh_r:rigPose([0,0,0],[-14,0,0],[8,0,0],[18,0,0],[0,0,0]),
-    spine_02:rigPose([0,0,0],[-4,0,-10],[-7,0,-18],[-4,0,-8],[0,0,0])
+  spin:{duration:.76,poses:{
+    upperarm_l:rigPose([8,0,-12],[22,-8,-25],[34,-16,-38],[18,-8,-20],[8,0,-12]),
+    upperarm_r:rigPose([8,0,12],[22,8,25],[34,16,38],[18,8,20],[8,0,12]),
+    thigh_l:rigPose([0,0,0],[22,-6,0],[-12,-12,0],[-18,-6,0],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[-18,6,0],[12,12,0],[22,6,0],[0,0,0]),
+    calf_l:rigPose([0,0,0],[12,0,0],[22,0,0],[8,0,0],[0,0,0]),
+    calf_r:rigPose([0,0,0],[8,0,0],[17,0,0],[5,0,0],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-5,-8,-13],[-9,-18,-21],[-5,-9,-12],[0,0,0]),
+    spine_03:rigPose([0,0,0],[-3,-6,-8],[-5,-12,-13],[-3,-6,-7],[0,0,0])
   }},
-  inout:{duration:.42,poses:{
-    upperarm_r:rigPose([3,0,8],[20,0,22],[8,0,12],[0,0,4],[3,0,8]),
-    lowerarm_r:rigPose([8,0,0],[32,0,0],[16,0,0],[4,0,0],[8,0,0]),
-    upperarm_l:rigPose([3,0,-6],[6,0,-10],[3,0,-7],[0,0,-4],[3,0,-6]),
-    spine_02:rigPose([0,0,0],[-5,0,0],[-2,0,0],[2,0,0],[0,0,0])
+  inout:{duration:.58,poses:{
+    upperarm_r:rigPose([3,0,8],[24,0,27],[10,0,14],[0,0,4],[3,0,8]),
+    lowerarm_r:rigPose([8,0,0],[36,0,0],[18,0,0],[4,0,0],[8,0,0]),
+    upperarm_l:rigPose([3,0,-6],[8,0,-13],[4,0,-8],[0,0,-4],[3,0,-6]),
+    thigh_l:rigPose([0,0,0],[12,0,-6],[20,0,-9],[7,0,-3],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[-10,0,6],[-18,0,9],[-6,0,3],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-7,-3,-4],[-10,-5,-7],[-4,-2,-3],[0,0,0])
   }},
-  reverse:{duration:.48,poses:{
-    upperarm_r:rigPose([5,0,8],[18,0,22],[27,0,32],[12,0,16],[5,0,8]),
-    upperarm_l:rigPose([5,0,-8],[18,0,-22],[27,0,-32],[12,0,-16],[5,0,-8]),
-    lowerarm_r:rigPose([8,0,0],[28,0,0],[40,0,0],[16,0,0],[8,0,0]),
-    lowerarm_l:rigPose([8,0,0],[28,0,0],[40,0,0],[16,0,0],[8,0,0]),
-    thigh_l:rigPose([0,0,0],[-10,0,0],[16,0,0],[8,0,0],[0,0,0]),
-    thigh_r:rigPose([0,0,0],[16,0,0],[-10,0,0],[-8,0,0],[0,0,0]),
-    spine_02:rigPose([0,0,0],[-6,0,8],[-8,0,15],[-4,0,6],[0,0,0])
+  reverse:{duration:.64,poses:{
+    upperarm_r:rigPose([5,0,8],[22,0,25],[32,0,38],[14,0,18],[5,0,8]),
+    upperarm_l:rigPose([5,0,-8],[22,0,-25],[32,0,-38],[14,0,-18],[5,0,-8]),
+    lowerarm_r:rigPose([8,0,0],[34,0,0],[45,0,0],[18,0,0],[8,0,0]),
+    lowerarm_l:rigPose([8,0,0],[34,0,0],[45,0,0],[18,0,0],[8,0,0]),
+    thigh_l:rigPose([0,0,0],[-15,0,8],[24,0,14],[10,0,4],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[18,0,-8],[-23,0,-14],[-9,0,-4],[0,0,0]),
+    calf_l:rigPose([0,0,0],[13,0,0],[24,0,0],[8,0,0],[0,0,0]),
+    calf_r:rigPose([0,0,0],[10,0,0],[20,0,0],[7,0,0],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-7,5,12],[-11,8,19],[-5,4,8],[0,0,0]),
+    spine_03:rigPose([0,0,0],[-4,3,7],[-6,6,12],[-3,3,5],[0,0,0])
   }},
   drive:{duration:.52,poses:{
     upperarm_l:rigPose([5,0,-5],[24,0,-14],[12,0,-10],[0,0,-4],[5,0,-5]),
@@ -1358,6 +1381,14 @@ function createUniformFabricTexture(ownedTextures,variant='jersey') {
     ctx.fillStyle=variant==='shorts'?'rgba(10,17,29,.08)':'rgba(10,17,29,.105)';
     ctx.fillRect(x,y,1.2,1.2);
   }
+  ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=1;
+  for(let offset=-256;offset<512;offset+=18){
+    ctx.beginPath();ctx.moveTo(offset,0);ctx.lineTo(offset+256,256);ctx.stroke();
+  }
+  ctx.fillStyle='rgba(255,255,255,.17)';
+  for(let y=8;y<256;y+=16)for(let x=8;x<256;x+=16){
+    ctx.beginPath();ctx.arc(x,y,1.1,0,Math.PI*2);ctx.fill();
+  }
   const edge=ctx.createLinearGradient(0,0,256,256);
   edge.addColorStop(0,'rgba(255,255,255,.18)');edge.addColorStop(.5,'rgba(255,255,255,0)');
   edge.addColorStop(1,'rgba(0,0,0,.12)');
@@ -1373,6 +1404,11 @@ function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTe
   const ctx=canvas.getContext('2d');
   ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.font='900 156px Arial';ctx.lineWidth=10;ctx.strokeStyle='rgba(7,14,24,.62)';
+  ctx.strokeText(String(look.number??0),128,132);
+  ctx.shadowColor='rgba(0,0,0,.58)';ctx.shadowBlur=7;ctx.shadowOffsetY=4;
+  ctx.lineWidth=18;ctx.strokeStyle='rgba(7,14,24,.94)';
+  ctx.strokeText(String(look.number??0),128,132);
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.lineWidth=6;ctx.strokeStyle='rgba(255,255,255,.72)';
   ctx.strokeText(String(look.number??0),128,132);
   ctx.fillStyle='#fff';ctx.fillText(String(look.number??0),128,132);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
@@ -1483,6 +1519,18 @@ function makeRiggedPlayer(playerData,isUser) {
   chestBadgeCore.position.set(.16,.125,.219);
   const chestBar=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.075,.012,.01),trimMat,ownedGeometries,ownedMaterials);
   chestBar.position.set(-.145,.17,.226);
+  const shoulderYoke=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.285,.034,.018),accentMat,ownedGeometries,ownedMaterials);
+  shoulderYoke.position.set(0,.235,.218);
+  const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.29,.009,.02),trimMat,ownedGeometries,ownedMaterials);
+  shoulderYokeEdge.position.set(0,.211,.221);
+  const chestChevronCurve=new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-.205,.055,.19),new THREE.Vector3(-.115,.012,.231),
+    new THREE.Vector3(0,-.015,.246),new THREE.Vector3(.115,.012,.231),
+    new THREE.Vector3(.205,.055,.19)
+  ]);
+  addOwnedMesh(jerseyGroup,new THREE.TubeGeometry(chestChevronCurve,28,.009,6,false),trimMat,ownedGeometries,ownedMaterials);
+  const chestPatchRing=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.042,.006,6,20),trimMat,ownedGeometries,ownedMaterials);
+  chestPatchRing.position.set(.16,.125,.224);
   const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures);
   jerseyMarks.front.scale.set(.82,.86,1);
   jerseyMarks.front.position.set(0,.005,.247);
@@ -1500,6 +1548,8 @@ function makeRiggedPlayer(playerData,isUser) {
   for(const side of [-1,1]){
     const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.125,.15,.29,18,2,false),shortsMat,ownedGeometries,ownedMaterials);
     shortLeg.position.set(side*.132,-.045,0);
+    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.022,.245,.12),accentMat,ownedGeometries,ownedMaterials);
+    shortSidePanel.position.set(side*.255,-.045,0);
     const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.018,.235,.018),accentMat,ownedGeometries,ownedMaterials);
     piping.position.set(side*.272,-.045,.015);
     const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.009,.19,.02),trimMat,ownedGeometries,ownedMaterials);
@@ -1596,6 +1646,10 @@ function makeRiggedPlayer(playerData,isUser) {
     sole.position.set(0,-.025,.055);
     const upper=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.205,.11,.30),shoeMat,ownedGeometries,ownedMaterials);
     upper.position.set(0,.025,.055);
+    const toeOverlay=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.17,.025,.075),shoeAccent,ownedGeometries,ownedMaterials);
+    toeOverlay.position.set(0,.071,.176);
+    const sideLogo=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.05,.026,.075),shoeAccent,ownedGeometries,ownedMaterials);
+    sideLogo.position.set(side==='l'?.104:-.104,.045,.02);
     const stripe=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.016,.03,.17),shoeAccent,ownedGeometries,ownedMaterials);
     stripe.position.set(side==='l'?.105:-.105,.035,.055);
     const tongue=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.075,.095,.04),shoeMat,ownedGeometries,ownedMaterials);
@@ -1616,6 +1670,26 @@ function makeRiggedPlayer(playerData,isUser) {
       const wristBand=addOwnedMesh(wristBone,new THREE.TorusGeometry(.052,.009,6,18),accentMat,ownedGeometries,ownedMaterials);
       wristBand.rotation.x=Math.PI/2;wristBand.position.set(0,.015,0);
     }
+  }
+  const compressionMat=new THREE.MeshStandardMaterial({
+    color:isUser?0x122f52:0x303b4b,map:jerseyFabric,roughness:.88,side:THREE.DoubleSide
+  });
+  ownedMaterials.add(compressionMat);
+  const sleeveBone=rig.getObjectByName('lowerarm_l');
+  if(sleeveBone){
+    const compressionSleeve=addOwnedMesh(sleeveBone,new THREE.CylinderGeometry(.054,.064,.235,12,1,true),compressionMat,ownedGeometries,ownedMaterials);
+    compressionSleeve.position.set(0,-.105,0);
+    for(const y of [-.012,-.218]){
+      const sleeveCuff=addOwnedMesh(sleeveBone,new THREE.TorusGeometry(.058,.008,5,16),accentMat,ownedGeometries,ownedMaterials);
+      sleeveCuff.rotation.x=Math.PI/2;sleeveCuff.position.set(0,y,0);
+    }
+  }
+  const calfBone=rig.getObjectByName('calf_r');
+  if(calfBone){
+    const legSleeve=addOwnedMesh(calfBone,new THREE.CylinderGeometry(.057,.068,.265,12,1,true),compressionMat,ownedGeometries,ownedMaterials);
+    legSleeve.position.set(0,-.125,0);
+    const legSleeveTop=addOwnedMesh(calfBone,new THREE.TorusGeometry(.061,.008,5,16),accentMat,ownedGeometries,ownedMaterials);
+    legSleeveTop.rotation.x=Math.PI/2;legSleeveTop.position.set(0,-.018,0);
   }
   naturalizeRigArms(rig);
   const dribbleRest={};
@@ -2109,24 +2183,14 @@ function performDribble(name, direction=0) {
   if(user.skillCooldown>game.clock||user.dribbleMove){showToast('MOVE COOLDOWN','#a5b6cc');return;}
   const handle=getEffectiveStat(user,'handle');
   const startYaw=user.group.rotation.y;
-  const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),startYaw);
-  const side=new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),startYaw);
-  const move=new THREE.Vector3();
   const hand=user.dribbleHand||1;
-  const lateral=direction||hand;
-  if(name==='cross')move.copy(side).multiplyScalar(lateral*.92).add(forward.multiplyScalar(.32));
-  if(name==='legs')move.copy(forward).multiplyScalar(.78).add(side.multiplyScalar(-hand*.56));
-  if(name==='behind')move.copy(side).multiplyScalar(-hand*.82).add(forward.multiplyScalar(.3));
-  if(name==='spin')move.copy(forward).multiplyScalar(.72);
-  if(name==='inout')move.copy(forward).multiplyScalar(.66);
-  if(name==='reverse')move.copy(side).multiplyScalar(-hand*.54).add(forward.multiplyScalar(-.46));
-  move.multiplyScalar(.78+handle/100*.42);
-  const duration=name==='spin'?.62:(name==='cross'?.43:.48);
+  const move=calculateSpecialDribbleMove(name,hand,direction,startYaw,handle);
   const endYaw=name==='spin'?startYaw+Math.PI:
-    (name==='inout'?startYaw+hand*.28:Math.atan2(-move.x,-move.z));
+    (name==='inout'?startYaw+hand*.42:Math.atan2(-move.dx,-move.dz));
   const yawDelta=Math.atan2(Math.sin(endYaw-startYaw),Math.cos(endYaw-startYaw));
+  const duration=move.duration;
   user.dribbleMove={
-    startX:user.x,startZ:user.z,dx:move.x,dz:move.z,
+    startX:user.x,startZ:user.z,dx:move.dx,dz:move.dz,
     startYaw,yawDelta,elapsed:0,duration,lastEase:0
   };
   user.dribbleHand=-hand;
@@ -2353,6 +2417,8 @@ function applyBallHandlingPose(player,time,moving,special=false) {
     pose('lowerarm_'+support,43,0,side*7);
     pose('hand_'+support,-5,0,0);
   }
+  // Special-move clips own the torso and leg poses; do not flatten their twist here.
+  if(special)return;
   // Lower the centre of gravity and lean into the movement.
   pose('spine_02',moving?-7:-5,0,side*2.5);
   pose('spine_03',2,0,-side*2);
