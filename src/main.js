@@ -350,11 +350,15 @@ function setPlayerPosition(player,x,z) {
   player.group.position.set(player.x,player.vy,player.z);
 }
 function resetForCheck(scorer='user') {
-  game.carrier=scorer;game.ballState='held';game.pendingCheck=true;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);
-  setPlayerPosition(user,0,4.25);
-  setPlayerPosition(cpu,0,2.2);
-  faceToward(user,0,-6);faceToward(cpu,0,4.25);
-  ball.position.set(0,1,4);
+  game.carrier=scorer;game.ballState='held';game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);
+  if(scorer==='user'){
+    setPlayerPosition(user,0,0.65);setPlayerPosition(cpu,0,-0.85);
+    faceToward(user,0,-6);faceToward(cpu,0,0.65);
+  }else{
+    setPlayerPosition(cpu,0,0.65);setPlayerPosition(user,0,-0.85);
+    faceToward(cpu,0,-6);faceToward(user,0,0.65);
+  }
+  ball.position.set(0,1,0.2);
   $('shot-meter').classList.add('hidden');
   setStatus('CHECK THE BALL',scorer==='user'?'PRESS E TO CHECK · THEN ATTACK':'DEFEND THE CHECK');
   updateScoreboard();
@@ -362,6 +366,10 @@ function resetForCheck(scorer='user') {
 function startGame() {
   if(user){scene.remove(user.group);disposePlayer(user);}
   if(cpu){scene.remove(cpu.group);disposePlayer(cpu);}
+  if(playerSelect.value===opponentSelect.value){
+    opponentSelect.value=roster.find((p)=>p.id!==playerSelect.value)?.id||roster[1].id;
+    updatePickMeta();
+  }
   user=makePlayer(getSelected(playerSelect),true);
   cpu=makePlayer(getSelected(opponentSelect),false);
   game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
@@ -500,7 +508,7 @@ function trySteal() {
     const d=Math.hypot(cpu.x-user.x,cpu.z-user.z);
     if(d<1.75){
       const probability=clamp(.12+(getEffectiveStat(user,'steal')-getEffectiveStat(cpu,'handle'))/180,.08,.66);
-      if(Math.random()<probability){game.carrier='user';showToast('STEAL!','#7ee8bd');cpu.action='stumble';cpu.actionTime=.45;setStatus('STEAL · YOUR BALL','ATTACK THE RIM');}
+      if(Math.random()<probability){resetForCheck('user');showToast('STEAL! · CHECK','#7ee8bd');cpu.action='stumble';cpu.actionTime=.45;setStatus('STEAL · CHECK THE BALL','PRESS E TO START');}
       else showToast('REACH IN','#ef9c78');
     }else showToast('GET CLOSER','#b8c8dc');
   }else showToast('DEFEND THE BALL','#b8c8dc');
@@ -524,6 +532,11 @@ function checkBall() {
 
 function cpuThink(dt) {
   if(!game.started||game.paused||game.finished||!user||!cpu)return;
+  if(game.pendingCheck&&game.carrier==='cpu'){
+    game.checkTimer=(game.checkTimer||0)+dt;
+    if(game.checkTimer>0.75){game.pendingCheck=false;game.shotClock=12;setStatus('LIVE BALL · DEFEND','STAY IN FRONT · CONTEST');}
+    return;
+  }
   const cpuHasBall=game.carrier==='cpu'&&game.ballState==='held'&&!game.pendingCheck;
   const userHasBall=game.carrier==='user'&&game.ballState==='held'&&!game.pendingCheck;
   let targetX=cpu.x,targetZ=cpu.z;
@@ -537,7 +550,7 @@ function cpuThink(dt) {
     else if(d<.82){targetX=lerp(cpu.x,cpu.x-dx*.06,dt*3);targetZ=lerp(cpu.z,cpu.z-dz*.06,dt*3);}
     else {targetX=lerp(cpu.x,frontX+Math.sin(game.clock*1.6)*.28,dt*.7);targetZ=lerp(cpu.z,frontZ,dt*.7);}
     faceToward(cpu,user.x,user.z);
-    if(d<1.08&&Math.random()<dt*.16&&cpu.stealCooldown<game.clock){cpu.stealCooldown=game.clock+.8;if(Math.random()<.12){game.carrier='cpu';showToast('TURNOVER','#ffa16f');}}
+    if(d<1.08&&Math.random()<dt*.16&&cpu.stealCooldown<game.clock){cpu.stealCooldown=game.clock+.8;if(Math.random()<.12){resetForCheck('cpu');showToast('CPU STEAL · CHECK','#ffa16f');}}
   }else if(cpuHasBall){
     const dist=Math.hypot(cpu.x,cpu.z+6.35);
     if(dist>3.6){targetX=lerp(cpu.x,0,dt*1.4);targetZ=lerp(cpu.z,-3.9,dt*1.35);}
@@ -624,9 +637,11 @@ function updateShot(dt) {
         const du=Math.hypot(user.x-ball.position.x,user.z-ball.position.z);
         const dc=Math.hypot(cpu.x-ball.position.x,cpu.z-ball.position.z);
         if(du<.92||dc<.92){
-          const winner=du<dc?'user':'cpu';game.carrier=winner;game.ballState='held';game.pendingCheck=false;game.shotClock=12;
+          const winner=du<dc?'user':'cpu';
+          if(winner!==game.carrier){resetForCheck(winner);}
+          else{game.carrier=winner;game.ballState='held';game.pendingCheck=false;game.shotClock=12;}
           showToast(winner==='user'?'REBOUND!':'CPU REBOUND',winner==='user'?'#ffbd76':'#a9c8ff');
-          setStatus(winner==='user'?'YOUR BALL · GO':'DEFEND THE BALL');
+          setStatus(winner===game.carrier&&winner==='user'?'YOUR BALL · GO':winner==='user'?'CHECK THE BALL':'DEFEND THE BALL');
         }
       }
     }
@@ -644,6 +659,13 @@ function updateMovement(dt) {
     if(keys.has('KeyA'))dx-=1;if(keys.has('KeyD'))dx+=1;
     if(keys.has('KeyW'))dz-=1;if(keys.has('KeyS'))dz+=1;
     if(mobileMove.x||mobileMove.y){dx+=mobileMove.x;dz+=mobileMove.y;}
+  }else if(game.defensiveAssist&&game.carrier==='cpu'&&game.ballState==='held'){
+    const targetX=cpu.x*.22,targetZ=cpu.z+1.05;
+    const autoX=targetX-user.x,autoZ=targetZ-user.z,autoD=Math.hypot(autoX,autoZ)||1;
+    dx+=autoX/autoD;dz+=autoZ/autoD;
+    faceToward(user,cpu.x,cpu.z);
+    if(keys.has('KeyA'))dx-=.5;if(keys.has('KeyD'))dx+=.5;
+    if(keys.has('KeyW'))dz-=.5;if(keys.has('KeyS'))dz+=.5;
   }else if(game.carrier==='cpu'&&game.ballState==='held'){
     if(keys.has('KeyA'))dx-=1;if(keys.has('KeyD'))dx+=1;
     if(keys.has('KeyW'))dz-=1;if(keys.has('KeyS'))dz+=1;
