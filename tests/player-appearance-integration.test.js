@@ -20,3 +20,19 @@ test('gauge charge, release power and drive layups use player-specific durations
   assert.ok(!source.includes(')/.95'));
   assert.ok(!source.includes('performance.now()/1000-.78'));
 });
+
+
+test('shorts are raised and procedural and rigged facial features are more legible', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('shortsGroup.position.y=.85'));
+  assert.ok(source.includes('waistY-.20'));
+  assert.ok(source.includes('SphereGeometry(.232,20,14)'));
+  assert.ok(source.includes('SphereGeometry(.032,10,8)'));
+  assert.ok(source.includes('SphereGeometry(.018,10,8),faceWhite'));
+  assert.ok(source.includes('mouth.position.set(0,-.059,.119)'));
+});
+
+test('rigged players no longer receive unnecessary self-shadow calculations', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('object.castShadow=true;object.receiveShadow=false;'));
+});

@@ -31,3 +31,24 @@ export function calculateSpecialDribbleMove(name, hand, direction, yaw, handle) 
   const dz = (sideZ * sideAmount + forwardZ * move.forward) * controlScale;
   return { dx, dz, duration: move.duration, distance: Math.hypot(dx, dz) };
 }
+
+
+/** Resolve WASD, arrows and the mobile stick into one clamped movement vector. */
+export function resolvePlayerMovementInput(keys, mobileMove = {}) {
+  if (!keys || typeof keys.has !== 'function') {
+    throw new TypeError('Movement keys must provide a Set-like has() method');
+  }
+  const pressed = (code) => keys.has(code);
+  const shiftHeld = pressed('ShiftLeft') || pressed('ShiftRight');
+  let x = 0;
+  let z = 0;
+  if (pressed('KeyA') || (!shiftHeld && pressed('ArrowLeft'))) x -= 1;
+  if (pressed('KeyD') || (!shiftHeld && pressed('ArrowRight'))) x += 1;
+  if (pressed('KeyW') || (!shiftHeld && pressed('ArrowUp'))) z -= 1;
+  if (pressed('KeyS') || (!shiftHeld && pressed('ArrowDown'))) z += 1;
+  x += Number.isFinite(mobileMove.x) ? clamp(mobileMove.x, -1, 1) : 0;
+  z += Number.isFinite(mobileMove.y) ? clamp(mobileMove.y, -1, 1) : 0;
+  const magnitude = Math.hypot(x, z);
+  if (magnitude > 1) { x /= magnitude; z /= magnitude; }
+  return { x, z, magnitude: Math.min(1, magnitude) };
+}

@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
-import { calculateSpecialDribbleMove } from './player-movement.js';
+import { calculateSpecialDribbleMove, resolvePlayerMovementInput } from './player-movement.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateRunPose,
@@ -18,6 +18,91 @@ const $ = (id) => document.getElementById(id);
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const rand = (min, max) => min + Math.random() * (max - min);
+const POSITION_LABELS = { PG:'포인트가드', SG:'슈팅가드', SF:'스몰포워드', PF:'파워포워드', C:'센터' };
+const TIER_LABELS = { SUPERSTAR:'슈퍼스타', 'ELITE / STAR':'올스타' };
+const RARITY_LABELS = { LEGEND:'전설', EPIC:'에픽', RARE:'레어' };
+const STAT_LABELS = { shooting:'슛', handle:'드리블', speed:'속도', defense:'수비' };
+const positionLabel = (position) => POSITION_LABELS[position] || position;
+const tierLabel = (tier) => TIER_LABELS[tier] || tier;
+const rarityLabel = (rarity) => RARITY_LABELS[rarity] || rarity;
+const statLabel = (stat) => STAT_LABELS[stat] || stat;
+const UI_TRANSLATIONS = [
+  ['PLAY PAUSED · PRESS RESUME','일시정지됨 · 계속하기를 눌러 재개하세요'],
+  ['PRESS E TO CHECK · THEN ATTACK','이동 키 또는 E를 눌러 체크볼을 시작하세요'],
+  ['SET YOUR 3 PLAYER LINEUP FIRST','먼저 3인 팀을 편성하세요'],
+  ['STARTING FIVE? NOT TODAY · LINEUP SAVED','팀 구성이 저장되었습니다'],
+  ['CHOOSE THREE DIFFERENT PLAYERS','서로 다른 선수 3명을 선택하세요'],
+  ['PLAYER NOT IN YOUR COLLECTION','보유하지 않은 선수입니다'],
+  ['PASS TO TEAMMATES · P','동료에게 패스 · P'],
+  ['SELECT YOUR PLAYER · TIP OFF','선수를 선택하고 경기를 시작하세요'],
+  ['SIGNATURE BOOST','시그니처 능력 강화'],
+  ['SHOT CLOCK VIOLATION','공격 제한 시간 위반'],
+  ['PERFECT RELEASE','완벽한 슛 타이밍'],
+  ['CONTESTED SHOT','수비 압박 슛'],
+  ['GOOD RELEASE','좋은 슛 타이밍'],
+  ['OUT OF BOUNDS','라인 아웃'],
+  ['REBOUND AVAILABLE','리바운드 기회'],
+  ['LIVE BALL · ATTACK','경기 시작 · 공격'],
+  ['LIVE BALL · DEFEND','경기 시작 · 수비'],
+  ['CHECK THE BALL','체크볼 대기'],
+  ['DEFEND THE CHECK','체크볼 수비 대기'],
+  ['CHOOSE YOUR PLAYER','선수를 선택하세요'],
+  ['NOT ENOUGH COINS','코인이 부족합니다'],
+  ['NEED COINS + TRAINING','코인과 훈련권이 필요합니다'],
+  ['FIVE PLAYER PACK OPENED','선수 5명 영입 완료'],
+  ['PLAYER PACK OPENED','선수 영입 완료'],
+  ['KEY ALREADY IN USE','이미 사용 중인 키입니다'],
+  ['KEY BINDING SAVED','키 설정 저장 완료'],
+  ['DEFAULT KEYS RESTORED','기본 키 설정으로 복구했습니다'],
+  ['SIGNATURE RECHARGING','시그니처 능력 재충전 중'],
+  ['MOVE COOLDOWN','기술 재사용 대기 중'],
+  ['ANKLE BREAK!','수비 돌파 성공!'],
+  ['STEAL! · CHECK','스틸 성공 · 체크볼'],
+  ['CPU STEAL · CHECK','상대 스틸 · 체크볼'],
+  ['REACH IN','스틸 실패'],
+  ['GET CLOSER','더 가까이 접근하세요'],
+  ['DEFEND THE BALL','공을 가진 상대를 수비하세요'],
+  ['BLOCK · REBOUND','블록 성공 · 리바운드'],
+  ['CPU BLOCK · REBOUND','상대 블록 · 리바운드'],
+  ['GET THE LOOSE BALL','루즈볼을 잡으세요'],
+  ['TOO FAR','거리가 너무 멉니다'],
+  ['SHOT IN THE AIR','공이 공중에 있습니다'],
+  ['CHECK!','체크 완료!'],
+  ['CHECK BALL','체크볼'],
+  ['VICTORY','승리'],
+  ['DEFEAT','패배'],
+  ['GAME OVER','경기 종료'],
+  ['GAME RECOVERED','게임 복구 완료'],
+  ['YOUR PLAYER','내 선수'],
+  ['OPPONENT','상대 선수'],
+  ['BLUE SIDE','블루팀'],
+  ['RED SIDE','레드팀'],
+  ['DEFENSE ASSIST','수비 보조'],
+  ['YOUR TEAM','우리 팀'],
+  ['CPU REBOUND','상대 리바운드'],
+  ['CPU RECEIVED THE PASS','상대가 패스받음'],
+  ['PASS IN THE AIR','패스 이동 중'],
+  ['CATCH · YOUR BALL','캐치 성공 · 우리 팀 공격'],
+  ['CATCH & GO!','받고 바로 돌파!'],
+  ['FIND THE OPEN MAN!','빈 공간의 동료를 찾으세요!'],
+  ['PASS IS AVAILABLE IN 3V3','패스는 3대3에서만 가능합니다'],
+  ['POINTS','점'],
+  ['POINT','점'],
+  ['COINS','코인'],
+  ['LEVEL','레벨'],
+  ['HOLD','누르고 있기'],
+  ['RELEASE','놓기'],
+  ['YOUR BALL','우리 팀 공격'],
+  ['CPU BALL','상대 팀 공격'],
+  ['SPLASH!','깔끔한 득점!'],
+  ['POSTER!','포스터 덩크!'],
+  ['BUCKET!','득점!']
+];
+function localizeUiText(value) {
+  let text = String(value ?? '');
+  for (const [english, korean] of UI_TRANSLATIONS) text = text.replaceAll(english, korean);
+  return text;
+}
 
 let playerBaseScene = null;
 const playerBaseLoader = new GLTFLoader();
@@ -219,7 +304,7 @@ function refreshOwnedPlayerSelects() {
   for (const player of owned) {
     const option = document.createElement('option');
     option.value = player.id;
-    option.textContent = player.name + ' · Lv.' + (playerSave.owned[player.id]?.level || 1);
+    option.textContent = player.name + ' · 레벨 ' + (playerSave.owned[player.id]?.level || 1);
     playerSelect.appendChild(option);
   }
   playerSelect.value = owned.some(p => p.id === previous) ? previous : (playerSave.lineup[0] || owned[0]?.id);
@@ -234,7 +319,7 @@ function refreshTeamSlots() {
     owned.forEach(player => {
       const option = document.createElement('option');
       option.value = player.id;
-      option.textContent = player.name + ' · Lv.' + (playerSave.owned[player.id]?.level || 1);
+      option.textContent = player.name + ' · 레벨 ' + (playerSave.owned[player.id]?.level || 1);
       select.appendChild(option);
     });
     select.value = owned.some(p => p.id === previous) ? previous : (owned[index]?.id || owned[0]?.id);
@@ -244,14 +329,14 @@ function renderPackResults() {
   const result = $('pack-results');
   if (!result) return;
   if (!latestPackPulls.length) {
-    result.innerHTML = '<div class="pack-empty">OPEN A BOX TO DISCOVER YOUR NEXT STARTER.</div>';
+    result.innerHTML = '<div class="pack-empty">선수 팩을 열어 새로운 선수를 영입하세요.</div>';
     return;
   }
   result.innerHTML = latestPackPulls.map(({player,duplicate}) =>
     '<div class="pull-result rarity-' + rarityOf(player).toLowerCase() + '">' +
       '<span class="pull-stars">' + rarityStars(rarityOf(player)) + '</span>' +
       '<strong>' + player.name + '</strong>' +
-      '<small>' + player.position + ' · ' + rarityOf(player) + (duplicate ? ' · DUPLICATE → TRAINING' : ' · NEW PLAYER') + '</small>' +
+      '<small>' + positionLabel(player.position) + ' · ' + rarityLabel(rarityOf(player)) + (duplicate ? ' · 중복 → 훈련권' : ' · 신규 선수') + '</small>' +
     '</div>'
   ).join('');
 }
@@ -270,19 +355,19 @@ function renderSelectedCard() {
   const rarity = rarityOf(player);
   const nextCost = 350 + level * 250;
   panel.innerHTML =
-    '<div class="selected-rarity rarity-' + rarity.toLowerCase() + '">' + rarity + ' PLAYER · ' + rarityStars(rarity) + '</div>' +
+    '<div class="selected-rarity rarity-' + rarity.toLowerCase() + '">' + rarityLabel(rarity) + ' 선수 · ' + rarityStars(rarity) + '</div>' +
     '<div class="selected-name">' + player.name + '</div>' +
-    '<div class="selected-meta">' + player.position + ' · ' + player.style + '</div>' +
-    '<div class="selected-level">LEVEL <strong>' + level + '</strong><span> / 10</span></div>' +
+    '<div class="selected-meta">' + positionLabel(player.position) + ' · ' + player.style + '</div>' +
+    '<div class="selected-level">레벨 <strong>' + level + '</strong><span> / 10</span></div>' +
     '<div class="level-track"><i style="width:' + (level * 10) + '%"></i></div>' +
     '<div class="selected-stats">' +
-      '<span>SHOOT <b>' + Math.min(120,player.stats.shooting + (level-1)*2) + '</b></span>' +
-      '<span>HANDLE <b>' + Math.min(120,player.stats.handle + (level-1)*2) + '</b></span>' +
-      '<span>SPEED <b>' + Math.min(120,player.stats.speed + (level-1)*2) + '</b></span>' +
-      '<span>DEFENSE <b>' + Math.min(120,player.stats.defense + (level-1)*2) + '</b></span>' +
+      '<span>슛 <b>' + Math.min(120,player.stats.shooting + (level-1)*2) + '</b></span>' +
+      '<span>드리블 <b>' + Math.min(120,player.stats.handle + (level-1)*2) + '</b></span>' +
+      '<span>속도 <b>' + Math.min(120,player.stats.speed + (level-1)*2) + '</b></span>' +
+      '<span>수비 <b>' + Math.min(120,player.stats.defense + (level-1)*2) + '</b></span>' +
     '</div>' +
-    '<div class="upgrade-cost">NEXT UPGRADE · ' + nextCost.toLocaleString() + ' COINS + 1 TRAINING</div>';
-  upgradeButton.textContent = level >= 10 ? 'MAX LEVEL REACHED' : 'UPGRADE PLAYER  ↗';
+    '<div class="upgrade-cost">다음 강화 · ' + nextCost.toLocaleString() + ' 코인 + 훈련권 1개</div>';
+  upgradeButton.textContent = level >= 10 ? '최대 레벨 달성' : '선수 강화  ↗';
   upgradeButton.disabled = level >= 10 || playerSave.coins < nextCost || playerSave.training < 1;
 }
 function renderCollection() {
@@ -298,7 +383,7 @@ function renderCollection() {
     return '<button class="collection-card rarity-' + rarity.toLowerCase() + selected + '" data-card-id="' + player.id + '">' +
       '<span class="collection-card-stars">' + rarityStars(rarity) + '</span>' +
       '<strong>' + player.name + '</strong>' +
-      '<small>' + player.position + ' · Lv.' + level + '</small>' +
+      '<small>' + positionLabel(player.position) + ' · 레벨 ' + level + '</small>' +
     '</button>';
   }).join('');
   renderPackResults();
@@ -400,8 +485,8 @@ const getSelected = (select) => roster.find((p) => p.id === select.value) || ros
 const updatePickMeta = () => {
   const a = getSelected(playerSelect);
   const b = getSelected(opponentSelect);
-  $('player-meta').textContent = a.position + ' · ' + a.tier + ' · ' + a.signature;
-  $('opponent-meta').textContent = b.position + ' · ' + b.tier + ' · ' + b.signature;
+  $('player-meta').textContent = positionLabel(a.position) + ' · ' + tierLabel(a.tier) + ' · ' + a.signature;
+  $('opponent-meta').textContent = positionLabel(b.position) + ' · ' + tierLabel(b.tier) + ' · ' + b.signature;
 };
 playerSelect.addEventListener('change', updatePickMeta);
 opponentSelect.addEventListener('change', updatePickMeta);
@@ -438,12 +523,12 @@ scene.fog = new THREE.Fog(0x39525b, 44, 96);
 const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
 camera.position.set(0, 5.25, 12.45);
 camera.lookAt(0, 1.25, -2.0);
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-const renderPixelRatio = () => Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.25 : 1.65);
+const renderer = new THREE.WebGLRenderer({ antialias: innerWidth >= 760, alpha: false, powerPreference: 'high-performance' });
+const renderPixelRatio = () => Math.min(devicePixelRatio || 1, innerWidth < 760 ? 1.0 : 1.35);
 renderer.setPixelRatio(renderPixelRatio());
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = innerWidth >= 760;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.98;
@@ -454,19 +539,19 @@ composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(innerWidth, innerHeight),
-  innerWidth < 760 ? 0.06 : 0.15,
+  innerWidth < 1000 ? 0.04 : 0.10,
   0.24,
   1.08
 );
-bloomPass.enabled = innerWidth >= 760;
+bloomPass.enabled = innerWidth >= 1000;
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 
 scene.add(new THREE.HemisphereLight(0xd8f1f5, 0x465c55, 1.28));
 const keyLight = new THREE.DirectionalLight(0xffedcf, 2.65);
 keyLight.position.set(-7, 15, 9);
-keyLight.castShadow = true;
-keyLight.shadow.mapSize.set(innerWidth < 760 ? 1024 : 2048, innerWidth < 760 ? 1024 : 2048);
+keyLight.castShadow = innerWidth >= 760;
+keyLight.shadow.mapSize.set(innerWidth < 760 ? 512 : 1024, innerWidth < 760 ? 512 : 1024);
 keyLight.shadow.camera.near = 1;
 keyLight.shadow.camera.far = 34;
 keyLight.shadow.normalBias = 0.025;
@@ -947,20 +1032,20 @@ function addFaceDetails(group,look,skinMat,hairMat){
   const eyeWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.55});
   const eyeDark=new THREE.MeshStandardMaterial({color:0x171513,roughness:.55});
   const featureMat=new THREE.MeshStandardMaterial({color:0x3a2119,roughness:.9});
-  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.027,10,8),eyeWhite);
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.032,10,8),eyeWhite);
   const eyeR=eyeL.clone();
   eyeL.position.set(-.078,1.995,.198);eyeR.position.set(.078,1.995,.198);
   group.add(eyeL,eyeR);
   for(const x of [-.078,.078]){
-    const pupil=new THREE.Mesh(new THREE.SphereGeometry(.012,8,6),eyeDark);
+    const pupil=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),eyeDark);
     pupil.position.set(x,1.993,.221);group.add(pupil);
   }
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),skinMat);
-  nose.scale.set(.72,1.1,.85);nose.position.set(0,1.945,.212);group.add(nose);
-  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.075,.012,.012),featureMat);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.039,10,8),skinMat);
+  nose.scale.set(.72,1.08,.88);nose.position.set(0,1.945,.218);group.add(nose);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.088,.014,.016),featureMat);
   mouth.position.set(0,1.895,.205);group.add(mouth);
   for(const x of [-.078,.078]){
-    const brow=new THREE.Mesh(new THREE.BoxGeometry(.062,.012,.014),hairMat);
+    const brow=new THREE.Mesh(new THREE.BoxGeometry(.072,.015,.016),hairMat);
     brow.position.set(x,2.04,.202);group.add(brow);
     const ear=new THREE.Mesh(new THREE.SphereGeometry(.044,10,8),skinMat);
     ear.scale.set(.65,1,.65);ear.position.set(x*2.85,1.96,0);group.add(ear);
@@ -1084,7 +1169,7 @@ function makeProceduralPlayer(playerData, isUser) {
     armHoleTrim.rotation.x=Math.PI/2;armHoleTrim.position.set(side*.31,.27,.005);armHoleTrim.scale.set(1,1,.8);torso.add(armHoleTrim);
   }
   const shortsGroup=new THREE.Group();
-  shortsGroup.position.y=.77;group.add(shortsGroup);
+  shortsGroup.position.y=.85;group.add(shortsGroup);
   const shortsMesh=new THREE.Mesh(new THREE.CylinderGeometry(.285,.32,.42,16,1,false),shorts);
   shortsMesh.castShadow=true;shortsGroup.add(shortsMesh);
   const waistBand=new THREE.Mesh(new THREE.CylinderGeometry(.292,.292,.055,16),trim);
@@ -1094,8 +1179,8 @@ function makeProceduralPlayer(playerData, isUser) {
     shortStripe.position.set(side*.292,-.025,.01);shortsGroup.add(shortStripe);
   }
 
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.225,24,18),skin);
-  head.scale.set(.96,1.04,.98);head.position.y=1.98;head.castShadow=true;group.add(head);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.232,20,14),skin);
+  head.scale.set(1.02,1.07,1.02);head.position.y=1.98;head.castShadow=true;group.add(head);
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.13,.2,14),skin);
   neck.position.y=1.76;group.add(neck);
   addHairStyle(group,look,hairMat);
@@ -1528,7 +1613,7 @@ function makeRiggedPlayer(playerData,isUser) {
     if(/SuperHero_Male/i.test(object.name))cloned.forEach(m=>m.color?.setHex(look.skin));
     else if(/Eyebrow/i.test(object.name))cloned.forEach(m=>m.color?.setHex(look.hairColor||0x211a17));
     else if(/Eye/i.test(object.name))cloned.forEach(m=>m.color?.setHex(0x251b18));
-    object.castShadow=true;object.receiveShadow=true;
+    object.castShadow=true;object.receiveShadow=false;
   });
   const bounds=new THREE.Box3().setFromObject(rig);
   const size=bounds.getSize(new THREE.Vector3());
@@ -1620,7 +1705,7 @@ function makeRiggedPlayer(playerData,isUser) {
   jerseyGroup.add(jerseyMarks.front,jerseyMarks.back,jerseyMarks.namePlate);
 
   const shortsGroup=new THREE.Group();shortsGroup.name='Shorts_'+playerData.id;
-  rig.add(shortsGroup);shortsGroup.position.set(0,waistY-.31,0);rig.updateMatrixWorld(true);
+  rig.add(shortsGroup);shortsGroup.position.set(0,waistY-.20,0);rig.updateMatrixWorld(true);
   if(pelvisBone)pelvisBone.attach(shortsGroup);
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
@@ -1685,20 +1770,22 @@ function makeRiggedPlayer(playerData,isUser) {
     const faceDark=new THREE.MeshStandardMaterial({color:0x211915,roughness:.9});
     const faceWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.42});
     ownedMaterials.add(faceSkin);ownedMaterials.add(faceDark);ownedMaterials.add(faceWhite);
-    const eyeY=.018,eyeZ=.112;
+    const eyeY=.021,eyeZ=.117;
     for(const side of [-1,1]){
       const ear=addOwnedMesh(headBone,new THREE.SphereGeometry(.027,10,8),faceSkin,ownedGeometries,ownedMaterials);
       ear.position.set(side*.112,-.005,.005);
-      const eye=addOwnedMesh(headBone,new THREE.SphereGeometry(.014,10,8),faceWhite,ownedGeometries,ownedMaterials);
+      const eye=addOwnedMesh(headBone,new THREE.SphereGeometry(.018,10,8),faceWhite,ownedGeometries,ownedMaterials);
       eye.position.set(side*.047,eyeY,eyeZ);
-      const pupil=addOwnedMesh(headBone,new THREE.SphereGeometry(.007,8,6),faceDark,ownedGeometries,ownedMaterials);
+      const pupil=addOwnedMesh(headBone,new THREE.SphereGeometry(.009,8,6),faceDark,ownedGeometries,ownedMaterials);
       pupil.position.set(side*.047,eyeY,eyeZ+.011);
-      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.043,.009,.014),hairMat,ownedGeometries,ownedMaterials);
+      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.052,.012,.015),hairMat,ownedGeometries,ownedMaterials);
       brow.position.set(side*.047,.046,.105);
       brow.rotation.z=side*.055;
     }
-    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.017,10,8),faceSkin,ownedGeometries,ownedMaterials);
-    nose.scale.set(.72,1,.82);nose.position.set(0,-.024,.127);
+    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.02,10,8),faceSkin,ownedGeometries,ownedMaterials);
+    nose.scale.set(.72,1,.86);nose.position.set(0,-.024,.132);
+    const mouth=addOwnedMesh(headBone,new THREE.BoxGeometry(.046,.006,.008),faceDark,ownedGeometries,ownedMaterials);
+    mouth.position.set(0,-.059,.119);
     if(look.unibrow){
       const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.102,.012,.014),hairMat,ownedGeometries,ownedMaterials);
       brow.position.set(0,.047,.105);
@@ -1841,11 +1928,11 @@ const tmpVec=new THREE.Vector3();
 const hoopTarget=new THREE.Vector3(0,3.05,-6.35);
 
 function setStatus(message, hint=message) {
-  $('status-text').textContent=message;
-  $('action-hint').textContent=hint;
+  $('status-text').textContent=localizeUiText(message);
+  $('action-hint').textContent=localizeUiText(hint);
 }
 function showToast(message,color='#fff') {
-  const el=$('toast');el.textContent=message;el.style.color=color;el.classList.remove('hidden');game.toastTimer=1.2;
+  const el=$('toast');el.textContent=localizeUiText(message);el.style.color=color;el.classList.remove('hidden');game.toastTimer=1.2;
 }
 function triggerScoreEffects(by,points) {
   game.scoreFxSerial++;
@@ -1867,7 +1954,7 @@ function triggerScoreEffects(by,points) {
   if(effect){
     const headline=game.shotType==='dunk'?'POSTER!':points>1?'SPLASH!':'BUCKET!';
     const detail=(points>1?'2 POINTS':'1 POINT')+' · '+(by==='user'?'BLUE SIDE':'RED SIDE');
-    effect.innerHTML='<strong>'+(by==='user'?'+':'−')+points+'</strong><span>'+headline+'</span><small>'+detail+'</small>';
+    effect.innerHTML='<strong>'+(by==='user'?'+':'−')+points+'</strong><span>'+localizeUiText(headline)+'</span><small>'+localizeUiText(detail)+'</small>';
     effect.className='score-effect '+(by==='user'?'score-for-user':'score-for-cpu');
     void effect.offsetWidth;effect.classList.add('play');
   }
@@ -1965,12 +2052,13 @@ function updateCourtEffects(dt) {
     const {strand,a,b}=strands[i],phase=game.netAge*29+i*.72;
     const snap=Math.sin(phase)*pulse+Math.sin(phase*.55-i*.3)*pulse*.22;
     const sway=Math.cos(phase*.73)*pulse;
-    const p1=[Math.cos(a)*(RIM_RADIUS-.012),2.98,Math.sin(a)*(RIM_RADIUS-.012)];
+    const ax=Math.cos(a),az=Math.sin(a),bx=Math.cos(b),bz=Math.sin(b);
     const r2=.132+snap*.055,r3=.132+Math.sin(phase+.9)*pulse*.055;
-    const sag=pulse*(.12+.05*Math.sin(phase*.6));
-    const p2=[Math.cos(a)*r2-sway*.026,2.25-sag,Math.sin(a)*r2+sway*.026];
-    const p3=[Math.cos(b)*r3-sway*.026,2.25-pulse*(.12+.05*Math.sin(phase*.6+.4)),Math.sin(b)*r3+sway*.026];
-    const attr=strand.geometry.attributes.position;attr.array.set([...p1,...p2,...p3]);attr.needsUpdate=true;
+    const attr=strand.geometry.attributes.position,p=attr.array;
+    p[0]=ax*(RIM_RADIUS-.012);p[1]=2.98;p[2]=az*(RIM_RADIUS-.012);
+    p[3]=ax*r2-sway*.026;p[4]=2.25-pulse*(.12+.05*Math.sin(phase*.6));p[5]=az*r2+sway*.026;
+    p[6]=bx*r3-sway*.026;p[7]=2.25-pulse*(.12+.05*Math.sin(phase*.6+.4));p[8]=bz*r3+sway*.026;
+    attr.needsUpdate=true;
   }
   net.rotation.x=Math.sin(game.netAge*21)*pulse*.09;
   net.rotation.z=Math.cos(game.netAge*18)*pulse*.12;
@@ -1982,14 +2070,14 @@ function updateCourtEffects(dt) {
 function updateScoreboard() {
   $('you-score').textContent=game.scoreYou;
   $('cpu-score').textContent=game.scoreCpu;
-  $('game-clock').textContent=game.pendingCheck?'CHECK BALL':Math.ceil(game.shotClock)+'s';
-  $('you-name').textContent=user?user.data.name.toUpperCase():'YOUR PLAYER';
-  $('cpu-name').textContent=cpu?cpu.data.name.toUpperCase():'OPPONENT';
-  $('you-pos').textContent=user?user.data.position+' · '+user.data.tier:'';
-  $('cpu-pos').textContent=cpu?cpu.data.position+' · '+cpu.data.tier:'';
+  $('game-clock').textContent=game.pendingCheck?'체크볼':Math.ceil(game.shotClock)+'초';
+  $('you-name').textContent=user?user.data.name.toUpperCase():'내 선수';
+  $('cpu-name').textContent=cpu?cpu.data.name.toUpperCase():'상대 선수';
+  $('you-pos').textContent=user?positionLabel(user.data.position)+' · '+tierLabel(user.data.tier):'';
+  $('cpu-pos').textContent=cpu?positionLabel(cpu.data.position)+' · '+tierLabel(cpu.data.tier):'';
   $('shot-clock').textContent=Math.ceil(game.shotClock);
   $('stamina-fill').style.width=(user?user.stamina:100)+'%';
-  $('defense-assist').innerHTML='DEFENSE ASSIST <b>'+(game.defensiveAssist?'ON':'OFF')+'</b>';
+  $('defense-assist').innerHTML='수비 보조 <b>'+(game.defensiveAssist?'켜짐':'꺼짐')+'</b>';
   $('defense-assist').querySelector('b').style.color=game.defensiveAssist?'#70e3b0':'#e4a56e';
 }
 function faceToward(player,x,z) {
@@ -2042,6 +2130,8 @@ function resetForCheck(scorer='user') {
   }
   ball.position.set(0,1,0.2);
   $('shot-meter').classList.add('hidden');
+  const checkHint=$('check-hint');
+  if(checkHint){checkHint.textContent=scorer==='user'?'방향키 / WASD 또는 E를 눌러 공격을 시작하세요':'상대의 체크볼을 기다리는 중입니다';checkHint.classList.remove('hidden');}
   setStatus('CHECK THE BALL',scorer==='user'?'PRESS E TO CHECK · THEN ATTACK':'DEFEND THE CHECK');
   updateScoreboard();
 }
@@ -2393,7 +2483,7 @@ function releaseShot(type='jump') {
   user.vy=type==='dunk'?4.65:type==='layup'?3.5:2.55;user.onGround=false;
   faceToward(user,0,-6.3);
   $('shot-meter').classList.add('hidden');
-  const label=quality>.88?'PERFECT RELEASE':quality>.65?'GOOD RELEASE':'CONTESTED SHOT';
+  const label=quality>.88?'완벽한 슛 타이밍':quality>.65?'좋은 슛 타이밍':'수비 압박 슛';
   $('meter-grade').textContent=label;
   setStatus(label,'RELEASE · TRACK THE FLIGHT');
 }
@@ -2476,6 +2566,7 @@ function checkBall() {
   user.vx=0;user.vz=0;user.moveX=0;user.moveZ=0;user.dribbleMove=null;user.aiBurst=null;
   ball.position.copy(ballAtHand(user,game.clock));
   $('shot-meter').classList.add('hidden');
+  $('check-hint')?.classList.add('hidden');
   setStatus('LIVE BALL · ATTACK','CREATE SPACE · SHOOT OR DRIVE');
   showToast('CHECK!','#ffbe74');return true;
 }
@@ -2547,7 +2638,7 @@ function cpuThink(dt) {
   if(!game.started||game.paused||game.finished||!user||!cpu)return;
   if(game.pendingCheck&&game.carrier==='cpu'){
     game.checkTimer=(game.checkTimer||0)+dt;
-    if(game.checkTimer>.75){game.pendingCheck=false;game.shotClock=12;setStatus('LIVE BALL · DEFEND','STAY IN FRONT · CONTEST');}
+    if(game.checkTimer>.75){game.pendingCheck=false;game.shotClock=12;$('check-hint')?.classList.add('hidden');setStatus('LIVE BALL · DEFEND','STAY IN FRONT · CONTEST');}
     return;
   }
   if(advanceCpuBurst(dt))return;
@@ -2899,7 +2990,13 @@ function updateShot(dt) {
   }
 }
 function updateMovement(dt) {
-  if(!game.started||game.paused||game.finished||game.pendingCheck)return;
+  if(!game.started||game.paused||game.finished||!user)return;
+  const input=resolvePlayerMovementInput(keys,mobileMove);
+  // A directional press confirms the user's check-ball and immediately moves.
+  if(game.pendingCheck){
+    if(game.carrier==='user'&&game.ballState==='held'&&input.magnitude>.04)checkBall();
+    else return;
+  }
   const active=game.carrier==='user'&&game.ballState==='held';
   if(active&&user.dribbleMove){
     const move=user.dribbleMove;
@@ -2907,49 +3004,25 @@ function updateMovement(dt) {
     const t=clamp(move.elapsed/move.duration,0,1);
     const eased=t*t*(3-2*t);
     setPlayerPosition(user,move.startX+move.dx*eased,move.startZ+move.dz*eased);
-    user.moveX=move.dx/move.duration;
-    user.moveZ=move.dz/move.duration;
-    user.vx=move.dx/move.duration;
-    user.vz=move.dz/move.duration;
+    user.moveX=move.dx/move.duration;user.moveZ=move.dz/move.duration;
+    user.vx=move.dx/move.duration;user.vz=move.dz/move.duration;
     user.targetYaw=move.startYaw+move.yawDelta*eased;
     user.isSprinting=false;
     if(t>=1){
-      user.dribbleMove=null;
-      user.vx=0;user.vz=0;
-      user.moveX=0;user.moveZ=0;
+      user.dribbleMove=null;user.vx=0;user.vz=0;user.moveX=0;user.moveZ=0;
     }
     return;
   }
   let dx=0,dz=0;
-  if(active){
-    const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
-    if(keys.has('KeyA')||(!shiftHeld&&keys.has('ArrowLeft')))dx-=1;
-    if(keys.has('KeyD')||(!shiftHeld&&keys.has('ArrowRight')))dx+=1;
-    if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=1;
-    if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=1;
-    if(mobileMove.x||mobileMove.y){dx+=mobileMove.x;dz+=mobileMove.y;}
-  }else if(game.defensiveAssist&&game.carrier==='cpu'&&game.ballState==='held'){
+  if(active){dx=input.x;dz=input.z;}
+  else if(game.defensiveAssist&&game.carrier==='cpu'&&game.ballState==='held'){
     const targetX=cpu.x*.22,targetZ=cpu.z+1.05;
     const autoX=targetX-user.x,autoZ=targetZ-user.z,autoD=Math.hypot(autoX,autoZ)||1;
-    dx+=autoX/autoD;dz+=autoZ/autoD;
+    dx=autoX/autoD+input.x*.5;dz=autoZ/autoD+input.z*.5;
     faceToward(user,cpu.x,cpu.z);
-    const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
-    if(keys.has('KeyA')||(!shiftHeld&&keys.has('ArrowLeft')))dx-=.5;
-    if(keys.has('KeyD')||(!shiftHeld&&keys.has('ArrowRight')))dx+=.5;
-    if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=.5;
-    if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=.5;
-  }else if(game.carrier==='cpu'&&game.ballState==='held'){
-    const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
-    if(keys.has('KeyA')||(!shiftHeld&&keys.has('ArrowLeft')))dx-=1;
-    if(keys.has('KeyD')||(!shiftHeld&&keys.has('ArrowRight')))dx+=1;
-    if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=1;
-    if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=1;
-  }else if(game.ballState==='loose'){
-    const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
-    if(keys.has('KeyA')||(!shiftHeld&&keys.has('ArrowLeft')))dx-=1;
-    if(keys.has('KeyD')||(!shiftHeld&&keys.has('ArrowRight')))dx+=1;
-    if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=1;
-    if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=1;
+  }else if(game.carrier==='cpu'&&game.ballState==='held'){dx=input.x;dz=input.z;}
+  else if(game.ballState==='loose'||game.ballState==='flight'||game.ballState==='pass'){
+    dx=input.x;dz=input.z;
   }
   const d=Math.hypot(dx,dz);
   if(d>1){dx/=d;dz/=d;}
@@ -2960,8 +3033,7 @@ function updateMovement(dt) {
   if(sprint)user.stamina=Math.max(0,user.stamina-dt*21);
   else user.stamina=Math.min(100,user.stamina+dt*10);
   const tired=user.stamina<12?.72:1;
-  let targetVX=d>.04?dx*speed*tired:0;
-  let targetVZ=d>.04?dz*speed*tired:0;
+  let targetVX=d>.04?dx*speed*tired:0,targetVZ=d>.04?dz*speed*tired:0;
   if(user.driveTimer>0){
     const burst=clamp(user.driveTimer/.32,0,1);
     targetVX=lerp(targetVX,(user.driveDirectionX||0)*DRIVE_BURST_SPEED,burst);
@@ -2971,11 +3043,9 @@ function updateMovement(dt) {
   const velocityBlend=clamp(dt*(d>.04?12:16),0,1);
   user.vx=lerp(user.vx||0,targetVX,velocityBlend);
   user.vz=lerp(user.vz||0,targetVZ,velocityBlend);
-  if(Math.abs(user.vx)>.012||Math.abs(user.vz)>.012){
-    setPlayerPosition(user,user.x+user.vx*dt,user.z+user.vz*dt);
-  }
+  if(Math.abs(user.vx)>.012||Math.abs(user.vz)>.012)setPlayerPosition(user,user.x+user.vx*dt,user.z+user.vz*dt);
   if(d>.04&&active)faceToward(user,user.x+dx,user.z+dz);
-  else if(d>.04&&game.ballState==='loose')faceToward(user,ball.position.x,ball.position.z);
+  else if(d>.04&&(game.ballState==='loose'||game.ballState==='flight'))faceToward(user,ball.position.x,ball.position.z);
 }
 const keys=new Set();
 const mobileMove={x:0,y:0};
@@ -2992,7 +3062,7 @@ try{
   if(saved&&typeof saved==='object')keyBindings={...keyBindings,...saved};
 }catch{}
 const keyDisplay=(code)=>{
-  const labels={Space:'SPACE',Escape:'ESC',ShiftLeft:'L-SHIFT',ShiftRight:'R-SHIFT',ControlLeft:'CTRL',ControlRight:'R-CTRL',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'ENTER',Tab:'TAB'};
+  const labels={Space:'스페이스',Escape:'ESC',ShiftLeft:'왼쪽 SHIFT',ShiftRight:'오른쪽 SHIFT',ControlLeft:'CTRL',ControlRight:'오른쪽 CTRL',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'ENTER',Tab:'TAB'};
   return labels[code]||code.replace(/^Key/,'').replace(/^Digit/,'');
 };
 function saveBindings(){
@@ -3012,7 +3082,7 @@ function updateBindingUI(){
   });
   document.querySelectorAll('.sprint-action .action-key').forEach(label=>label.textContent=keyDisplay(keyBindings.sprint));
   const prompt=$('binding-prompt');
-  if(prompt)prompt.textContent=activeBinding?'PRESS A KEY FOR '+activeBinding.toUpperCase()+' · ESC TO CANCEL':'변경할 키를 누르면 바로 저장돼.';
+  if(prompt)prompt.textContent=activeBinding?'키를 눌러 '+activeBinding.toUpperCase()+' 조작을 지정하세요 · ESC 취소':'변경할 키를 누르면 바로 저장됩니다.';
 }
 function openSettings(){
   settingsReturnPaused=game.paused;
@@ -3098,7 +3168,7 @@ function updateFrame(now) {
         const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
         game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/chargeDuration,0,1);
         $('meter-fill').style.width=(game.chargeValue*100)+'%';
-        $('meter-grade').textContent=game.chargeValue>.78&&game.chargeValue<.89?'GREEN WINDOW':'HOLD';
+        $('meter-grade').textContent=game.chargeValue>.78&&game.chargeValue<.89?'최적 타이밍':'누르고 있기';
       }
       matchPlayers.forEach(player=>animatePlayer(player,dt,game.clock));
       updateShot(dt);
@@ -3245,8 +3315,10 @@ window.addEventListener('resize',()=>{
   camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
   renderer.setPixelRatio(renderPixelRatio());renderer.setSize(innerWidth,innerHeight);
   composer.setPixelRatio(renderPixelRatio());composer.setSize(innerWidth,innerHeight);
-  bloomPass.enabled=innerWidth>=760;
-  bloomPass.strength=innerWidth<760?.06:.15;
+  renderer.shadowMap.enabled=innerWidth>=760;
+  keyLight.castShadow=innerWidth>=760;
+  bloomPass.enabled=innerWidth>=1000;
+  bloomPass.strength=innerWidth<1000?.04:.10;
 });
 
 setStatus('CHOOSE YOUR PLAYER','SELECT YOUR PLAYER · TIP OFF');

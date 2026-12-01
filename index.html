@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko-KR">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#101c32" />
     <meta name="description" content="COURTSIDE — 3D 스트리트 1대1 농구 게임" />
-    <title>COURTSIDE — Street League 1v1</title>
+    <title>COURTSIDE — 스트리트 농구 1대1</title>
   </head>
   <body>
     <div id="app">
@@ -15,7 +15,7 @@
         <a class="brand" href="#" aria-label="Courtside home">
           <span class="brand-mark">C</span><span>COURT<span class="brand-light">SIDE</span></span>
         </a>
-        <div class="top-center"><span class="live-dot"></span><span id="top-mode-label">STREET LEAGUE · 1 ON 1</span></div>
+        <div class="top-center"><span class="live-dot"></span><span id="top-mode-label">스트리트 리그 · 1대1</span></div>
         <div class="top-actions">
           <button id="settings-btn" class="icon-btn" aria-label="조작 설정">⚙</button>
           <button id="pause-btn" class="icon-btn" aria-label="일시정지">Ⅱ</button>
@@ -24,81 +24,82 @@
 
       <section id="scoreboard" class="scoreboard">
         <div class="score-side">
-          <div class="team-label">BLUE SIDE</div>
+          <div class="team-label">블루팀</div>
           <div id="you-name" class="score-name">STEPH CURRY</div>
           <div id="you-pos" class="score-sub">PG · SUPERSTAR</div>
         </div>
         <div class="score-mid">
           <div class="score-numbers"><span id="you-score">0</span><span class="score-colon">:</span><span id="cpu-score">0</span></div>
-          <div id="game-clock" class="clock">CHECK BALL</div>
+          <div id="game-clock" class="clock">체크볼</div>
         </div>
         <div class="score-side score-right">
-          <div class="team-label">RED SIDE</div>
+          <div class="team-label">레드팀</div>
           <div id="cpu-name" class="score-name">KAWHI LEONARD</div>
           <div id="cpu-pos" class="score-sub">SF · SUPERSTAR</div>
         </div>
       </section>
       <div id="score-flash" class="score-flash"></div>
       <div id="score-effect" class="score-effect" aria-live="polite"></div>
-      <div id="status-pill" class="status-pill"><span class="status-dot"></span><span id="status-text">CHECK THE BALL TO START</span></div>
+      <div id="status-pill" class="status-pill"><span class="status-dot"></span><span id="status-text">체크볼로 경기를 시작하세요</span></div>
+      <div id="check-hint" class="check-hint hidden">방향키 / WASD 또는 E를 눌러 공격을 시작하세요</div>
 
       <section id="splash-screen" class="splash-screen">
         <div class="splash-shade"></div>
-        <div class="splash-brand"><span class="splash-brand-icon">C</span> COURTSIDE <i>STREET LEAGUE</i></div>
+        <div class="splash-brand"><span class="splash-brand-icon">C</span> COURTSIDE <i>스트리트 리그</i></div>
         <div class="splash-content">
-          <div class="splash-kicker">THE NEXT PLAY STARTS HERE</div>
-          <h1 class="splash-title">OWN THE<br><em>COURT.</em></h1>
-          <p class="splash-copy">ONE COURT. ONE OPPONENT.<br><strong>MAKE YOUR NAME.</strong></p>
-          <button id="enter-game-btn" class="splash-enter"><span>ENTER THE COURT</span><b>↗</b></button>
-          <div class="splash-foot"><span>3D STREET BASKETBALL</span><span>FIRST TO 11 · WIN BY 2</span></div>
+          <div class="splash-kicker">다음 플레이는 지금 시작된다</div>
+          <h1 class="splash-title">코트를<br><em>지배하라.</em></h1>
+          <p class="splash-copy">하나의 코트, 한 명의 상대.<br><strong>이곳에서 이름을 남겨라.</strong></p>
+          <button id="enter-game-btn" class="splash-enter"><span>코트 입장</span><b>↗</b></button>
+          <div class="splash-foot"><span>3D 스트리트 농구</span><span>11점 선취 · 2점 차 승리</span></div>
         </div>
-        <div class="splash-corner">CS / 001 — BLACKTOP SERIES</div>
+        <div class="splash-corner">CS / 001 — 스트리트 시리즈</div>
       </section>
 
       <section id="start-screen" class="overlay-screen menu-screen hidden">
         <div class="menu-panel">
           <div class="menu-topline">
-            <div class="menu-brand"><span class="menu-ball"></span><span>COURTSIDE <small>STREET LEAGUE</small></span></div>
-            <div class="menu-tag"><span class="live-dot"></span> QUICK MATCH <b id="menu-mode-tag">1V1 SOLO</b></div>
+            <div class="menu-brand"><span class="menu-ball"></span><span>COURTSIDE <small>스트리트 리그</small></span></div>
+            <div class="menu-tag"><span class="live-dot"></span> 빠른 경기 <b id="menu-mode-tag">1V1 SOLO</b></div>
           </div>
           <div class="menu-layout">
             <div class="menu-intro">
-              <div class="eyebrow"><span class="eyebrow-line"></span> THE BLACKTOP IS YOURS</div>
-              <h2>OWN THE<br><em>STREET.</em></h2>
-              <p class="menu-copy">코트를 선택하고, 선수를 고르고, 승부를 시작해.<br>첫 11점. 2점 차 승리. 마지막까지 밀어붙여.</p>
+              <div class="eyebrow"><span class="eyebrow-line"></span> 코트의 주인은 바로 너</div>
+              <h2>스트리트를<br><em>지배하라.</em></h2>
+              <p class="menu-copy">코트를 고르고 선수를 선택해 승부를 시작하세요.<br>11점 선취, 2점 차 승리. 끝까지 밀어붙이세요.</p>
               <div class="mode-picker">
-                <button class="mode-option active" data-mode="1v1"><strong>1V1</strong><small>SOLO DUEL</small></button>
-                <button class="mode-option" data-mode="3v3"><strong>3V3</strong><small>FULL SQUAD</small></button>
+                <button class="mode-option active" data-mode="1v1"><strong>1V1</strong><small>1대1 대결</small></button>
+                <button class="mode-option" data-mode="3v3"><strong>3V3</strong><small>3대3 팀전</small></button>
               </div>
               <div class="menu-rule-row">
-                <div><strong>11</strong><span>POINTS TO WIN</span></div>
-                <div><strong>1v1</strong><span>HALF COURT</span></div>
-                <div><strong>∞</strong><span>NO LIMITS</span></div>
+                <div><strong>11</strong><span>승리 점수</span></div>
+                <div><strong>1v1</strong><span>하프 코트</span></div>
+                <div><strong>∞</strong><span>제한 없음</span></div>
               </div>
-              <button id="start-btn" class="primary-btn"><span>TIP OFF</span><b>↗</b></button>
+              <button id="start-btn" class="primary-btn"><span>경기 시작</span><b>↗</b></button>
               <div class="meta-menu-actions">
-                <button id="open-team-btn" class="meta-menu-button">✦ MY SQUAD</button>
-                <button id="open-collection-btn" class="meta-menu-button">▣ PLAYER BOX</button>
+                <button id="open-team-btn" class="meta-menu-button">✦ 내 팀 편성</button>
+                <button id="open-collection-btn" class="meta-menu-button">▣ 선수 영입</button>
               </div>
-              <button id="prestart-settings-btn" class="prestart-settings">⚙ CONTROL SETTINGS</button>
+              <button id="prestart-settings-btn" class="prestart-settings">⚙ 조작 설정</button>
             </div>
             <div class="menu-select">
               <div class="select-top">
-                <span class="select-index">01 / MATCH SETUP</span><span class="select-line"></span><span class="select-label">BUILD YOUR MATCH</span>
+                <span class="select-index">01 / 경기 설정</span><span class="select-line"></span><span class="select-label">경기를 구성하세요</span>
               </div>
               <div class="pick-grid">
                 <label class="player-pick user-pick">
-                  <span class="pick-side"><i></i> BLUE SIDE · YOU</span><span class="pick-heading">YOUR PLAYER</span>
+                  <span class="pick-side"><i></i> 블루팀 · YOU</span><span class="pick-heading">내 선수</span>
                   <select id="player-select"></select><span id="player-meta" class="pick-meta"></span>
                 </label>
                 <div class="versus-mark">VS</div>
                 <label class="player-pick opponent-pick">
-                  <span class="pick-side"><i></i> RED SIDE · CPU</span><span class="pick-heading">OPPONENT</span>
+                  <span class="pick-side"><i></i> 레드팀 · CPU</span><span class="pick-heading">상대 선수</span>
                   <select id="opponent-select"></select><span id="opponent-meta" class="pick-meta"></span>
                 </label>
               </div>
-              <div class="match-rules"><span>GAME RULES</span><b>FIRST TO 11</b><b>WIN BY 2</b><b>MAKE IT TAKE IT</b></div>
-              <div class="menu-footnote">SELECT YOUR PLAYER · TAKE YOUR SHOT · OWN YOUR COURT</div>
+              <div class="match-rules"><span>경기 규칙</span><b>11점 선취</b><b>2점 차 승리</b><b>득점 팀 공격 유지</b></div>
+              <div class="menu-footnote">SELECT 내 선수 · TAKE YOUR SHOT · OWN YOUR COURT</div>
             </div>
           </div>
         </div>
@@ -107,33 +108,33 @@
       <section id="collection-screen" class="overlay-screen hidden collection-screen">
         <div class="collection-panel">
           <div class="collection-heading">
-            <div><div class="eyebrow">BUILD YOUR LEGACY</div><h2>PLAYER <em>BOX.</em></h2></div>
+            <div><div class="eyebrow">나만의 팀 만들기</div><h2>선수 <em>영입.</em></h2></div>
             <button id="close-collection-btn" class="icon-btn">✕</button>
           </div>
           <div class="collection-wallet">
-            <span>COINS <strong id="collection-coins">2,600</strong></span>
-            <span>TRAINING <strong id="collection-training">4</strong></span>
-            <span>ROSTER <strong id="collection-count">3 / 55</strong></span>
+            <span>코인 <strong id="collection-coins">2,600</strong></span>
+            <span>훈련권 <strong id="collection-training">4</strong></span>
+            <span>보유 선수 <strong id="collection-count">3 / 55</strong></span>
           </div>
           <div class="collection-layout">
             <div class="collection-left">
               <div class="box-card">
                 <div class="box-glow">✦</div>
-                <div class="box-copy"><small>COURTSIDE PLAYER PACK</small><strong>FIND YOUR<br>FRANCHISE STAR.</strong><span>6% LEGEND · 28% EPIC · 66% RARE</span></div>
+                <div class="box-copy"><small>COURTSIDE 선수 팩</small><strong>팀을 이끌<br>최고의 선수를 찾아라.</strong><span>전설 6% · 에픽 28% · 레어 66%</span></div>
                 <div class="box-actions">
-                  <button id="open-box-btn" class="box-open-button">OPEN 1 BOX <b>500 COINS</b></button>
-                  <button id="open-five-box-btn" class="box-open-button secondary">OPEN 5 BOXES <b>2,200 COINS</b></button>
+                  <button id="open-box-btn" class="box-open-button">1회 영입 <b>500 코인</b></button>
+                  <button id="open-five-box-btn" class="box-open-button secondary">5회 영입 <b>2,200 코인</b></button>
                 </div>
               </div>
-              <div class="pack-results" id="pack-results"><div class="pack-empty">OPEN A BOX TO DISCOVER YOUR NEXT STARTER.</div></div>
-              <div class="collection-subheading"><strong>MY PLAYER COLLECTION</strong><span>SELECT A PLAYER TO UPGRADE</span></div>
+              <div class="pack-results" id="pack-results"><div class="pack-empty">선수 팩을 열어 새로운 선수를 영입하세요.</div></div>
+              <div class="collection-subheading"><strong>내 선수 보관함</strong><span>강화할 선수를 선택하세요</span></div>
               <div id="collection-grid" class="collection-grid"></div>
             </div>
             <aside class="collection-detail-panel">
-              <div class="detail-label">PLAYER DEVELOPMENT</div>
+              <div class="detail-label">선수 성장</div>
               <div id="selected-card" class="selected-card"></div>
-              <button id="upgrade-player-btn" class="primary-btn">UPGRADE PLAYER ↗</button>
-              <p class="upgrade-note">중복 선수는 TRAINING 재료로 전환돼. 강화하면 선수 능력치가 상승해.</p>
+              <button id="upgrade-player-btn" class="primary-btn">선수 강화 ↗</button>
+              <p class="upgrade-note">중복 선수는 훈련권 재료로 전환돼. 강화하면 선수 능력치가 상승해.</p>
             </aside>
           </div>
         </div>
@@ -142,96 +143,96 @@
       <section id="team-screen" class="overlay-screen hidden team-screen">
         <div class="team-panel">
           <div class="collection-heading">
-            <div><div class="eyebrow">YOUR STARTING UNIT</div><h2>MY <em>SQUAD.</em></h2></div>
+            <div><div class="eyebrow">나의 선발 팀</div><h2>우리 팀 <em>편성.</em></h2></div>
             <button id="close-team-btn" class="icon-btn">✕</button>
           </div>
-          <p class="team-intro">3대3 경기에 출전할 세 명을 직접 편성해. 소유한 선수만 선택할 수 있어.</p>
+          <p class="team-intro">3대3 경기에 출전할 세 명을 편성하세요. 보유한 선수만 선택할 수 있습니다.</p>
           <div class="team-slots">
-            <label class="team-slot"><span>01 · BALL HANDLER</span><select id="team-slot-1"></select></label>
-            <label class="team-slot"><span>02 · WING</span><select id="team-slot-2"></select></label>
-            <label class="team-slot"><span>03 · BIG</span><select id="team-slot-3"></select></label>
+            <label class="team-slot"><span>01 · 가드</span><select id="team-slot-1"></select></label>
+            <label class="team-slot"><span>02 · 윙</span><select id="team-slot-2"></select></label>
+            <label class="team-slot"><span>03 · 센터</span><select id="team-slot-3"></select></label>
           </div>
-          <div class="team-panel-foot"><span>3 PLAYERS · 3V3 STREET RULES</span><button id="save-team-btn" class="primary-btn">SAVE LINEUP ↗</button></div>
+          <div class="team-panel-foot"><span>선수 3명 · 3대3 규칙</span><button id="save-team-btn" class="primary-btn">팀 저장 ↗</button></div>
         </div>
       </section>
 
       <section id="pause-screen" class="overlay-screen hidden">
         <div class="pause-panel">
-          <div class="eyebrow">TIME OUT</div>
-          <h2>TAKE A BREATHER.</h2>
-          <button id="resume-btn" class="primary-btn"><span>RESUME GAME</span><b>↗</b></button>
-          <button id="restart-btn" class="text-btn">RESTART MATCH</button>
-          <button id="menu-btn" class="text-btn">BACK TO MAIN MENU</button>
+          <div class="eyebrow">작전 시간</div>
+          <h2>잠시 쉬어가기.</h2>
+          <button id="resume-btn" class="primary-btn"><span>경기 계속하기</span><b>↗</b></button>
+          <button id="restart-btn" class="text-btn">경기 다시 시작</button>
+          <button id="menu-btn" class="text-btn">메인 메뉴로 돌아가기</button>
         </div>
       </section>
 
       <section id="settings-screen" class="overlay-screen hidden">
         <div class="settings-panel">
-          <div class="eyebrow"><span class="eyebrow-line"></span> MAKE IT YOURS</div>
-          <h2>CONTROL<br><em>SETTINGS.</em></h2>
+          <div class="eyebrow"><span class="eyebrow-line"></span> 나만의 조작 설정</div>
+          <h2>조작<br><em>설정.</em></h2>
           <p class="settings-copy">방향키로 이동하고 Shift를 누른 채 방향키를 입력하면 드리블 개인기가 발동해.</p>
           <div class="combo-card">
-            <strong>DRIBBLE COMBOS</strong>
-            <span>SHIFT + ← / → <b>CROSSOVER</b></span>
-            <span>SHIFT + ↑ <b>BETWEEN THE LEGS</b></span>
-            <span>SHIFT + ↓ <b>BEHIND THE BACK</b></span>
-            <span>SHIFT + ← → <b>SPIN MOVE</b></span>
-            <span>SHIFT + ↑ ↓ <b>IN & OUT</b></span>
-            <span>SHIFT + ↓ ↑ <b>REVERSE DRIBBLE</b></span>
+            <strong>드리블 기술</strong>
+            <span>SHIFT + ← / → <b>크로스오버</b></span>
+            <span>SHIFT + ↑ <b>레그 스루</b></span>
+            <span>SHIFT + ↓ <b>비하인드 백</b></span>
+            <span>SHIFT + ← → <b>스핀 무브</b></span>
+            <span>SHIFT + ↑ ↓ <b>인앤아웃</b></span>
+            <span>SHIFT + ↓ ↑ <b>리버스 드리블</b></span>
           </div>
           <div class="binding-grid">
-            <div class="binding-row"><span>SHOOT</span><button class="bind-button" data-bind="shoot">SPACE</button></div>
-            <div class="binding-row"><span>DRIVE / CHECK</span><button class="bind-button" data-bind="drive">E</button></div>
-            <div class="binding-row"><span>STEAL</span><button class="bind-button" data-bind="steal">F</button></div>
-            <div class="binding-row"><span>BLOCK / REBOUND</span><button class="bind-button" data-bind="block">G</button></div>
-            <div class="binding-row"><span>SIGNATURE SKILL</span><button class="bind-button" data-bind="signature">Q</button></div>
-            <div class="binding-row"><span>DEFENSE ASSIST</span><button class="bind-button" data-bind="assist">R</button></div>
-            <div class="binding-row"><span>PASS TO TEAMMATE</span><button class="bind-button" data-bind="pass">P</button></div>
-            <div class="binding-row"><span>SPRINT / RUN</span><button class="bind-button" data-bind="sprint">CTRL</button></div>
+            <div class="binding-row"><span>슛</span><button class="bind-button" data-bind="shoot">SPACE</button></div>
+            <div class="binding-row"><span>돌파 / 체크볼</span><button class="bind-button" data-bind="drive">E</button></div>
+            <div class="binding-row"><span>스틸</span><button class="bind-button" data-bind="steal">F</button></div>
+            <div class="binding-row"><span>블록 / 리바운드</span><button class="bind-button" data-bind="block">G</button></div>
+            <div class="binding-row"><span>시그니처 기술</span><button class="bind-button" data-bind="signature">Q</button></div>
+            <div class="binding-row"><span>수비 보조</span><button class="bind-button" data-bind="assist">R</button></div>
+            <div class="binding-row"><span>동료에게 패스</span><button class="bind-button" data-bind="pass">P</button></div>
+            <div class="binding-row"><span>질주</span><button class="bind-button" data-bind="sprint">CTRL</button></div>
           </div>
           <div class="settings-actions">
-            <button id="reset-bindings" class="text-btn">RESET DEFAULTS</button>
-            <button id="close-settings" class="primary-btn"><span>DONE</span><b>↗</b></button>
+            <button id="reset-bindings" class="text-btn">기본값으로 초기화</button>
+            <button id="close-settings" class="primary-btn"><span>완료</span><b>↗</b></button>
           </div>
           <p id="binding-prompt" class="binding-prompt">변경할 키를 누르면 바로 저장돼.</p>
         </div>
       </section>
 
       <div id="shot-meter" class="shot-meter hidden">
-        <div class="meter-label">SHOT TIMING</div>
+        <div class="meter-label">슛 타이밍</div>
         <div class="meter-track"><div id="meter-fill"></div><div class="meter-perfect"></div></div>
-        <div id="meter-grade" class="meter-grade">RELEASE</div>
+        <div id="meter-grade" class="meter-grade">놓기</div>
       </div>
       <div id="toast" class="toast hidden"></div>
 
       <aside class="left-hud">
-        <div class="hud-stat"><span>STAMINA</span><div class="stat-track"><i id="stamina-fill"></i></div></div>
-        <div class="hud-stat"><span>SHOT CLOCK</span><b id="shot-clock">12</b></div>
-        <div id="defense-assist" class="assist-indicator">DEFENSE ASSIST <b>OFF</b></div>
+        <div class="hud-stat"><span>체력</span><div class="stat-track"><i id="stamina-fill"></i></div></div>
+        <div class="hud-stat"><span>공격 제한 시간</span><b id="shot-clock">12</b></div>
+        <div id="defense-assist" class="assist-indicator">수비 보조 <b>OFF</b></div>
       </aside>
       <section class="controls-hud">
-        <div id="action-hint" class="action-hint">MOVE INTO POSITION</div>
+        <div id="action-hint" class="action-hint">공격 위치로 이동</div>
         <div class="action-row">
-          <button class="action-btn" data-action="shoot"><span class="action-icon">◎</span><span class="action-key">SPACE</span><strong>SHOOT</strong></button>
-          <button class="action-btn" data-action="drive"><span class="action-icon">⚡</span><span class="action-key">E</span><strong>DRIVE</strong></button>
-          <button class="action-btn" data-action="cross"><span class="action-icon">↔</span><span class="action-key">SHIFT</span><strong>CROSS</strong></button>
-          <button class="action-btn" data-action="steal"><span class="action-icon">✋</span><span class="action-key">F</span><strong>STEAL</strong></button>
-          <button class="action-btn" data-action="block"><span class="action-icon">⇧</span><span class="action-key">G</span><strong>BLOCK</strong></button>
-          <button class="action-btn" data-action="signature"><span class="action-icon">✦</span><span class="action-key">Q</span><strong>SIGNATURE</strong></button>
-          <button class="action-btn" data-action="pass"><span class="action-icon">↗</span><span class="action-key">P</span><strong>PASS</strong></button>
-          <button class="action-btn sprint-action" data-sprint><span class="action-icon">➤</span><span class="action-key">CTRL</span><strong>HOLD TO RUN</strong></button>
+          <button class="action-btn" data-action="shoot"><span class="action-icon">◎</span><span class="action-key">SPACE</span><strong>슛</strong></button>
+          <button class="action-btn" data-action="drive"><span class="action-icon">⚡</span><span class="action-key">E</span><strong>돌파</strong></button>
+          <button class="action-btn" data-action="cross"><span class="action-icon">↔</span><span class="action-key">SHIFT</span><strong>크로스오버</strong></button>
+          <button class="action-btn" data-action="steal"><span class="action-icon">✋</span><span class="action-key">F</span><strong>스틸</strong></button>
+          <button class="action-btn" data-action="block"><span class="action-icon">⇧</span><span class="action-key">G</span><strong>블록</strong></button>
+          <button class="action-btn" data-action="signature"><span class="action-icon">✦</span><span class="action-key">Q</span><strong>시그니처</strong></button>
+          <button class="action-btn" data-action="pass"><span class="action-icon">↗</span><span class="action-key">P</span><strong>패스</strong></button>
+          <button class="action-btn sprint-action" data-sprint><span class="action-icon">➤</span><span class="action-key">CTRL</span><strong>누르고 달리기</strong></button>
         </div>
       </section>
       <section class="mobile-controls">
         <div class="mobile-stick" id="mobile-stick"><div class="stick-knob" id="stick-knob"></div></div>
         <div class="mobile-actions">
-          <button data-action="shoot">SHOOT</button><button data-action="drive">DRIVE</button>
-          <button data-action="cross">CROSS</button><button data-action="steal">STEAL</button>
-          <button data-action="block">BLOCK</button><button data-action="signature">SKILL</button><button data-action="pass">PASS</button>
-          <button class="mobile-sprint" data-sprint>HOLD TO RUN</button>
+          <button data-action="shoot">슛</button><button data-action="drive">돌파</button>
+          <button data-action="cross">크로스</button><button data-action="steal">스틸</button>
+          <button data-action="block">블록</button><button data-action="signature">기술</button><button data-action="pass">패스</button>
+          <button class="mobile-sprint" data-sprint>누르고 달리기</button>
         </div>
       </section>
-      <footer class="bottom-hint"><span>↑ ↓ ← → <i>MOVE</i></span><span>SHIFT + ARROWS <i>DRIBBLE</i></span><span>SPACE <i>HOLD & RELEASE</i></span><span>P <i>PASS · 3V3</i></span><span>CTRL <i>SPRINT</i></span></footer>
+      <footer class="bottom-hint"><span>WASD / 방향키 <i>이동</i></span><span>SHIFT + 방향키 <i>드리블</i></span><span>스페이스 <i>누르고 놓기</i></span><span>P <i>패스 · 3대3</i></span><span>CTRL <i>질주</i></span></footer>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

@@ -45,3 +45,38 @@ test('rigged uniforms add fabric, yoke, sleeves, side panels and layered shoes',
     assert.ok(source.includes(marker), marker + ' should be part of the player design');
   }
 });
+
+
+import { resolvePlayerMovementInput } from '../src/player-movement.js';
+
+test('movement resolver supports WASD and arrow keys', () => {
+  assert.deepEqual(resolvePlayerMovementInput(new Set(['KeyW','KeyA'])), {
+    x: -Math.SQRT1_2, z: -Math.SQRT1_2, magnitude: 1
+  });
+  assert.deepEqual(resolvePlayerMovementInput(new Set(['ArrowRight'])), {
+    x: 1, z: 0, magnitude: 1
+  });
+});
+
+test('shift plus arrows stays reserved for dribble commands while WASD remains responsive', () => {
+  assert.deepEqual(resolvePlayerMovementInput(new Set(['ShiftLeft','ArrowLeft'])), {
+    x: 0, z: 0, magnitude: 0
+  });
+  assert.deepEqual(resolvePlayerMovementInput(new Set(['ShiftLeft','KeyA'])), {
+    x: -1, z: 0, magnitude: 1
+  });
+});
+
+test('mobile stick input is clamped and normalized', () => {
+  assert.deepEqual(resolvePlayerMovementInput(new Set(),{x:2,y:2}), {
+    x: Math.SQRT1_2, z: Math.SQRT1_2, magnitude: 1
+  });
+});
+
+test('check-ball movement can proceed without requiring E first', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateMovement(dt)');
+  const end=source.indexOf('\nconst keys=new Set();',start);
+  const block=source.slice(start,end);
+  assert.ok(block.includes("game.carrier==='user'&&game.ballState==='held'&&input.magnitude>.04)checkBall()"));
+});
