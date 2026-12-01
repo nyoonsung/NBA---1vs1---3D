@@ -1030,6 +1030,10 @@ function makeRiggedPlayer(playerData,isUser) {
     else if(/Eye/i.test(object.name))cloned.forEach(m=>m.color?.setHex(0x251b18));
     object.castShadow=true;object.receiveShadow=true;
   });
+  const bounds=new THREE.Box3().setFromObject(rig);
+  const size=bounds.getSize(new THREE.Vector3());
+  const minY=bounds.min.y;
+  const height=Math.max(1,size.y);
   const build={
     compact:[.94,.99,.96],lean:[.95,1.02,.95],athletic:[1,1,1],
     power:[1.05,1.03,1.02],stocky:[1.08,1,1.07],
@@ -1041,10 +1045,6 @@ function makeRiggedPlayer(playerData,isUser) {
   const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
   rig.scale.set(build[0],build[1]*playerHeight,build[2]);
   rig.updateMatrixWorld(true);
-  const bounds=new THREE.Box3().setFromObject(rig);
-  const size=bounds.getSize(new THREE.Vector3());
-  const minY=bounds.min.y;
-  const height=Math.max(1,size.y);
   const waistY=minY+height*.48;
   const chestY=minY+height*.68;
   const torsoBone=rig.getObjectByName('spine_02')||rig.getObjectByName('spine_01');
