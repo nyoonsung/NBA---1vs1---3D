@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#080d18" />
+    <meta name="description" content="3D 실시간 1대1 농구 게임" />
+    <title>COURTSIDE — 1v1 Basketball</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="game-root"></div>
+      <div class="vignette"></div>
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Courtside home">
+          <span class="brand-mark">C</span><span>COURT<span class="brand-light">SIDE</span></span>
+        </a>
+        <div class="top-center"><span class="live-dot"></span><span>1 ON 1 · HALF COURT</span></div>
+        <button id="pause-btn" class="icon-btn" aria-label="일시정지">Ⅱ</button>
+      </header>
+
+      <section id="scoreboard" class="scoreboard">
+        <div class="score-side">
+          <div class="team-label">YOU</div>
+          <div id="you-name" class="score-name">STEPH CURRY</div>
+          <div id="you-pos" class="score-sub">PG · SUPERSTAR</div>
+        </div>
+        <div class="score-mid">
+          <div class="score-numbers"><span id="you-score">0</span><span class="score-colon">:</span><span id="cpu-score">0</span></div>
+          <div id="game-clock" class="clock">CHECK BALL</div>
+        </div>
+        <div class="score-side score-right">
+          <div class="team-label">OPPONENT</div>
+          <div id="cpu-name" class="score-name">KAWHI LEONARD</div>
+          <div id="cpu-pos" class="score-sub">SF · SUPERSTAR</div>
+        </div>
+      </section>
+
+      <div id="status-pill" class="status-pill"><span class="status-dot"></span><span id="status-text">CHECK THE BALL TO START</span></div>
+
+      <section id="start-screen" class="overlay-screen">
+        <div class="intro-panel">
+          <div class="eyebrow"><span class="eyebrow-line"></span> THE BLACKTOP EXPERIENCE</div>
+          <h1>OWN<br><em>THE COURT.</em></h1>
+          <p class="intro-copy">일대일. 하프코트. 오직 실력으로 승부하라.</p>
+          <div class="pick-grid">
+            <label class="player-pick">
+              <span class="pick-heading">YOUR PLAYER</span>
+              <select id="player-select"></select>
+              <span id="player-meta" class="pick-meta"></span>
+            </label>
+            <label class="player-pick">
+              <span class="pick-heading">OPPONENT</span>
+              <select id="opponent-select"></select>
+              <span id="opponent-meta" class="pick-meta"></span>
+            </label>
+          </div>
+          <button id="start-btn" class="primary-btn"><span>TIP OFF</span><b>↗</b></button>
+          <div class="intro-foot"><span>FIRST TO 11</span><span>WIN BY 2 · MAKE IT TAKE IT</span><span>1 / 2 POINTS</span></div>
+        </div>
+      </section>
+
+      <section id="pause-screen" class="overlay-screen hidden">
+        <div class="pause-panel">
+          <div class="eyebrow">TIME OUT</div>
+          <h2>TAKE A BREATHER.</h2>
+          <button id="resume-btn" class="primary-btn"><span>RESUME GAME</span><b>↗</b></button>
+          <button id="restart-btn" class="text-btn">RESTART MATCH</button>
+        </div>
+      </section>
+
+      <div id="shot-meter" class="shot-meter hidden">
+        <div class="meter-label">SHOT TIMING</div>
+        <div class="meter-track"><div id="meter-fill"></div><div class="meter-perfect"></div></div>
+        <div id="meter-grade" class="meter-grade">RELEASE</div>
+      </div>
+
+      <div id="toast" class="toast hidden"></div>
+
+      <aside class="left-hud">
+        <div class="hud-stat"><span>STAMINA</span><div class="stat-track"><i id="stamina-fill"></i></div></div>
+        <div class="hud-stat"><span>SHOT CLOCK</span><b id="shot-clock">12</b></div>
+        <div id="defense-assist" class="assist-indicator">DEFENSE ASSIST <b>OFF</b></div>
+      </aside>
+
+      <section class="controls-hud">
+        <div id="action-hint" class="action-hint">MOVE INTO POSITION</div>
+        <div class="action-row">
+          <button class="action-btn" data-action="shoot"><span class="action-key">SPACE</span><strong>SHOOT</strong></button>
+          <button class="action-btn" data-action="drive"><span class="action-key">E</span><strong>DRIVE</strong></button>
+          <button class="action-btn" data-action="cross"><span class="action-key">J</span><strong>CROSS</strong></button>
+          <button class="action-btn" data-action="steal"><span class="action-key">F</span><strong>STEAL</strong></button>
+          <button class="action-btn" data-action="block"><span class="action-key">G</span><strong>BLOCK</strong></button>
+        </div>
+        <div class="move-row">
+          <button class="move-btn" data-action="legs">K · LEG THROUGH</button>
+          <button class="move-btn" data-action="behind">L · BEHIND BACK</button>
+          <button class="move-btn" data-action="spin">U · SPIN</button>
+          <button class="move-btn" data-action="inout">I · IN & OUT</button>
+          <button class="move-btn" data-action="reverse">O · REVERSE</button>
+          <button class="move-btn" data-action="assist">R · AUTO DEF</button>
+        </div>
+      </section>
+
+      <div id="mobile-controls" class="mobile-controls">
+        <div class="mobile-stick" id="mobile-stick"><div class="stick-knob" id="stick-knob"></div></div>
+        <div class="mobile-actions">
+          <button data-action="shoot">SHOOT</button>
+          <button data-action="drive">DRIVE</button>
+          <button data-action="cross">CROSS</button>
+          <button data-action="steal">STEAL</button>
+          <button data-action="block">BLOCK</button>
+        </div>
+      </div>
+
+      <footer class="bottom-hint"><span>W A S D <i>MOVE</i></span><span>SHIFT <i>SPRINT</i></span><span>SPACE <i>HOLD & RELEASE</i></span><span>R <i>DEFENSIVE ASSIST</i></span></footer>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
