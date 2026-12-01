@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
+import { BALL_PHYSICS, calculatePassFlight, interpolatePassPosition, solveBallisticVelocity, stepBallPhysics as simulateBallPhysicsStep } from './ball-physics.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
@@ -596,14 +597,10 @@ courtMark.rotation.x=-Math.PI/2;
 courtMark.position.set(0,.026,.85);
 court.add(courtMark);
 
-const BALL_RADIUS = 0.12;
-const RIM_RADIUS = 0.2286;
-const RIM_TUBE_RADIUS = 0.018;
-const BALL_GRAVITY = 9.81;
-const BALL_FIXED_STEP = 1 / 120;
-const BALL_AIR_DRAG = 0.012;
-const BALL_FLOOR_RESTITUTION = 0.58;
-const BALL_RIM_RESTITUTION = 0.72;
+const BALL_RADIUS=BALL_PHYSICS.ballRadius;
+const RIM_RADIUS=BALL_PHYSICS.rimRadius;
+const RIM_TUBE_RADIUS=BALL_PHYSICS.rimTubeRadius;
+const BALL_FIXED_STEP=BALL_PHYSICS.fixedStep;
 
 const hoop = new THREE.Group();
 hoop.position.set(0,0,-6.35);
@@ -1601,7 +1598,7 @@ const game={
   shotResolved:false,releaseAt:0,lastBallY:0,looseTimer:0,
   defensiveAssist:false,blockWindow:0,toastTimer:0,aiShotCooldown:0,
   startAt:0,elapsed:0,signatureCooldown:0,moveDir:new THREE.Vector3(),netPulse:0,rimCollisionUntil:0,previousBallZ:0,
-  lastScoreBy:'',lastAction:'',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),cpuPassCooldown:2
+  lastScoreBy:'',lastAction:'',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),passEnd:new THREE.Vector3(),passArcHeight:.58,cpuPassCooldown:2
 };
 const tmpVec=new THREE.Vector3();
 const hoopTarget=new THREE.Vector3(0,3.05,-6.35);
@@ -1636,7 +1633,7 @@ function setPlayerPosition(player,x,z) {
   if(player.shadow)player.shadow.position.set(player.x,.025,player.z);
 }
 function resetForCheck(scorer='user') {
-  game.carrier=scorer;game.ballState='held';game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
+  game.carrier=scorer;game.ballState='held';game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;game.passTarget=null;game.passTimer=0;
   if(user){user.vx=0;user.vz=0;user.dribbleMove=null;}
   if(cpu){cpu.vx=0;cpu.vz=0;cpu.dribbleMove=null;}
   if(selectedMode==='3v3'){
@@ -1825,9 +1822,9 @@ function beginTeamPass(teamName, passer, target) {
   game.passTeam=teamName;
   game.passTimer=0;
   game.passEnd.set(target.x,1.18,target.z);
-  const passDistance=game.passStart.distanceTo(game.passEnd);
-  game.passDuration=clamp(.28+passDistance*.055,.36,.72);
-  game.passArcHeight=clamp(.42+passDistance*.055,.48,.9);
+  const passFlight=calculatePassFlight(game.passStart,game.passEnd);
+  game.passDuration=passFlight.duration;
+  game.passArcHeight=passFlight.arcHeight;
   game.ballState='pass';
   game.carrier=teamName;
   passer.action='pass';passer.actionTime=.24;
@@ -1850,10 +1847,14 @@ function passBall() {
 }
 function applyPassFlight(dt) {
   const target=game.passTarget;
-  if(!target){game.ballState='held';return;}
+  if(!target){
+    game.ballState='held';game.passTarget=null;
+    game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
+    return;
+  }
   game.passTimer+=dt;
   const t=clamp(game.passTimer/game.passDuration,0,1);
-  let end=new THREE.Vector3(target.x,1.18,target.z);
+  const end=game.passEnd.clone();
   const receiveHand=target.handR||target.handL;
   if(receiveHand){
     receiveHand.updateWorldMatrix(true,false);
@@ -1861,14 +1862,15 @@ function applyPassFlight(dt) {
     end.copy(tmpVec);
     end.y=Math.max(.98,end.y-.1);
   }
-  ball.position.lerpVectors(game.passStart,end,t);
-  ball.position.y+=Math.sin(t*Math.PI)*(game.passArcHeight||.58);
+  const passPosition=interpolatePassPosition(game.passStart,end,t,game.passArcHeight||.58);
+  ball.position.set(passPosition.x,passPosition.y,passPosition.z);
   ball.rotation.x+=dt*9;ball.rotation.z+=dt*6;
   if(t>=1){
     if(game.passTeam==='user')user=target;else cpu=target;
     game.carrier=game.passTeam;
     game.ballState='held';
     game.passTarget=null;
+    game.passTimer=0;
     game.ballVelocity.set(0,0,0);
     game.ballAngularVelocity.set(0,0,0);
     updateScoreboard();
@@ -1963,14 +1965,6 @@ function ballReleasePoint(player) {
   }
   return new THREE.Vector3(player.x+side*.34,1.82+player.group.position.y,player.z-.24);
 }
-function solveBallisticVelocity(start,target,flightTime) {
-  const t=Math.max(.12,flightTime);
-  return new THREE.Vector3(
-    (target.x-start.x)/t,
-    (target.y-start.y+.5*BALL_GRAVITY*t*t)/t,
-    (target.z-start.z)/t
-  );
-}
 function beginCharge() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held'||game.charging)return;
   game.charging=true;game.chargeStart=performance.now()/1000;game.chargeValue=0;
@@ -2004,7 +1998,7 @@ function releaseShot(type='jump') {
     velocity.y+=.45;
     velocity.z-=.35;
   }
-  game.ballVelocity.copy(velocity);
+  game.ballVelocity.set(velocity.x,velocity.y,velocity.z);
   game.ballAngularVelocity.set(-8.5,rand(-.7,.7),rand(-.45,.45));
   game.ballState='flight';game.carrier='user';game.shotResolved=false;
   game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType=type;game.pendingCheck=false;
@@ -2141,7 +2135,8 @@ function cpuThink(dt) {
       const target=hoopTarget.clone().add(new THREE.Vector3(rand(-.075,.075),0,0));
       const distance=Math.hypot(target.x-start.x,target.z-start.z);
       const flight=clamp(.74+distance*.07,1.02,1.62);
-      game.ballVelocity.copy(solveBallisticVelocity(start,target,flight));
+      const shotVelocity=solveBallisticVelocity(start,target,flight);
+      game.ballVelocity.set(shotVelocity.x,shotVelocity.y,shotVelocity.z);
       game.ballAngularVelocity.set(-8.2,rand(-.5,.5),rand(-.3,.3));
       ball.position.copy(start);
       game.ballState='flight';game.goalCrossed=false;game.floorBounces=0;
@@ -2346,113 +2341,37 @@ function animatePlayer(player,dt,time) {
   if(player.signatureCooldown>0)player.signatureCooldown=Math.max(0,player.signatureCooldown-dt);
   if(player.signatureCooldown<=0)player.signatureReady=true;
 }
-function resolveBackboardCollision(previousPosition) {
-  const boardFrontZ=-6.575;
-  const boardHalfWidth=.925;
-  const boardBottom=2.96;
-  const boardTop=4.04;
-  if(previousPosition.z>boardFrontZ&&ball.position.z<=boardFrontZ&&game.ballVelocity.z<0&&
-     Math.abs(ball.position.x)<boardHalfWidth+BALL_RADIUS&&
-     ball.position.y>boardBottom-BALL_RADIUS&&ball.position.y<boardTop+BALL_RADIUS){
-    ball.position.z=boardFrontZ+BALL_RADIUS+.001;
-    game.ballVelocity.z=Math.abs(game.ballVelocity.z)*.68;
-    const impactX=clamp(ball.position.x/boardHalfWidth,-1,1);
-    game.ballVelocity.x+=impactX*.24;
-    game.ballVelocity.y*=.96;
-    game.ballAngularVelocity.x+=impactX*1.8;
-    return true;
-  }
-  return false;
-}
-function resolveRimCollision() {
-  const dx=ball.position.x-hoopTarget.x;
-  const dz=ball.position.z-hoopTarget.z;
-  const radial=Math.hypot(dx,dz);
-  if(radial<1e-6)return false;
-  const offset=radial-RIM_RADIUS;
-  const vertical=ball.position.y-hoopTarget.y;
-  const distance=Math.hypot(offset,vertical);
-  const contactDistance=BALL_RADIUS+RIM_TUBE_RADIUS;
-  if(distance>=contactDistance||distance<1e-7)return false;
-  const nRad=offset/distance;
-  const nY=vertical/distance;
-  const radialX=dx/radial,radialZ=dz/radial;
-  const normal=new THREE.Vector3(radialX*nRad,nY,radialZ*nRad).normalize();
-  const rimCenter=new THREE.Vector3(
-    hoopTarget.x+radialX*RIM_RADIUS,
-    hoopTarget.y,
-    hoopTarget.z+radialZ*RIM_RADIUS
-  );
-  ball.position.copy(rimCenter.addScaledVector(normal,contactDistance+.001));
-  const normalSpeed=game.ballVelocity.dot(normal);
-  if(normalSpeed<0){
-    game.ballVelocity.addScaledVector(normal,-(1+BALL_RIM_RESTITUTION)*normalSpeed);
-    const normalComponent=normal.clone().multiplyScalar(game.ballVelocity.dot(normal));
-    const tangent=game.ballVelocity.sub(normalComponent);
-    tangent.multiplyScalar(.985);
-    game.ballVelocity.add(tangent).add(normalComponent);
-    game.ballAngularVelocity.add(new THREE.Vector3(-normal.z,normal.x*.35,normal.x).multiplyScalar(.8));
-  }
-  return true;
-}
-function resolveFloorCollision(dt) {
-  if(ball.position.y>=BALL_RADIUS)return false;
-  ball.position.y=BALL_RADIUS;
-  if(game.ballVelocity.y<-.35){
-    const restitution=game.floorBounces===0?BALL_FLOOR_RESTITUTION:.38;
-    game.ballVelocity.y=-game.ballVelocity.y*restitution;
-    game.ballVelocity.x*=.82;
-    game.ballVelocity.z*=.82;
-    game.ballAngularVelocity.multiplyScalar(.76);
-    game.floorBounces++;
-    if(Math.abs(game.ballVelocity.y)<.9)game.ballVelocity.y=0;
-  }else{
-    game.ballVelocity.y=0;
-    const rollDamping=Math.exp(-2.8*dt);
-    game.ballVelocity.x*=rollDamping;
-    game.ballVelocity.z*=rollDamping;
-    game.ballAngularVelocity.multiplyScalar(Math.exp(-1.8*dt));
-  }
-  if(Math.hypot(game.ballVelocity.x,game.ballVelocity.z)<.09&&Math.abs(game.ballVelocity.y)<.05){
-    game.ballVelocity.set(0,0,0);
-    game.ballAngularVelocity.multiplyScalar(.2);
-  }
-  return true;
-}
-function stepBallPhysics(step) {
-  const previous=ball.position.clone();
-  game.ballVelocity.y-=BALL_GRAVITY*step;
-  game.ballVelocity.multiplyScalar(Math.exp(-BALL_AIR_DRAG*step));
-  ball.position.addScaledVector(game.ballVelocity,step);
-  ball.rotation.x+=game.ballAngularVelocity.x*step;
-  ball.rotation.y+=game.ballAngularVelocity.y*step;
-  ball.rotation.z+=game.ballAngularVelocity.z*step;
-
-  if(game.ballState==='flight'){
-    resolveBackboardCollision(previous);
-    const radial=Math.hypot(ball.position.x-hoopTarget.x,ball.position.z-hoopTarget.z);
-    if(previous.y>hoopTarget.y&&ball.position.y<=hoopTarget.y&&game.ballVelocity.y<0){
-      const clearRadius=RIM_RADIUS-RIM_TUBE_RADIUS-BALL_RADIUS-.004;
-      if(radial<clearRadius)game.goalCrossed=true;
-    }
-  }
-  resolveRimCollision();
-  const touchedFloor=resolveFloorCollision(step);
-  if(touchedFloor&&game.ballState==='flight'){
-    game.ballState='loose';
+function stepBallPhysics(dt) {
+  const previousState=game.ballState;
+  const result=simulateBallPhysicsStep({
+    position:ball.position,
+    velocity:game.ballVelocity,
+    angularVelocity:game.ballAngularVelocity,
+    state:game.ballState,
+    goalCrossed:game.goalCrossed,
+    floorBounces:game.floorBounces,
+    rim:hoopTarget
+  },dt);
+  ball.position.set(result.position.x,result.position.y,result.position.z);
+  game.ballVelocity.set(result.velocity.x,result.velocity.y,result.velocity.z);
+  game.ballAngularVelocity.set(result.angularVelocity.x,result.angularVelocity.y,result.angularVelocity.z);
+  game.ballState=result.state;
+  game.goalCrossed=result.goalCrossed;
+  game.floorBounces=result.floorBounces;
+  ball.rotation.x+=game.ballAngularVelocity.x*dt;
+  ball.rotation.y+=game.ballAngularVelocity.y*dt;
+  ball.rotation.z+=game.ballAngularVelocity.z*dt;
+  if(result.events.floor&&previousState==='flight'&&game.ballState==='loose'){
     game.looseTimer=0;
-    game.goalCrossed=false;
     setStatus('REBOUND AVAILABLE','CHASE THE BOUNCE · G');
   }
-  if(game.ballState==='flight'&&game.goalCrossed&&ball.position.y<hoopTarget.y-BALL_RADIUS*1.15){
+  if(result.events.outOfBounds&&previousState==='flight'){
+    game.looseTimer=0;
+    setStatus('BALL OUT OF PLAY','RECOVER THE LOOSE BALL');
+  }
+  if(result.events.scored){
     scored(game.carrier==='user'?'user':'cpu',game.shotPoints||1);
     return true;
-  }
-  if(ball.position.x<-7.55||ball.position.x>7.55||ball.position.z<-7.1||ball.position.z>7.1){
-    game.ballState='loose';
-    game.looseTimer=0;
-    game.goalCrossed=false;
-    game.ballVelocity.multiplyScalar(.82);
   }
   return false;
 }
