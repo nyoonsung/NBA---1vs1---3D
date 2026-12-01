@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { applyPlayerAppearance, getPlayerUniformPalette, getShotChargeDuration, playerTeamAssignments, playerShotChargeSeconds } from '../src/player-style.js';
+
+test('every roster player receives a club kit assignment', () => {
+  const rosterNames = [
+    'Stephen Curry','Shai Gilgeous-Alexander','Luka Dončić','Kyrie Irving','James Harden',
+    'Chris Paul','Derrick Rose','Russell Westbrook','Jamal Murray','Lonzo Ball',
+    'Dwyane Wade','Manu Ginóbili','Klay Thompson','Devin Booker','Anthony Edwards',
+    'Zach LaVine','DeMar DeRozan','Ray Allen','Dennis Schröder','Seth Curry','Jordan Clarkson',
+    'LeBron James','Kevin Durant','Kawhi Leonard','Jayson Tatum','Paul George','Jaylen Brown',
+    'Jimmy Butler','Paul Pierce','Andrew Wiggins','Mikal Bridges','Dillon Brooks','Gordon Hayward',
+    'Giannis Antetokounmpo','Karl Malone','Dirk Nowitzki','Jaren Jackson Jr.','Zion Williamson',
+    'Blake Griffin','Dennis Rodman','Lauri Markkanen','Draymond Green','Kyle Anderson',
+    'Jonathan Kuminga','Victor Wembanyama','Nikola Jokić','Joel Embiid','Anthony Davis',
+    'Hakeem Olajuwon','Pau Gasol','Bam Adebayo','Ben Wallace','Clint Capela','Jusuf Nurkić','Steven Adams'
+  ];
+  for(const name of rosterNames)assert.ok(playerTeamAssignments[name],name+' needs a team');
+});
+
+test('Curry-like guards share a compact silhouette but preserve personal features and height', () => {
+  const look=applyPlayerAppearance('Klay Thompson',{
+    skin:0xd2a17e,hair:'short-brown',beard:'stubble',height:1.02,build:'lean',number:11
+  });
+  assert.equal(look.teamId,'dal');
+  assert.equal(look.curryFit,true);
+  assert.equal(look.build,'compact');
+  assert.equal(look.skin,0xd2a17e);
+  assert.equal(look.hair,'short-brown');
+  assert.equal(look.beard,'stubble');
+  assert.equal(look.height,1.02);
+  assert.equal(look.number,11);
+});
+
+test('players outside the Curry-like group keep their body type and their own franchise colors', () => {
+  const look=applyPlayerAppearance('Luka Dončić',{skin:0xd5a17c,build:'stocky',height:1.04,number:77});
+  const palette=getPlayerUniformPalette(look,false,'PG',{});
+  assert.equal(look.curryFit,false);
+  assert.equal(look.build,'stocky');
+  assert.equal(look.teamId,'lal');
+  assert.equal(palette.jerseyColor,0x552583);
+});
+
+test('Curry-like players still wear their own club kits', () => {
+  const curry=applyPlayerAppearance('Stephen Curry',{});
+  const klay=applyPlayerAppearance('Klay Thompson',{});
+  assert.notEqual(getPlayerUniformPalette(curry).jerseyColor,getPlayerUniformPalette(klay).jerseyColor);
+});
+
+test('each roster player has an individual charge duration', () => {
+  assert.equal(Object.keys(playerTeamAssignments).length,Object.keys(playerShotChargeSeconds).length);
+  for(const [name,seconds] of Object.entries(playerShotChargeSeconds)){
+    assert.ok(seconds>=.68&&seconds<=1.22,name);
+  }
+  assert.ok(getShotChargeDuration({name:'Stephen Curry'})<getShotChargeDuration({name:'Nikola Jokić'}));
+  assert.ok(getShotChargeDuration({name:'Ray Allen'})<getShotChargeDuration({name:'Clint Capela'}));
+});
+
+test('unlisted players use a stats-based fallback timing', () => {
+  const guard=getShotChargeDuration({name:'Custom Guard',position:'PG',stats:{shooting:94,handle:92}});
+  const center=getShotChargeDuration({name:'Custom Center',position:'C',stats:{shooting:60,handle:50}});
+  assert.ok(guard<center);
+});

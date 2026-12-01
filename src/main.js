@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
 import { calculateSpecialDribbleMove } from './player-movement.js';
+import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration } from './player-style.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
@@ -876,13 +877,15 @@ const PLAYER_LOOKS = {
 };
 
 function playerLook(playerData){
-  return PLAYER_LOOKS[playerData.name]||{
+  const baseLook=PLAYER_LOOKS[playerData.name]||{
     skin:0x986b50,hair:'short-fade',beard:'short',
     build:playerData.position==='C'?'giant-power':playerData.position==='PF'?'power':'athletic',
     height:playerData.position==='C'?1.1:playerData.position==='PF'?1.06:1,
     number:playerData.position==='PG'?3:playerData.position==='SG'?8:playerData.position==='SF'?22:playerData.position==='PF'?23:15
   };
+  return applyPlayerAppearance(playerData.name,baseLook);
 }
+
 function addFaceDetails(group,look,skinMat,hairMat){
   const eyeWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.55});
   const eyeDark=new THREE.MeshStandardMaterial({color:0x171513,roughness:.55});
@@ -981,14 +984,15 @@ function addHairStyle(group,look,hairMat){
 function makeProceduralPlayer(playerData, isUser) {
   const group=new THREE.Group();
   const look=playerLook(playerData);
-  const jerseyColor=isUser?0x2477df:(jerseyColors[playerData.position]||0x984d35);
+  const palette=getPlayerUniformPalette(look,isUser,playerData.position,jerseyColors);
+  const jerseyColor=palette.jerseyColor;
   const jersey=new THREE.MeshStandardMaterial({color:jerseyColor,roughness:.62,metalness:.015});
-  const shorts=new THREE.MeshStandardMaterial({color:isUser?0x16365f:0x202b3d,roughness:.76});
+  const shorts=new THREE.MeshStandardMaterial({color:palette.shortsColor,roughness:.76});
   const skin=new THREE.MeshStandardMaterial({color:look.skin,roughness:.82});
   const hairMat=new THREE.MeshStandardMaterial({color:look.hairColor||0x211a17,roughness:.95});
-  const shoeMat=new THREE.MeshStandardMaterial({color:0x171d28,roughness:.5,metalness:.04});
-  const shoeAccent=new THREE.MeshStandardMaterial({color:isUser?0x8fe3ff:0xf2a16f,roughness:.48});
-  const soleMat=new THREE.MeshStandardMaterial({color:0x090d14,roughness:.88});
+  const shoeMat=new THREE.MeshStandardMaterial({color:palette.shoeColor,roughness:.5,metalness:.04});
+  const shoeAccent=new THREE.MeshStandardMaterial({color:palette.shoeAccentColor,roughness:.48});
+  const soleMat=new THREE.MeshStandardMaterial({color:palette.soleColor,roughness:.88});
   const trim=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.52});
   const build={
     compact:[.94,.98,.94],lean:[.94,1.02,.93],athletic:[1,1.02,1],
@@ -1013,7 +1017,7 @@ function makeProceduralPlayer(playerData, isUser) {
   hem.position.set(0,-.42,.005);torso.add(hem);
   const collar=new THREE.Mesh(new THREE.TorusGeometry(.112,.018,8,28),trim);
   collar.rotation.x=Math.PI/2;collar.position.set(0,.55,0);torso.add(collar);
-  const shoulderAccent=new THREE.MeshStandardMaterial({color:isUser?0x8fe3ff:0xf0b17e,roughness:.55});
+  const shoulderAccent=new THREE.MeshStandardMaterial({color:palette.trimColor,roughness:.55});
   for(const side of [-1,1]){
     const shoulderPad=new THREE.Mesh(new THREE.SphereGeometry(.19,14,10),jersey);
     shoulderPad.scale.set(1,.68,.8);shoulderPad.position.set(side*.285,.25,0);torso.add(shoulderPad);
@@ -1400,37 +1404,54 @@ function createUniformFabricTexture(ownedTextures,variant='jersey') {
   return texture;
 }
 function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures) {
-  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
-  const ctx=canvas.getContext('2d');
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  ctx.font='900 156px Arial';ctx.lineWidth=10;ctx.strokeStyle='rgba(7,14,24,.62)';
-  ctx.strokeText(String(look.number??0),128,132);
-  ctx.shadowColor='rgba(0,0,0,.58)';ctx.shadowBlur=7;ctx.shadowOffsetY=4;
-  ctx.lineWidth=18;ctx.strokeStyle='rgba(7,14,24,.94)';
-  ctx.strokeText(String(look.number??0),128,132);
-  ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.lineWidth=6;ctx.strokeStyle='rgba(255,255,255,.72)';
-  ctx.strokeText(String(look.number??0),128,132);
-  ctx.fillStyle='#fff';ctx.fillText(String(look.number??0),128,132);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  ownedTextures.add(texture);
-  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
-  ownedMaterials.add(material);
-  const geometry=new THREE.PlaneGeometry(.25,.29);ownedGeometries.add(geometry);
-  const front=new THREE.Mesh(geometry,material);front.position.set(0,.02,.345);
-  const back=new THREE.Mesh(geometry,material);back.position.set(0,.02,-.345);back.rotation.y=Math.PI;
-  const nameCanvas=document.createElement('canvas');nameCanvas.width=512;nameCanvas.height=64;
-  const nameCtx=nameCanvas.getContext('2d');
-  nameCtx.fillStyle='#fff';nameCtx.font='900 26px Arial';nameCtx.textAlign='center';nameCtx.textBaseline='middle';
-  nameCtx.fillText(playerData.name.toUpperCase(),256,32,490);
-  const nameTexture=new THREE.CanvasTexture(nameCanvas);nameTexture.colorSpace=THREE.SRGBColorSpace;
-  ownedTextures.add(nameTexture);
-  const nameMaterial=new THREE.MeshBasicMaterial({map:nameTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
-  ownedMaterials.add(nameMaterial);
-  const nameGeometry=new THREE.PlaneGeometry(.48,.065);ownedGeometries.add(nameGeometry);
-  const namePlate=new THREE.Mesh(nameGeometry,nameMaterial);
-  namePlate.position.set(0,.31,-.346);namePlate.rotation.y=Math.PI;
+  const team=getTeamBrand(look.teamId);
+  const palette=getPlayerUniformPalette(look,false,playerData.position,jerseyColors);
+  const color=(hex)=>'#'+hex.toString(16).padStart(6,'0');
+  const number=String(look.number??0);
+  const surname=(look.jerseyName||playerData.name.split(' ').at(-1)).toUpperCase();
+  const makeTexture=(draw)=>{
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+    const ctx=canvas.getContext('2d');draw(ctx);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    ownedTextures.add(texture);return texture;
+  };
+  const frontTexture=makeTexture((ctx)=>{
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle=color(palette.trimColor);
+    ctx.font='900 43px Arial';ctx.fillText(team.city,256,54,470);
+    ctx.font='900 35px Arial';ctx.fillText(team.name,256,99,470);
+    ctx.lineWidth=14;ctx.strokeStyle='rgba(255,255,255,.96)';
+    ctx.beginPath();ctx.arc(256,258,147,0,Math.PI*2);ctx.stroke();
+    ctx.lineWidth=8;ctx.strokeStyle=color(palette.trimColor);
+    ctx.beginPath();ctx.arc(256,258,130,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle='#ffffff';ctx.font='900 105px Arial';ctx.fillText(team.abbr,256,252);
+    ctx.fillStyle=color(palette.trimColor);ctx.font='900 120px Arial';
+    ctx.lineWidth=12;ctx.strokeStyle=color(palette.jerseyColor);
+    ctx.strokeText(number,256,435);ctx.fillText(number,256,435);
+  });
+  const backTexture=makeTexture((ctx)=>{
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle=color(palette.trimColor);ctx.font='900 65px Arial';
+    ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=8;ctx.shadowOffsetY=4;
+    ctx.fillText(surname,256,91,470);
+    ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+    ctx.font='900 255px Arial';ctx.lineWidth=18;
+    ctx.strokeStyle='rgba(5,12,28,.95)';ctx.strokeText(number,256,335);
+    ctx.fillStyle='#ffffff';ctx.fillText(number,256,335);
+    ctx.fillStyle=color(palette.trimColor);ctx.font='800 30px Arial';
+    ctx.fillText(team.name,256,465,470);
+  });
+  const frontMaterial=new THREE.MeshBasicMaterial({map:frontTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+  const backMaterial=new THREE.MeshBasicMaterial({map:backTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+  ownedMaterials.add(frontMaterial);ownedMaterials.add(backMaterial);
+  const geometry=new THREE.PlaneGeometry(.32,.39);ownedGeometries.add(geometry);
+  const front=new THREE.Mesh(geometry,frontMaterial);front.position.set(0,.02,.345);
+  const back=new THREE.Mesh(geometry,backMaterial);back.position.set(0,.02,-.345);back.rotation.y=Math.PI;
+  // Surname is already included in the back print.
+  const namePlate=new THREE.Group();namePlate.visible=false;
   return {front,back,namePlate};
 }
+
 function makeRiggedPlayer(playerData,isUser) {
   const look=playerLook(playerData);
   const rig=cloneSkinnedModel(playerBaseScene);
@@ -1472,8 +1493,9 @@ function makeRiggedPlayer(playerData,isUser) {
   const torsoBone=rig.getObjectByName('spine_02')||rig.getObjectByName('spine_01');
   const pelvisBone=rig.getObjectByName('pelvis');
   const headBone=rig.getObjectByName('Head');
-  const jerseyColor=isUser?0x2477df:(jerseyColors[playerData.position]||0x984d35);
-  const trimColor=isUser?0x8fe3ff:0xf0b17e;
+  const palette=getPlayerUniformPalette(look,isUser,playerData.position,jerseyColors);
+  const jerseyColor=palette.jerseyColor;
+  const trimColor=palette.trimColor;
   const jerseyGroup=new THREE.Group();jerseyGroup.name='Jersey_'+playerData.id;
   rig.add(jerseyGroup);jerseyGroup.position.set(0,chestY,0);rig.updateMatrixWorld(true);
   if(torsoBone)torsoBone.attach(jerseyGroup);
@@ -1532,9 +1554,9 @@ function makeRiggedPlayer(playerData,isUser) {
   const chestPatchRing=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.042,.006,6,20),trimMat,ownedGeometries,ownedMaterials);
   chestPatchRing.position.set(.16,.125,.224);
   const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures);
-  jerseyMarks.front.scale.set(.82,.86,1);
+  jerseyMarks.front.scale.set(1,1,1);
   jerseyMarks.front.position.set(0,.005,.247);
-  jerseyMarks.back.scale.set(.82,.86,1);
+  jerseyMarks.back.scale.set(1,1,1);
   jerseyMarks.back.position.set(0,.005,-.247);
   jerseyMarks.namePlate.scale.set(.86,.9,1);
   jerseyMarks.namePlate.position.set(0,.205,-.247);
@@ -1544,7 +1566,7 @@ function makeRiggedPlayer(playerData,isUser) {
   rig.add(shortsGroup);shortsGroup.position.set(0,waistY-.31,0);rig.updateMatrixWorld(true);
   if(pelvisBone)pelvisBone.attach(shortsGroup);
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
-  const shortsMat=new THREE.MeshStandardMaterial({color:isUser?0x17375f:0x252e3b,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
+  const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
   for(const side of [-1,1]){
     const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.125,.15,.29,18,2,false),shortsMat,ownedGeometries,ownedMaterials);
     shortLeg.position.set(side*.132,-.045,0);
@@ -1672,7 +1694,7 @@ function makeRiggedPlayer(playerData,isUser) {
     }
   }
   const compressionMat=new THREE.MeshStandardMaterial({
-    color:isUser?0x122f52:0x303b4b,map:jerseyFabric,roughness:.88,side:THREE.DoubleSide
+    color:palette.shortsColor,map:jerseyFabric,roughness:.88,side:THREE.DoubleSide
   });
   ownedMaterials.add(compressionMat);
   const sleeveBone=rig.getObjectByName('lowerarm_l');
@@ -1684,9 +1706,12 @@ function makeRiggedPlayer(playerData,isUser) {
       sleeveCuff.rotation.x=Math.PI/2;sleeveCuff.position.set(0,y,0);
     }
   }
-  const calfBone=rig.getObjectByName('calf_r');
-  if(calfBone){
-    const legSleeve=addOwnedMesh(calfBone,new THREE.CylinderGeometry(.057,.068,.265,12,1,true),compressionMat,ownedGeometries,ownedMaterials);
+  for(const legSide of ['l','r']){
+    const calfBone=rig.getObjectByName('calf_'+legSide);
+    if(!calfBone)continue;
+    const sockMat=new THREE.MeshStandardMaterial({color:palette.sockColor,roughness:.9,side:THREE.DoubleSide});
+    ownedMaterials.add(sockMat);
+    const legSleeve=addOwnedMesh(calfBone,new THREE.CylinderGeometry(.057,.068,.265,12,1,true),sockMat,ownedGeometries,ownedMaterials);
     legSleeve.position.set(0,-.125,0);
     const legSleeveTop=addOwnedMesh(calfBone,new THREE.TorusGeometry(.061,.008,5,16),accentMat,ownedGeometries,ownedMaterials);
     legSleeveTop.rotation.x=Math.PI/2;legSleeveTop.position.set(0,-.018,0);
@@ -2114,14 +2139,18 @@ function ballReleasePoint(player) {
 }
 function beginCharge() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held'||game.charging)return;
-  game.charging=true;game.chargeStart=performance.now()/1000;game.chargeValue=0;
-  $('shot-meter').classList.remove('hidden');$('meter-grade').textContent='HOLD';
+  game.charging=true;
+  game.chargeDuration=getShotChargeDuration(user.data);
+  game.chargeStart=performance.now()/1000;game.chargeValue=0;
+  $('shot-meter').classList.remove('hidden');
+  $('meter-grade').textContent='HOLD';
 }
 function releaseShot(type='jump') {
   if(!game.charging||!user)return;
   game.charging=false;
   const elapsed=performance.now()/1000-game.chargeStart;
-  const power=clamp(elapsed/0.95,.2,1);
+  const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
+  const power=clamp(elapsed/chargeDuration,.2,1);
   const timing=1-Math.min(1,Math.abs(power-.82)/.82);
   const dx=cpu.x-user.x,dz=cpu.z-user.z;
   const defenderDist=Math.hypot(dx,dz);
@@ -2175,7 +2204,10 @@ function startDrive() {
   if(dist<3.1||user.z<-4.3){
     const dunk=getEffectiveStat(user,'dunk');
     const type=(dunk>86&&dist<2.6)?'dunk':'layup';
-    game.charging=true;game.chargeStart=performance.now()/1000-.78;releaseShot(type);
+    game.charging=true;
+    game.chargeDuration=getShotChargeDuration(user.data);
+    game.chargeStart=performance.now()/1000-game.chargeDuration*.78;
+    releaseShot(type);
   }
 }
 function performDribble(name, direction=0) {
@@ -2742,7 +2774,12 @@ function updateFrame(now) {
     updateTeamAI(dt);
     matchPlayers.forEach(player=>animatePlayer(player,dt,game.clock));
     updateShot(dt);
-    if(game.charging){game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/.95,0,1);$('meter-fill').style.width=(game.chargeValue*100)+'%';$('meter-grade').textContent=game.chargeValue>.78&&game.chargeValue<.89?'GREEN WINDOW':'HOLD';}
+    if(game.charging){
+      const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
+      game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/chargeDuration,0,1);
+      $('meter-fill').style.width=(game.chargeValue*100)+'%';
+      $('meter-grade').textContent=game.chargeValue>.78&&game.chargeValue<.89?'GREEN WINDOW':'HOLD';
+    }
     if(game.toastTimer>0){game.toastTimer-=dt;if(game.toastTimer<=0)$('toast').classList.add('hidden');}
     updateScoreboard();
   }
