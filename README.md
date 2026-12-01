@@ -8,10 +8,12 @@ A browser-based 3D one-on-one basketball game prototype.
 - Check-ball start and possession changes
 - 1-point shots inside the arc and 2-point shots outside
 - Shooting, layups/dunks, blocks, steals, rebounds, and dribble moves
+- All 55 supplied players have individual appearance presets (skin tone, hair, facial hair, height, and build)
+- Individual jersey numbers and player nameplates on the front/back of uniforms
 - Player selection based on the roster supplied for this project
 - Keyboard controls, with a responsive HUD
 
-Player names and basketball-style attributes are used as game data. The prototype uses generic procedural avatars and does not include official NBA logos, team branding, player photographs, or realistic player likenesses. This is an unofficial fan-made project, not affiliated with the NBA or its teams.
+Player names and basketball-style attributes are used as game data. The prototype uses stylized procedural 3D avatars with player-specific visual cues. It does not use face scans, official NBA logos, team branding, or player photographs, and is not intended as a photorealistic likeness. This is an unofficial fan-made project, not affiliated with the NBA or its teams.
 
 ## Run locally
 This is a Vite project.
