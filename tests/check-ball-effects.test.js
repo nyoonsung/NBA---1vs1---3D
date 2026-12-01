@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
+const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
+
+test('check-ball explicitly restores a held user possession and clears stale ball state', () => {
+  const start=source.indexOf('function checkBall()');
+  const end=source.indexOf('\nfunction findNearestPlayer',start);
+  const check=source.slice(start,end);
+  assert.ok(check.includes("game.carrier='user'"));
+  assert.ok(check.includes("game.ballState='held'"));
+  assert.ok(check.includes('game.pendingCheck=false'));
+  assert.ok(check.includes('game.checkTimer=0'));
+  assert.ok(check.includes('game.shotClock=12'));
+  assert.ok(check.includes('game.ballVelocity.set(0,0,0)'));
+  assert.ok(check.includes('ball.position.copy(ballAtHand(user,game.clock))'));
+});
+
+test('keyboard and visible drive/check controls route to the same check-ball action', () => {
+  assert.ok(source.includes("if(name==='drive'){if(game.pendingCheck)checkBall();else startDrive();}"));
+  assert.ok(source.includes("if(e.code===keyBindings.drive)action('drive')"));
+});
+
+test('animation loop schedules its next frame before simulation and has a recovery branch', () => {
+  const start=source.indexOf('function updateFrame(now) {');
+  const end=source.indexOf('\nfunction pauseGame()',start);
+  const frame=source.slice(start,end);
+  assert.ok(frame.indexOf('requestAnimationFrame(updateFrame);') < frame.indexOf('try{'));
+  assert.ok(frame.includes('catch(error)'));
+  assert.ok(frame.includes("textContent='GAME RECOVERED'"));
+  assert.ok(frame.includes('renderer.render(scene,camera)'));
+});
+
+test('shot camera zoom transitions toward the hoop and baseline camera is closer', () => {
+  const start=source.indexOf('function updateCamera(dt)');
+  const end=source.indexOf('\nlet lastFrame',start);
+  const camera=source.slice(start,end);
+  assert.ok(camera.includes('const zoomTarget=ballInAir?1.12:closeFinish?1.28:0'));
+  assert.ok(camera.includes('game.cameraZoom=lerp'));
+  assert.ok(camera.includes('wideMode?12.15'));
+});
+
+test('score awards trigger score overlay, scoreboard pulse and reusable particles', () => {
+  const start=source.indexOf('function scored(by,points)');
+  const end=source.indexOf('\nfunction ballAtHand',start);
+  const scored=source.slice(start,end);
+  assert.ok(scored.includes('triggerScoreEffects(by,points)'));
+  assert.ok(source.includes("effect.classList.add('play')"));
+  assert.ok(source.includes('scoreParticles.visible=true'));
+  assert.ok(html.includes('id="score-effect"'));
+  assert.ok(css.includes('@keyframes scorePop'));
+});
+
+test('rim net strands deform over time and the rim kicks on scores', () => {
+  assert.ok(source.includes('net.userData.strands=netStrands'));
+  assert.ok(source.includes('attr.array.set([...p1,...p2,...p3])'));
+  assert.ok(source.includes('rim.rotation.z=Math.sin(game.netAge*20)*game.rimPulse*.035'));
+  assert.ok(source.includes('game.netPulse=Math.max(game.netPulse,1.45)'));
+});
+
+test('court effects continue updating even when game simulation is paused', () => {
+  const start=source.indexOf('function updateFrame(now) {');
+  const end=source.indexOf('\nfunction pauseGame()',start);
+  const frame=source.slice(start,end);
+  assert.ok(frame.indexOf('updateCourtEffects(dt)') > frame.indexOf('if(game.started&&!game.paused&&!game.finished)'));
+  assert.ok(frame.includes('updateScoreParticles(dt)'));
+});
