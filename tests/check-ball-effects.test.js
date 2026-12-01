@@ -72,7 +72,7 @@ test('court effects continue updating even when game simulation is paused', () =
 
 test('shot framing uses a stronger zoom, tighter ball tracking and impact shake', () => {
   const start=source.indexOf('function updateCamera(dt)');
-  const end=source.indexOf('\\nfunction updateFrame',start);
+  const end=source.indexOf('\nfunction updateFrame',start);
   const camera=source.slice(start,end);
   assert.ok(camera.includes('const shotPunch=ballInAir?0.88:closeFinish?0.42:game.charging?0.18:0'));
   assert.ok(camera.includes('camera.updateProjectionMatrix()'));

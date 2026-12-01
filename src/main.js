@@ -1937,6 +1937,7 @@ function updateBallTrail(dt) {
       ballTrailPositions[i*3+1]=ball.position.y;
       ballTrailPositions[i*3+2]=ball.position.z;
     }
+    ballTrailGeometry.attributes.position.needsUpdate=true;
     ballTrailPrimed=true;
   }
   if(ballTrailSampleElapsed>=.026){
