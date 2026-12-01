@@ -304,3 +304,11 @@ button{cursor:pointer}
   .team-slots{grid-template-columns:1fr;gap:8px}.team-slot{padding:10px;gap:6px}
   .team-panel-foot{align-items:stretch;flex-direction:column}.team-panel-foot .primary-btn{width:100%}
 }
+
+/* Hold-to-sprint controls */
+.sprint-action{border-color:rgba(255,193,113,.52);background:linear-gradient(145deg,rgba(96,66,38,.92),rgba(54,38,30,.9))}
+.sprint-action .action-icon{color:#ffd27e}
+.sprint-action.is-running{background:linear-gradient(145deg,#ffb660,#e86e43);border-color:#fff0cf;color:#1a2637;transform:translateY(-2px);box-shadow:0 0 22px rgba(255,159,87,.35)}
+.sprint-action.is-running .action-icon,.sprint-action.is-running .action-key{color:#243044}
+.mobile-sprint{grid-column:1/-1;height:36px;border:1px solid rgba(255,195,112,.55);border-radius:9px;background:linear-gradient(100deg,#d98c4c,#f4b95e);color:#18283b;font-size:9px;font-weight:900;letter-spacing:1.2px;box-shadow:0 4px 12px rgba(0,0,0,.18)}
+.mobile-sprint.is-running{background:linear-gradient(100deg,#fff0c5,#f6aa51);border-color:#fff}

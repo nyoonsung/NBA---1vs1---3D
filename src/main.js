@@ -1411,32 +1411,51 @@ function makeRiggedPlayer(playerData,isUser) {
   const jerseyMat=new THREE.MeshStandardMaterial({color:jerseyColor,roughness:.72,metalness:.015,side:THREE.DoubleSide});
   const trimMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.6,side:THREE.DoubleSide});
   const accentMat=new THREE.MeshStandardMaterial({color:trimColor,roughness:.58,side:THREE.DoubleSide});
-  const jerseyBody=addOwnedMesh(jerseyGroup,new THREE.CylinderGeometry(.31,.34,.64,24,1,true),jerseyMat,ownedGeometries,ownedMaterials);
+  const jerseyProfile=[
+    new THREE.Vector2(.245,-.285),new THREE.Vector2(.238,-.22),
+    new THREE.Vector2(.232,-.08),new THREE.Vector2(.255,.055),
+    new THREE.Vector2(.282,.17),new THREE.Vector2(.27,.225),
+    new THREE.Vector2(.205,.255),new THREE.Vector2(.132,.265)
+  ];
+  const jerseyGeometry=new THREE.LatheGeometry(jerseyProfile,32);
+  const jerseyBody=addOwnedMesh(jerseyGroup,jerseyGeometry,jerseyMat,ownedGeometries,ownedMaterials);
   jerseyBody.position.set(0,0,0);
-  const collar=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.115,.014,8,28),trimMat,ownedGeometries,ownedMaterials);
-  collar.rotation.x=Math.PI/2;collar.position.set(0,.315,0);
-  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.325,.012,6,32),trimMat,ownedGeometries,ownedMaterials);
-  hem.rotation.x=Math.PI/2;hem.position.y=-.31;
+  const collar=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.132,.012,8,28),trimMat,ownedGeometries,ownedMaterials);
+  collar.rotation.x=Math.PI/2;collar.position.set(0,.262,0);
+  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.246,.009,6,32),trimMat,ownedGeometries,ownedMaterials);
+  hem.rotation.x=Math.PI/2;hem.position.y=-.282;
   for(const side of [-1,1]){
-    const stripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.025,.56,.018),accentMat,ownedGeometries,ownedMaterials);
-    stripe.position.set(side*.31,-.015,.01);
-    const sideSleeve=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.09,.012,6,24),trimMat,ownedGeometries,ownedMaterials);
-    sideSleeve.rotation.x=Math.PI/2;sideSleeve.position.set(side*.27,.255,0);
+    const strap=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.07,.205,.055),jerseyMat,ownedGeometries,ownedMaterials);
+    strap.position.set(side*.145,.17,0);
+    const strapEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.012,.19,.062),accentMat,ownedGeometries,ownedMaterials);
+    strapEdge.position.set(side*.176,.17,.004);
+    const armHole=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.105,.009,6,24),trimMat,ownedGeometries,ownedMaterials);
+    armHole.rotation.y=Math.PI/2;armHole.position.set(side*.245,.115,0);
+    const stripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.018,.47,.014),accentMat,ownedGeometries,ownedMaterials);
+    stripe.position.set(side*.239,-.025,.015);
   }
   const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures);
-  jerseyMarks.front.position.set(0,.015,.345);
-  jerseyMarks.back.position.set(0,.015,-.345);
-  jerseyMarks.namePlate.position.set(0,.27,-.346);
+  jerseyMarks.front.scale.set(.82,.86,1);
+  jerseyMarks.front.position.set(0,.005,.247);
+  jerseyMarks.back.scale.set(.82,.86,1);
+  jerseyMarks.back.position.set(0,.005,-.247);
+  jerseyMarks.namePlate.scale.set(.86,.9,1);
+  jerseyMarks.namePlate.position.set(0,.205,-.247);
   jerseyGroup.add(jerseyMarks.front,jerseyMarks.back,jerseyMarks.namePlate);
+
   const shortsGroup=new THREE.Group();shortsGroup.name='Shorts_'+playerData.id;
   rig.add(shortsGroup);shortsGroup.position.set(0,waistY-.31,0);rig.updateMatrixWorld(true);
   if(pelvisBone)pelvisBone.attach(shortsGroup);
-  const shortsMat=new THREE.MeshStandardMaterial({color:isUser?0x16365f:0x202b3d,roughness:.78,side:THREE.DoubleSide});
-  const shorts=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.3,.32,.38,20,1,true),shortsMat,ownedGeometries,ownedMaterials);
-  shorts.position.y=0;
-  const waistMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.62});
-  const waist=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.305,.018,6,32),waistMat,ownedGeometries,ownedMaterials);
-  waist.rotation.x=Math.PI/2;waist.position.y=.18;
+  const shortsMat=new THREE.MeshStandardMaterial({color:isUser?0x17375f:0x252e3b,roughness:.84,side:THREE.DoubleSide});
+  for(const side of [-1,1]){
+    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.125,.15,.29,18,2,false),shortsMat,ownedGeometries,ownedMaterials);
+    shortLeg.position.set(side*.132,-.045,0);
+    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.012,.23,.012),accentMat,ownedGeometries,ownedMaterials);
+    piping.position.set(side*.272,-.045,.015);
+  }
+  const waistMat=new THREE.MeshStandardMaterial({color:0xece9df,roughness:.68});
+  const waist=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.244,.25,.065,24),waistMat,ownedGeometries,ownedMaterials);
+  waist.position.y=.115;
   const hairColor=look.hairColor||(look.hair==='short-blond'?0xb58a4c:look.hair==='short-brown'?0x5a3b29:0x211a17);
   const hairMat=new THREE.MeshStandardMaterial({color:hairColor,roughness:.94});
   ownedMaterials.add(hairMat);
@@ -1474,6 +1493,28 @@ function makeRiggedPlayer(playerData,isUser) {
       const beard=addOwnedMesh(headBone,new THREE.SphereGeometry(beardRadius,12,8),hairMat,ownedGeometries,ownedMaterials);
       beard.scale.set(1,look.beard==='long'?.9:look.beard==='full'?.68:.42,.68);
       beard.position.set(0,look.beard==='long'?-.075:-.065,.075);
+    }
+    const faceSkin=new THREE.MeshStandardMaterial({color:look.skin,roughness:.84});
+    const faceDark=new THREE.MeshStandardMaterial({color:0x211915,roughness:.9});
+    const faceWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.42});
+    ownedMaterials.add(faceSkin);ownedMaterials.add(faceDark);ownedMaterials.add(faceWhite);
+    const eyeY=.018,eyeZ=.112;
+    for(const side of [-1,1]){
+      const ear=addOwnedMesh(headBone,new THREE.SphereGeometry(.027,10,8),faceSkin,ownedGeometries,ownedMaterials);
+      ear.position.set(side*.112,-.005,.005);
+      const eye=addOwnedMesh(headBone,new THREE.SphereGeometry(.014,10,8),faceWhite,ownedGeometries,ownedMaterials);
+      eye.position.set(side*.047,eyeY,eyeZ);
+      const pupil=addOwnedMesh(headBone,new THREE.SphereGeometry(.007,8,6),faceDark,ownedGeometries,ownedMaterials);
+      pupil.position.set(side*.047,eyeY,eyeZ+.011);
+      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.043,.009,.014),hairMat,ownedGeometries,ownedMaterials);
+      brow.position.set(side*.047,.046,.105);
+      brow.rotation.z=side*.055;
+    }
+    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.017,10,8),faceSkin,ownedGeometries,ownedMaterials);
+    nose.scale.set(.72,1,.82);nose.position.set(0,-.024,.127);
+    if(look.unibrow){
+      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.102,.012,.014),hairMat,ownedGeometries,ownedMaterials);
+      brow.position.set(0,.047,.105);
     }
     if(look.headband){
       const bandMat=new THREE.MeshStandardMaterial({color:0xf2eee6,roughness:.72});
@@ -1580,8 +1621,8 @@ function setPlayerPosition(player,x,z) {
 }
 function resetForCheck(scorer='user') {
   game.carrier=scorer;game.ballState='held';game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);
-  if(user){user.vx=0;user.vz=0;}
-  if(cpu){cpu.vx=0;cpu.vz=0;}
+  if(user){user.vx=0;user.vz=0;user.dribbleMove=null;}
+  if(cpu){cpu.vx=0;cpu.vz=0;cpu.dribbleMove=null;}
   if(selectedMode==='3v3'){
     if(scorer==='user'){
       setPlayerPosition(user,0,0.65);setPlayerPosition(cpu,0,-0.85);
@@ -1943,27 +1984,32 @@ function startDrive() {
 }
 function performDribble(name, direction=0) {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held')return;
-  if(user.skillCooldown>game.clock){showToast('MOVE COOLDOWN','#a5b6cc');return;}
+  if(user.skillCooldown>game.clock||user.dribbleMove){showToast('MOVE COOLDOWN','#a5b6cc');return;}
   const handle=getEffectiveStat(user,'handle');
-  const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),user.group.rotation.y);
-  const side=new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),user.group.rotation.y);
-  let move=new THREE.Vector3();
+  const startYaw=user.group.rotation.y;
+  const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),startYaw);
+  const side=new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),startYaw);
+  const move=new THREE.Vector3();
   const hand=user.dribbleHand||1;
   const lateral=direction||hand;
-  if(name==='cross'){move.copy(side).multiplyScalar(lateral).add(forward.multiplyScalar(.55));}
-  if(name==='legs'){move.copy(forward).multiplyScalar(.75).add(side.multiplyScalar(-hand*.65));}
-  if(name==='behind'){move.copy(side).multiplyScalar(-hand*.9).add(forward.multiplyScalar(.3));}
-  if(name==='spin'){move.copy(forward).multiplyScalar(.9);user.group.rotation.y+=Math.PI*.85;}
-  if(name==='inout'){move.copy(forward).multiplyScalar(.72);user.group.rotation.y+=hand*.18;}
-  if(name==='reverse'){move.copy(side).multiplyScalar(-hand*.45).add(forward.multiplyScalar(-.4));}
+  if(name==='cross')move.copy(side).multiplyScalar(lateral).add(forward.multiplyScalar(.3));
+  if(name==='legs')move.copy(forward).multiplyScalar(.48).add(side.multiplyScalar(-hand*.42));
+  if(name==='behind')move.copy(side).multiplyScalar(-hand*.52).add(forward.multiplyScalar(.18));
+  if(name==='spin')move.copy(forward).multiplyScalar(.45);
+  if(name==='inout')move.copy(forward).multiplyScalar(.42);
+  if(name==='reverse')move.copy(side).multiplyScalar(-hand*.3).add(forward.multiplyScalar(-.22));
+  move.multiplyScalar(.54+handle/100*.34);
+  const endYaw=name==='spin'?startYaw+Math.PI:
+    (name==='inout'?startYaw+hand*.22:Math.atan2(-move.x,-move.z));
+  const yawDelta=Math.atan2(Math.sin(endYaw-startYaw),Math.cos(endYaw-startYaw));
+  user.dribbleMove={
+    startX:user.x,startZ:user.z,dx:move.x,dz:move.z,
+    startYaw,yawDelta,elapsed:0,duration:name==='spin'?.5:.36,lastEase:0
+  };
   user.dribbleHand=-hand;
-  move.multiplyScalar(.65+handle/100*.55);
-  setPlayerPosition(user,user.x+move.x,user.z+move.z);
-  user.skillName=name;user.skillTimer=.45;user.skillCooldown=game.clock+.7;
-  user.action='dribble';user.actionTime=.42;
-  if(name==='spin')user.group.rotation.y+=Math.PI;
-  if(name==='cross'||name==='legs'||name==='behind'||name==='reverse')user.group.rotation.y=Math.atan2(-move.x,-move.z);
-  user.targetYaw=user.group.rotation.y;
+  user.skillName=name;user.skillTimer=.5;user.skillCooldown=game.clock+.7;
+  user.action='dribble';user.actionTime=name==='spin'?.62:.5;
+  user.targetYaw=endYaw;
   game.lastAction=name;
   const chance=clamp((handle-60)/110,0,.35);
   const defenderGap=Math.hypot(cpu.x-user.x,cpu.z-user.z);
@@ -2164,6 +2210,7 @@ function animatePlayer(player,dt,time) {
   }
   if(player.actionTime>0)player.actionTime=Math.max(0,player.actionTime-dt);
   else if(player.action!=='idle')player.action='idle';
+  if(player.currentAnimationAction&&desired==='run')player.currentAnimationAction.timeScale=player.isSprinting?1.28:1;
   player.mixer.update(dt);
   if(Number.isFinite(player.targetYaw)){
     const yawDelta=Math.atan2(Math.sin(player.targetYaw-player.group.rotation.y),Math.cos(player.targetYaw-player.group.rotation.y));
@@ -2254,6 +2301,25 @@ function updateShot(dt) {
 function updateMovement(dt) {
   if(!game.started||game.paused||game.finished||game.pendingCheck)return;
   const active=game.carrier==='user'&&game.ballState==='held';
+  if(active&&user.dribbleMove){
+    const move=user.dribbleMove;
+    move.elapsed=Math.min(move.duration,move.elapsed+dt);
+    const t=clamp(move.elapsed/move.duration,0,1);
+    const eased=t*t*(3-2*t);
+    setPlayerPosition(user,move.startX+move.dx*eased,move.startZ+move.dz*eased);
+    user.moveX=move.dx/move.duration;
+    user.moveZ=move.dz/move.duration;
+    user.vx=move.dx/move.duration;
+    user.vz=move.dz/move.duration;
+    user.targetYaw=move.startYaw+move.yawDelta*eased;
+    user.isSprinting=false;
+    if(t>=1){
+      user.dribbleMove=null;
+      user.vx=0;user.vz=0;
+      user.moveX=0;user.moveZ=0;
+    }
+    return;
+  }
   let dx=0,dz=0;
   if(active){
     const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
@@ -2288,9 +2354,11 @@ function updateMovement(dt) {
   const d=Math.hypot(dx,dz);
   if(d>1){dx/=d;dz/=d;}
   user.moveX=dx;user.moveZ=dz;
-  const sprint=keys.has('ShiftLeft')||keys.has('ShiftRight');
-  const speed=user.data.stats.speed/100*(sprint?4.8:3.2);
-  if(sprint&&d>.04)user.stamina=Math.max(0,user.stamina-dt*13);
+  const sprint=(keys.has(keyBindings.sprint)||sprintHeld)&&d>.04&&user.stamina>0;
+  user.isSprinting=sprint;
+  const speed=user.data.stats.speed/100*(sprint?6.25:3.15);
+  if(sprint)user.stamina=Math.max(0,user.stamina-dt*19);
+  else user.stamina=Math.min(100,user.stamina+dt*10);
   const tired=user.stamina<12?.72:1;
   let targetVX=d>.04?dx*speed*tired:0;
   let targetVZ=d>.04?dz*speed*tired:0;
@@ -2311,8 +2379,9 @@ function updateMovement(dt) {
 }
 const keys=new Set();
 const mobileMove={x:0,y:0};
+let sprintHeld=false;
 
-const defaultBindings={shoot:'Space',drive:'KeyE',steal:'KeyF',block:'KeyG',signature:'KeyQ',assist:'KeyR',pass:'KeyP',pause:'Escape'};
+const defaultBindings={shoot:'Space',drive:'KeyE',steal:'KeyF',block:'KeyG',signature:'KeyQ',assist:'KeyR',pass:'KeyP',sprint:'ControlLeft',pause:'Escape'};
 const bindingStorageKey='courtside-1v1-keybinds-v1';
 let keyBindings={...defaultBindings};
 let activeBinding=null;
@@ -2323,7 +2392,7 @@ try{
   if(saved&&typeof saved==='object')keyBindings={...keyBindings,...saved};
 }catch{}
 const keyDisplay=(code)=>{
-  const labels={Space:'SPACE',Escape:'ESC',ShiftLeft:'L-SHIFT',ShiftRight:'R-SHIFT',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'ENTER',Tab:'TAB'};
+  const labels={Space:'SPACE',Escape:'ESC',ShiftLeft:'L-SHIFT',ShiftRight:'R-SHIFT',ControlLeft:'CTRL',ControlRight:'R-CTRL',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'ENTER',Tab:'TAB'};
   return labels[code]||code.replace(/^Key/,'').replace(/^Digit/,'');
 };
 function saveBindings(){
@@ -2341,6 +2410,7 @@ function updateBindingUI(){
     const label=document.querySelector('[data-action="'+actionName+'"] .action-key');
     if(label)label.textContent=keyDisplay(keyBindings[binding]);
   });
+  document.querySelectorAll('.sprint-action .action-key').forEach(label=>label.textContent=keyDisplay(keyBindings.sprint));
   const prompt=$('binding-prompt');
   if(prompt)prompt.textContent=activeBinding?'PRESS A KEY FOR '+activeBinding.toUpperCase()+' · ESC TO CANCEL':'변경할 키를 누르면 바로 저장돼.';
 }
@@ -2499,6 +2569,22 @@ document.querySelectorAll('[data-action]').forEach((btn)=>{
     ['pointerup','pointercancel','pointerleave'].forEach(ev=>btn.addEventListener(ev,()=>action(name,'up')));
   }else btn.addEventListener('click',()=>action(name));
 });
+document.querySelectorAll('[data-sprint]').forEach((button)=>{
+  const start=(event)=>{
+    event.preventDefault();
+    sprintHeld=true;
+    button.classList.add('is-running');
+    if(button.setPointerCapture&&event.pointerId!==undefined)button.setPointerCapture(event.pointerId);
+  };
+  const stop=()=>{
+    sprintHeld=false;
+    button.classList.remove('is-running');
+  };
+  button.addEventListener('pointerdown',start);
+  button.addEventListener('pointerup',stop);
+  button.addEventListener('pointercancel',stop);
+  button.addEventListener('lostpointercapture',stop);
+});
 window.addEventListener('keydown',(e)=>{
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
@@ -2536,7 +2622,9 @@ window.addEventListener('keyup',(e)=>{
   if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&pendingDribble)flushPendingDribble();
 });
 window.addEventListener('blur',()=>{
-  keys.clear();if(game.charging)releaseShot();if(pendingDribble)flushPendingDribble();
+  keys.clear();sprintHeld=false;
+  document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
+  if(game.charging)releaseShot();if(pendingDribble)flushPendingDribble();
 });
 
 const mobileStick=$('mobile-stick');

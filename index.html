@@ -185,6 +185,7 @@
             <div class="binding-row"><span>SIGNATURE SKILL</span><button class="bind-button" data-bind="signature">Q</button></div>
             <div class="binding-row"><span>DEFENSE ASSIST</span><button class="bind-button" data-bind="assist">R</button></div>
             <div class="binding-row"><span>PASS TO TEAMMATE</span><button class="bind-button" data-bind="pass">P</button></div>
+            <div class="binding-row"><span>SPRINT / RUN</span><button class="bind-button" data-bind="sprint">CTRL</button></div>
           </div>
           <div class="settings-actions">
             <button id="reset-bindings" class="text-btn">RESET DEFAULTS</button>
@@ -216,6 +217,7 @@
           <button class="action-btn" data-action="block"><span class="action-icon">⇧</span><span class="action-key">G</span><strong>BLOCK</strong></button>
           <button class="action-btn" data-action="signature"><span class="action-icon">✦</span><span class="action-key">Q</span><strong>SIGNATURE</strong></button>
           <button class="action-btn" data-action="pass"><span class="action-icon">↗</span><span class="action-key">P</span><strong>PASS</strong></button>
+          <button class="action-btn sprint-action" data-sprint><span class="action-icon">➤</span><span class="action-key">CTRL</span><strong>HOLD TO RUN</strong></button>
         </div>
       </section>
       <section class="mobile-controls">
@@ -224,9 +226,10 @@
           <button data-action="shoot">SHOOT</button><button data-action="drive">DRIVE</button>
           <button data-action="cross">CROSS</button><button data-action="steal">STEAL</button>
           <button data-action="block">BLOCK</button><button data-action="signature">SKILL</button><button data-action="pass">PASS</button>
+          <button class="mobile-sprint" data-sprint>HOLD TO RUN</button>
         </div>
       </section>
-      <footer class="bottom-hint"><span>↑ ↓ ← → <i>MOVE</i></span><span>SHIFT + ARROWS <i>DRIBBLE</i></span><span>SPACE <i>HOLD & RELEASE</i></span><span>P <i>PASS · 3V3</i></span></footer>
+      <footer class="bottom-hint"><span>↑ ↓ ← → <i>MOVE</i></span><span>SHIFT + ARROWS <i>DRIBBLE</i></span><span>SPACE <i>HOLD & RELEASE</i></span><span>P <i>PASS · 3V3</i></span><span>CTRL <i>SPRINT</i></span></footer>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
