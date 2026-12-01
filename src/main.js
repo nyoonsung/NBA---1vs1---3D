@@ -3,12 +3,26 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const rand = (min, max) => min + Math.random() * (max - min);
+
+let playerBaseScene = null;
+const playerBaseLoader = new GLTFLoader();
+const playerBasePromise = playerBaseLoader.loadAsync('/assets/player-base.glb')
+  .then((gltf) => {
+    playerBaseScene = gltf.scene;
+    return playerBaseScene;
+  })
+  .catch((error) => {
+    console.error('Rigged player asset could not be loaded; using the procedural fallback.', error);
+    return null;
+  });
 
 const roster = [];
 const baseStats = {
@@ -604,7 +618,7 @@ function addHairStyle(group,look,hairMat){
     front.scale.set(1,.36,.65);front.position.set(0,2.12,.145);group.add(front);
   }
 }
-function makePlayer(playerData, isUser) {
+function makeProceduralPlayer(playerData, isUser) {
   const group=new THREE.Group();
   const look=playerLook(playerData);
   const jerseyColor=isUser?0x2674af:(jerseyColors[playerData.position]||0x984d35);
@@ -779,6 +793,367 @@ function makePlayer(playerData, isUser) {
   };
 }
 
+const PLAYER_RIG_BONES = [
+  'pelvis','spine_01','spine_02','spine_03','neck_01','Head',
+  'upperarm_l','lowerarm_l','hand_l','upperarm_r','lowerarm_r','hand_r',
+  'thigh_l','calf_l','foot_l','thigh_r','calf_r','foot_r'
+];
+function naturalizeRigArms(rig) {
+  rig.updateMatrixWorld(true);
+  for (const side of ['left','right']) {
+    const suffix=side==='left'?'l':'r';
+    const direction=new THREE.Vector3(side==='left'?.04:-.04,-1,0).normalize();
+    for (const [joint,child] of [['upperarm','lowerarm'],['lowerarm','hand']]) {
+      const bone=rig.getObjectByName(joint+'_'+suffix);
+      const childBone=rig.getObjectByName(child+'_'+suffix);
+      if(!bone||!childBone)continue;
+      const from=childBone.getWorldPosition(new THREE.Vector3())
+        .sub(bone.getWorldPosition(new THREE.Vector3())).normalize();
+      const world=new THREE.Quaternion()
+        .setFromUnitVectors(from,direction)
+        .multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+      bone.quaternion.copy(
+        bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world)
+      );
+      bone.updateWorldMatrix(false,true);
+    }
+  }
+  rig.updateMatrixWorld(true);
+}
+const rigPose=(...samples)=>samples;
+const RIGGED_POSES={
+  idle:{duration:2,poses:{
+    upperarm_l:rigPose([0,0,-2],[0,0,-1],[0,0,-2],[0,0,-3],[0,0,-2]),
+    upperarm_r:rigPose([0,0,2],[0,0,1],[0,0,2],[0,0,3],[0,0,2]),
+    spine_02:rigPose([0,0,0],[1,0,0],[0,0,0],[-1,0,0],[0,0,0])
+  }},
+  run:{duration:.72,poses:{
+    thigh_l:rigPose([30,0,0],[0,0,0],[-30,0,0],[0,0,0],[30,0,0]),
+    thigh_r:rigPose([-30,0,0],[0,0,0],[30,0,0],[0,0,0],[-30,0,0]),
+    calf_l:rigPose([0,0,0],[22,0,0],[38,0,0],[8,0,0],[0,0,0]),
+    calf_r:rigPose([0,0,0],[8,0,0],[38,0,0],[22,0,0],[0,0,0]),
+    upperarm_l:rigPose([-26,0,-7],[-4,0,-7],[26,0,-7],[4,0,-7],[-26,0,-7]),
+    upperarm_r:rigPose([26,0,7],[4,0,7],[-26,0,7],[-4,0,7],[26,0,7]),
+    lowerarm_l:rigPose([10,0,0],[18,0,0],[10,0,0],[4,0,0],[10,0,0]),
+    lowerarm_r:rigPose([10,0,0],[4,0,0],[10,0,0],[18,0,0],[10,0,0]),
+    spine_02:rigPose([-3,0,-2],[-5,0,0],[-3,0,2],[-1,0,0],[-3,0,-2]),
+    pelvis:rigPose([2,0,0],[0,0,0],[-2,0,0],[0,0,0],[2,0,0])
+  }},
+  dribble:{duration:.56,poses:{
+    upperarm_r:rigPose([8,0,8],[14,0,8],[22,0,8],[14,0,8],[8,0,8]),
+    lowerarm_r:rigPose([15,0,0],[28,0,0],[44,0,0],[28,0,0],[15,0,0]),
+    upperarm_l:rigPose([4,0,-5],[8,0,-5],[4,0,-5],[0,0,-5],[4,0,-5]),
+    spine_02:rigPose([-3,0,0],[-5,0,0],[-7,0,0],[-5,0,0],[-3,0,0])
+  }},
+  cross:{duration:.42,poses:{
+    upperarm_l:rigPose([8,0,-22],[22,0,-36],[32,0,-42],[12,0,-18],[8,0,-22]),
+    upperarm_r:rigPose([5,0,18],[20,0,32],[34,0,40],[15,0,20],[5,0,18]),
+    lowerarm_l:rigPose([8,0,0],[30,0,0],[42,0,0],[18,0,0],[8,0,0]),
+    lowerarm_r:rigPose([8,0,0],[24,0,0],[38,0,0],[16,0,0],[8,0,0]),
+    spine_02:rigPose([0,0,0],[-4,0,-8],[-8,0,-13],[-4,0,-7],[0,0,0])
+  }},
+  legs:{duration:.48,poses:{
+    upperarm_l:rigPose([0,0,-8],[12,0,-18],[18,0,-25],[8,0,-10],[0,0,-8]),
+    upperarm_r:rigPose([0,0,8],[8,0,12],[12,0,18],[4,0,8],[0,0,8]),
+    lowerarm_l:rigPose([8,0,0],[18,0,0],[30,0,0],[14,0,0],[8,0,0]),
+    thigh_l:rigPose([0,0,0],[12,0,0],[18,0,0],[6,0,0],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[-10,0,0],[-16,0,0],[-5,0,0],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-4,0,0],[-8,0,0],[-3,0,0],[0,0,0])
+  }},
+  behind:{duration:.45,poses:{
+    upperarm_l:rigPose([5,0,-12],[18,0,-26],[28,0,-38],[15,0,-20],[5,0,-12]),
+    upperarm_r:rigPose([8,0,10],[18,0,24],[28,0,36],[15,0,18],[8,0,10]),
+    lowerarm_l:rigPose([10,0,0],[26,0,0],[38,0,0],[18,0,0],[10,0,0]),
+    lowerarm_r:rigPose([10,0,0],[24,0,0],[36,0,0],[17,0,0],[10,0,0]),
+    spine_02:rigPose([0,0,0],[-5,0,8],[-9,0,15],[-4,0,7],[0,0,0])
+  }},
+  spin:{duration:.62,poses:{
+    upperarm_l:rigPose([8,0,-12],[18,0,-22],[28,0,-30],[16,0,-18],[8,0,-12]),
+    upperarm_r:rigPose([8,0,12],[18,0,22],[28,0,30],[16,0,18],[8,0,12]),
+    thigh_l:rigPose([0,0,0],[18,0,0],[-8,0,0],[-14,0,0],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[-14,0,0],[8,0,0],[18,0,0],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-4,0,-10],[-7,0,-18],[-4,0,-8],[0,0,0])
+  }},
+  inout:{duration:.42,poses:{
+    upperarm_r:rigPose([3,0,8],[20,0,22],[8,0,12],[0,0,4],[3,0,8]),
+    lowerarm_r:rigPose([8,0,0],[32,0,0],[16,0,0],[4,0,0],[8,0,0]),
+    upperarm_l:rigPose([3,0,-6],[6,0,-10],[3,0,-7],[0,0,-4],[3,0,-6]),
+    spine_02:rigPose([0,0,0],[-5,0,0],[-2,0,0],[2,0,0],[0,0,0])
+  }},
+  reverse:{duration:.48,poses:{
+    upperarm_r:rigPose([5,0,8],[18,0,22],[27,0,32],[12,0,16],[5,0,8]),
+    upperarm_l:rigPose([5,0,-8],[18,0,-22],[27,0,-32],[12,0,-16],[5,0,-8]),
+    lowerarm_r:rigPose([8,0,0],[28,0,0],[40,0,0],[16,0,0],[8,0,0]),
+    lowerarm_l:rigPose([8,0,0],[28,0,0],[40,0,0],[16,0,0],[8,0,0]),
+    thigh_l:rigPose([0,0,0],[-10,0,0],[16,0,0],[8,0,0],[0,0,0]),
+    thigh_r:rigPose([0,0,0],[16,0,0],[-10,0,0],[-8,0,0],[0,0,0]),
+    spine_02:rigPose([0,0,0],[-6,0,8],[-8,0,15],[-4,0,6],[0,0,0])
+  }},
+  drive:{duration:.52,poses:{
+    upperarm_l:rigPose([5,0,-5],[24,0,-14],[12,0,-10],[0,0,-4],[5,0,-5]),
+    upperarm_r:rigPose([5,0,5],[16,0,12],[24,0,18],[10,0,8],[5,0,5]),
+    lowerarm_l:rigPose([8,0,0],[22,0,0],[12,0,0],[5,0,0],[8,0,0]),
+    lowerarm_r:rigPose([8,0,0],[18,0,0],[34,0,0],[12,0,0],[8,0,0]),
+    spine_02:rigPose([-4,0,0],[-10,0,0],[-12,0,0],[-7,0,0],[-4,0,0]),
+    thigh_l:rigPose([12,0,0],[25,0,0],[-3,0,0],[-15,0,0],[12,0,0]),
+    thigh_r:rigPose([-12,0,0],[-3,0,0],[25,0,0],[12,0,0],[-12,0,0])
+  }},
+  shoot:{duration:.74,poses:{
+    upperarm_r:rigPose([4,0,6],[25,0,4],[78,0,0],[78,0,0],[78,0,0]),
+    lowerarm_r:rigPose([10,0,0],[42,0,0],[60,0,0],[58,0,0],[58,0,0]),
+    upperarm_l:rigPose([4,0,-6],[22,0,-6],[56,0,-5],[56,0,-5],[56,0,-5]),
+    lowerarm_l:rigPose([10,0,0],[28,0,0],[44,0,0],[44,0,0],[44,0,0]),
+    spine_02:rigPose([0,0,0],[-7,0,0],[-5,0,0],[-4,0,0],[-4,0,0]),
+    thigh_l:rigPose([0,0,0],[-8,0,0],[-3,0,0],[-2,0,0],[-2,0,0]),
+    thigh_r:rigPose([0,0,0],[-8,0,0],[-3,0,0],[-2,0,0],[-2,0,0])
+  }},
+  layup:{duration:.66,poses:{
+    upperarm_r:rigPose([5,0,5],[28,0,0],[88,0,0],[88,0,0],[88,0,0]),
+    lowerarm_r:rigPose([8,0,0],[30,0,0],[54,0,0],[50,0,0],[50,0,0]),
+    upperarm_l:rigPose([5,0,-5],[16,0,-10],[46,0,-12],[46,0,-12],[46,0,-12]),
+    lowerarm_l:rigPose([8,0,0],[20,0,0],[36,0,0],[36,0,0],[36,0,0]),
+    spine_02:rigPose([0,0,0],[-10,0,0],[-8,0,0],[-7,0,0],[-7,0,0]),
+    thigh_l:rigPose([0,0,0],[18,0,0],[4,0,0],[4,0,0],[4,0,0]),
+    thigh_r:rigPose([0,0,0],[-14,0,0],[-3,0,0],[-3,0,0],[-3,0,0])
+  }},
+  dunk:{duration:.95,poses:{
+    upperarm_r:rigPose([5,0,4],[34,0,0],[112,0,0],[112,0,0],[112,0,0]),
+    lowerarm_r:rigPose([8,0,0],[24,0,0],[18,0,0],[18,0,0],[18,0,0]),
+    upperarm_l:rigPose([5,0,-4],[24,0,-10],[84,0,-12],[84,0,-12],[84,0,-12]),
+    lowerarm_l:rigPose([8,0,0],[18,0,0],[20,0,0],[20,0,0],[20,0,0]),
+    spine_02:rigPose([0,0,0],[-12,0,0],[-10,0,0],[-10,0,0],[-10,0,0]),
+    thigh_l:rigPose([0,0,0],[22,0,0],[-12,0,0],[-12,0,0],[-12,0,0]),
+    thigh_r:rigPose([0,0,0],[-18,0,0],[12,0,0],[12,0,0],[12,0,0])
+  }},
+  block:{duration:.58,poses:{
+    upperarm_l:rigPose([4,0,-5],[32,0,-8],[112,0,-8],[112,0,-8],[112,0,-8]),
+    upperarm_r:rigPose([4,0,5],[32,0,8],[112,0,8],[112,0,8],[112,0,8]),
+    lowerarm_l:rigPose([8,0,0],[18,0,0],[20,0,0],[20,0,0],[20,0,0]),
+    lowerarm_r:rigPose([8,0,0],[18,0,0],[20,0,0],[20,0,0],[20,0,0]),
+    spine_02:rigPose([0,0,0],[-6,0,0],[-4,0,0],[-4,0,0],[-4,0,0])
+  }},
+  stumble:{duration:.5,poses:{
+    upperarm_l:rigPose([4,0,-8],[28,0,-32],[38,0,-42],[38,0,-42],[38,0,-42]),
+    upperarm_r:rigPose([4,0,8],[24,0,32],[34,0,42],[34,0,42],[34,0,42]),
+    lowerarm_l:rigPose([8,0,0],[26,0,0],[32,0,0],[32,0,0],[32,0,0]),
+    lowerarm_r:rigPose([8,0,0],[24,0,0],[30,0,0],[30,0,0],[30,0,0]),
+    spine_02:rigPose([0,0,0],[-4,0,10],[-2,0,18],[-2,0,18],[-2,0,18]),
+    thigh_l:rigPose([0,0,0],[-15,0,0],[20,0,0],[20,0,0],[20,0,0]),
+    thigh_r:rigPose([0,0,0],[18,0,0],[-12,0,0],[-12,0,0],[-12,0,0])
+  }}
+};
+function buildRiggedAnimations(rig) {
+  const bones=new Map();
+  PLAYER_RIG_BONES.forEach((name)=>{
+    const bone=rig.getObjectByName(name);
+    if(bone)bones.set(name,bone);
+  });
+  const base=new Map([...bones].map(([name,bone])=>[name,bone.quaternion.clone()]));
+  const animations={};
+  for(const [clipName,definition] of Object.entries(RIGGED_POSES)){
+    const {duration,poses}=definition;
+    const times=[0,duration*.25,duration*.5,duration*.75,duration];
+    const tracks=[];
+    for(const [boneName,bone] of bones){
+      const samples=poses[boneName]||Array.from({length:5},()=>[0,0,0]);
+      const rest=base.get(boneName);
+      const values=[];
+      for(let i=0;i<5;i++){
+        const degrees=samples[Math.min(i,samples.length-1)];
+        const delta=new THREE.Quaternion().setFromEuler(new THREE.Euler(
+          THREE.MathUtils.degToRad(degrees[0]),
+          THREE.MathUtils.degToRad(degrees[1]),
+          THREE.MathUtils.degToRad(degrees[2]),
+          'XYZ'
+        ));
+        const q=rest.clone().multiply(delta);
+        values.push(q.x,q.y,q.z,q.w);
+      }
+      tracks.push(new THREE.QuaternionKeyframeTrack(boneName+'.quaternion',times,values));
+    }
+    animations[clipName]=new THREE.AnimationClip(clipName,duration,tracks);
+  }
+  return animations;
+}
+function addOwnedMesh(parent,geometry,material,ownedGeometries,ownedMaterials) {
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.castShadow=true;mesh.receiveShadow=true;
+  parent.add(mesh);
+  ownedGeometries.add(geometry);ownedMaterials.add(material);
+  return mesh;
+}
+function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures) {
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font='900 156px Arial';ctx.lineWidth=10;ctx.strokeStyle='rgba(7,14,24,.62)';
+  ctx.strokeText(String(look.number??0),128,132);
+  ctx.fillStyle='#fff';ctx.fillText(String(look.number??0),128,132);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  ownedTextures.add(texture);
+  const material=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+  ownedMaterials.add(material);
+  const geometry=new THREE.PlaneGeometry(.25,.29);ownedGeometries.add(geometry);
+  const front=new THREE.Mesh(geometry,material);front.position.set(0,.02,.345);
+  const back=new THREE.Mesh(geometry,material);back.position.set(0,.02,-.345);back.rotation.y=Math.PI;
+  const nameCanvas=document.createElement('canvas');nameCanvas.width=512;nameCanvas.height=64;
+  const nameCtx=nameCanvas.getContext('2d');
+  nameCtx.fillStyle='#fff';nameCtx.font='900 26px Arial';nameCtx.textAlign='center';nameCtx.textBaseline='middle';
+  nameCtx.fillText(playerData.name.toUpperCase(),256,32,490);
+  const nameTexture=new THREE.CanvasTexture(nameCanvas);nameTexture.colorSpace=THREE.SRGBColorSpace;
+  ownedTextures.add(nameTexture);
+  const nameMaterial=new THREE.MeshBasicMaterial({map:nameTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
+  ownedMaterials.add(nameMaterial);
+  const nameGeometry=new THREE.PlaneGeometry(.48,.065);ownedGeometries.add(nameGeometry);
+  const namePlate=new THREE.Mesh(nameGeometry,nameMaterial);
+  namePlate.position.set(0,.31,-.346);namePlate.rotation.y=Math.PI;
+  return {front,back,namePlate};
+}
+function makeRiggedPlayer(playerData,isUser) {
+  const look=playerLook(playerData);
+  const rig=cloneSkinnedModel(playerBaseScene);
+  rig.name='RiggedPlayer_'+playerData.id;
+  rig.rotation.y=Math.PI;
+  rig.updateMatrixWorld(true);
+  const ownedGeometries=new Set(),ownedMaterials=new Set(),ownedTextures=new Set();
+  rig.traverse((object)=>{
+    if(!object.isMesh)return;
+    const materials=Array.isArray(object.material)?object.material:[object.material];
+    const cloned=materials.map((original)=>{
+      const material=original.clone();
+      ownedMaterials.add(material);
+      return material;
+    });
+    object.material=Array.isArray(object.material)?cloned:cloned[0];
+    if(/SuperHero_Male/i.test(object.name))cloned.forEach(m=>m.color?.setHex(look.skin));
+    else if(/Eyebrow/i.test(object.name))cloned.forEach(m=>m.color?.setHex(look.hairColor||0x211a17));
+    else if(/Eye/i.test(object.name))cloned.forEach(m=>m.color?.setHex(0x251b18));
+    object.castShadow=true;object.receiveShadow=true;
+  });
+  const build={
+    compact:[.94,.99,.96],lean:[.95,1.02,.95],athletic:[1,1,1],
+    power:[1.05,1.03,1.02],stocky:[1.08,1,1.07],
+    'stocky-power':[1.1,1.04,1.08],'giant-power':[1.08,1.12,1.07],
+    'giant-stocky':[1.12,1.1,1.1],'long-lean':[.95,1.12,.96],
+    'long-athletic':[1.01,1.1,1],'long-power':[1.06,1.12,1.04],
+    'ultra-tall-lean':[.92,1.2,.94]
+  }[look.build]||[1,1,1];
+  const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
+  rig.scale.set(build[0],build[1]*playerHeight,build[2]);
+  rig.updateMatrixWorld(true);
+  const bounds=new THREE.Box3().setFromObject(rig);
+  const size=bounds.getSize(new THREE.Vector3());
+  const minY=bounds.min.y;
+  const height=Math.max(1,size.y);
+  const waistY=minY+height*.48;
+  const chestY=minY+height*.68;
+  const torsoBone=rig.getObjectByName('spine_02')||rig.getObjectByName('spine_01');
+  const pelvisBone=rig.getObjectByName('pelvis');
+  const headBone=rig.getObjectByName('Head');
+  const jerseyColor=isUser?0x2674af:(jerseyColors[playerData.position]||0x984d35);
+  const trimColor=isUser?0x8fe3ff:0xf0b17e;
+  const jerseyGroup=new THREE.Group();jerseyGroup.name='Jersey_'+playerData.id;
+  rig.add(jerseyGroup);jerseyGroup.position.set(0,chestY,0);rig.updateMatrixWorld(true);
+  if(torsoBone)torsoBone.attach(jerseyGroup);
+  const jerseyMat=new THREE.MeshStandardMaterial({color:jerseyColor,roughness:.72,metalness:.015,side:THREE.DoubleSide});
+  const trimMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.6,side:THREE.DoubleSide});
+  const accentMat=new THREE.MeshStandardMaterial({color:trimColor,roughness:.58,side:THREE.DoubleSide});
+  const jerseyBody=addOwnedMesh(jerseyGroup,new THREE.CylinderGeometry(.31,.34,.64,24,1,true),jerseyMat,ownedGeometries,ownedMaterials);
+  jerseyBody.position.set(0,0,0);
+  const collar=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.115,.014,8,28),trimMat,ownedGeometries,ownedMaterials);
+  collar.rotation.x=Math.PI/2;collar.position.set(0,.315,0);
+  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.325,.012,6,32),trimMat,ownedGeometries,ownedMaterials);
+  hem.rotation.x=Math.PI/2;hem.position.y=-.31;
+  for(const side of [-1,1]){
+    const stripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.025,.56,.018),accentMat,ownedGeometries,ownedMaterials);
+    stripe.position.set(side*.31,-.015,.01);
+    const sideSleeve=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.09,.012,6,24),trimMat,ownedGeometries,ownedMaterials);
+    sideSleeve.rotation.x=Math.PI/2;sideSleeve.position.set(side*.27,.255,0);
+  }
+  const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures);
+  jerseyMarks.front.position.set(0,.015,.345);
+  jerseyMarks.back.position.set(0,.015,-.345);
+  jerseyMarks.namePlate.position.set(0,.27,-.346);
+  jerseyGroup.add(jerseyMarks.front,jerseyMarks.back,jerseyMarks.namePlate);
+  const shortsGroup=new THREE.Group();shortsGroup.name='Shorts_'+playerData.id;
+  rig.add(shortsGroup);shortsGroup.position.set(0,waistY-.31,0);rig.updateMatrixWorld(true);
+  if(pelvisBone)pelvisBone.attach(shortsGroup);
+  const shortsMat=new THREE.MeshStandardMaterial({color:isUser?0x16365f:0x202b3d,roughness:.78,side:THREE.DoubleSide});
+  const shorts=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.3,.32,.38,20,1,true),shortsMat,ownedGeometries,ownedMaterials);
+  shorts.position.y=0;
+  const waistMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.62});
+  const waist=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.305,.018,6,32),waistMat,ownedGeometries,ownedMaterials);
+  waist.rotation.x=Math.PI/2;waist.position.y=.18;
+  const hairMat=new THREE.MeshStandardMaterial({color:look.hairColor||0x211a17,roughness:.94});
+  ownedMaterials.add(hairMat);
+  if(headBone){
+    const hairStyle=look.hair||'short-fade';
+    if(hairStyle!=='bald'){
+      const cap=addOwnedMesh(headBone,new THREE.SphereGeometry(.12,16,12,0,Math.PI*2,0,Math.PI*.58),hairMat,ownedGeometries,ownedMaterials);
+      cap.position.set(0,.075,0);
+      if(['high-curl','colored-curl','curly-top','short-twist'].includes(hairStyle)){
+        for(let i=0;i<9;i++){
+          const a=i/9*Math.PI*2;
+          const curl=addOwnedMesh(headBone,new THREE.SphereGeometry(.025,8,6),hairMat,ownedGeometries,ownedMaterials);
+          curl.position.set(Math.cos(a)*.085,.125,Math.sin(a)*.065);
+        }
+      }
+    }
+    if(look.beard&&look.beard!=='none'){
+      const beard=addOwnedMesh(headBone,new THREE.SphereGeometry(.09,12,8),hairMat,ownedGeometries,ownedMaterials);
+      beard.scale.set(1,.48,.68);beard.position.set(0,-.065,.075);
+    }
+    if(look.headband){
+      const bandMat=new THREE.MeshStandardMaterial({color:0xf2eee6,roughness:.72});
+      ownedMaterials.add(bandMat);
+      const band=addOwnedMesh(headBone,new THREE.TorusGeometry(.115,.012,8,32),bandMat,ownedGeometries,ownedMaterials);
+      band.rotation.x=Math.PI/2;band.position.set(0,.035,0);
+    }
+  }
+  const shoeMat=new THREE.MeshStandardMaterial({color:0x171d28,roughness:.52});
+  const shoeAccent=new THREE.MeshStandardMaterial({color:trimColor,roughness:.48});
+  const soleMat=new THREE.MeshStandardMaterial({color:0x090d14,roughness:.9});
+  ownedMaterials.add(shoeMat);ownedMaterials.add(shoeAccent);ownedMaterials.add(soleMat);
+  for(const side of ['l','r']){
+    const footBone=rig.getObjectByName('foot_'+side);
+    if(!footBone)continue;
+    const shoeGroup=new THREE.Group();shoeGroup.name='Shoe_'+side;
+    footBone.add(shoeGroup);
+    const sole=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.22,.05,.34),soleMat,ownedGeometries,ownedMaterials);
+    sole.position.set(0,-.025,.055);
+    const upper=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.205,.11,.30),shoeMat,ownedGeometries,ownedMaterials);
+    upper.position.set(0,.025,.055);
+    const stripe=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.012,.025,.15),shoeAccent,ownedGeometries,ownedMaterials);
+    stripe.position.set(side==='l'?.105:-.105,.035,.055);
+  }
+  naturalizeRigArms(rig);
+  const group=new THREE.Group();group.name='Player_'+playerData.id;group.add(rig);
+  const mixer=new THREE.AnimationMixer(rig);
+  const animations=buildRiggedAnimations(rig);
+  const shadow=new THREE.Mesh(new THREE.CircleGeometry(.48,32),new THREE.MeshBasicMaterial({color:0x05080e,transparent:true,opacity:.25,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2;shadow.position.set(0,.025,0);shadow.scale.set(1.22,.82,1);shadow.renderOrder=1;
+  scene.add(group,shadow);
+  const handL=rig.getObjectByName('hand_l'),handR=rig.getObjectByName('hand_r');
+  const armL=rig.getObjectByName('upperarm_l'),armR=rig.getObjectByName('upperarm_r');
+  const elbowL=rig.getObjectByName('lowerarm_l'),elbowR=rig.getObjectByName('lowerarm_r');
+  const legL=rig.getObjectByName('thigh_l'),legR=rig.getObjectByName('thigh_r');
+  const kneeL=rig.getObjectByName('calf_l'),kneeR=rig.getObjectByName('calf_r');
+  return {
+    data:playerData,look,group,rig,armL,armR,elbowL,elbowR,handL,handR,legL,legR,kneeL,kneeR,
+    torso:rig.getObjectByName('spine_02'),head:headBone,shoeL:rig.getObjectByName('Shoe_l'),shoeR:rig.getObjectByName('Shoe_r'),
+    shadow,mixer,animations,currentAnimation:'',currentAnimationAction:null,isRigged:true,
+    ownedGeometries,ownedMaterials,ownedTextures,
+    isUser,x:0,z:0,vx:0,vz:0,vy:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,
+    dribbleHand:isUser?1:-1,action:'idle',actionTime:0,buffUntil:0,buffStat:'',buffAmount:0,
+    signatureReady:true,signatureCooldown:0,stealCooldown:0,blockCooldown:0,skillCooldown:0,skillName:'',
+    skillTimer:0,attackFacing:0
+  };
+}
+function makePlayer(playerData,isUser) {
+  return playerBaseScene?makeRiggedPlayer(playerData,isUser):makeProceduralPlayer(playerData,isUser);
+}
+
+
 let user=null,cpu=null;
 const game={
   started:false,paused:false,finished:false,scoreYou:0,scoreCpu:0,shotClock:12,clock:0,
@@ -837,7 +1212,15 @@ function resetForCheck(scorer='user') {
   setStatus('CHECK THE BALL',scorer==='user'?'PRESS E TO CHECK · THEN ATTACK':'DEFEND THE CHECK');
   updateScoreboard();
 }
-function startGame() {
+let gameStartLoading=false;
+async function startGame() {
+  if(gameStartLoading)return;
+  gameStartLoading=true;
+  const startButton=$('start-btn');
+  const previousStartHtml=startButton.innerHTML;
+  startButton.disabled=true;
+  startButton.innerHTML='<span>LOADING PLAYERS...</span><b>⌛</b>';
+  await playerBasePromise;
   if(user){scene.remove(user.group);disposePlayer(user);}
   if(cpu){scene.remove(cpu.group);disposePlayer(cpu);}
   if(playerSelect.value===opponentSelect.value){
@@ -852,12 +1235,21 @@ function startGame() {
   faceToward(user,0,-6);faceToward(cpu,0,0.65);
   $('start-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('resume-btn').classList.remove('hidden');
   resetForCheck('user');updateScoreboard();
+  startButton.disabled=false;startButton.innerHTML=previousStartHtml;gameStartLoading=false;
 }
 function disposePlayer(player) {
   if(player.shadow){
     scene.remove(player.shadow);
     player.shadow.geometry.dispose();
     player.shadow.material.dispose();
+  }
+  if(player.isRigged){
+    player.mixer.stopAllAction();
+    player.mixer.uncacheRoot(player.rig);
+    player.ownedGeometries.forEach((geometry)=>geometry.dispose());
+    player.ownedMaterials.forEach((material)=>material.dispose());
+    player.ownedTextures.forEach((texture)=>texture.dispose());
+    return;
   }
   const geometries=new Set();
   const materials=new Set();
@@ -1102,7 +1494,7 @@ const makePoseClip=(name,duration,poses)=>new THREE.AnimationClip(
     return makeRotationTrack(target,axis,times,values);
   }))
 );
-const PLAYER_ANIMATIONS={
+const PROCEDURAL_PLAYER_ANIMATIONS={
   idle:makePoseClip('idle',2,{
     armL:{x:[-.025,-.04,-.025,-.01,-.025]},armR:{x:[.02,.035,.02,.005,.02]},
     legL:{x:[0,.012,0,-.012,0]},legR:{x:[0,-.012,0,.012,0]},
@@ -1186,9 +1578,10 @@ function animatePlayer(player,dt,time) {
     const move=player.skillName;
     desired=['cross','legs','behind','spin','inout','reverse'].includes(move)?move:'dribble';
   }
-  if(!PLAYER_ANIMATIONS[desired])desired=moving?'run':'idle';
+  const clipLibrary=player.animations||PROCEDURAL_PLAYER_ANIMATIONS;
+  if(!clipLibrary[desired])desired=moving?'run':'idle';
   if(desired!==player.currentAnimation){
-    const next=player.mixer.clipAction(PLAYER_ANIMATIONS[desired]);
+    const next=player.mixer.clipAction(clipLibrary[desired]);
     next.reset();
     if(['idle','run','dribble'].includes(desired))next.setLoop(THREE.LoopRepeat,Infinity);
     else{next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true;}
