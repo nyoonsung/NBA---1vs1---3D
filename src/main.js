@@ -2190,7 +2190,6 @@ async function startGame() {
     resetForCheck('user');
     if(selectedMode==='3v3')setStatus('3V3 · CHECK THE BALL','PASS TO TEAMMATES · P');
     updateScoreboard();
-    startButton.disabled=false;startButton.innerHTML=previousStartHtml;gameStartLoading=false;
   }catch(error){
     console.error('[COURTSIDE] Match start failed:',error);
     game.started=false;game.paused=false;game.finished=false;game.charging=false;
@@ -3178,6 +3177,14 @@ function updateCamera(dt) {
   camera.position.y+=Math.cos(game.elapsed*39)*shake*.45;
   camera.lookAt(lerp(0,lookX,.6),lookY,lookZ);
 }
+function clearGameplayInput(){
+  keys.clear();
+  sprintHeld=false;
+  mobileMove.x=0;mobileMove.y=0;
+  const knob=$('stick-knob');
+  if(knob)knob.style.transform='translate(0,0)';
+  document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
+}
 function updateFrame(now) {
   // Schedule first so one simulation error cannot permanently stop rendering.
   requestAnimationFrame(updateFrame);
@@ -3216,14 +3223,6 @@ function updateFrame(now) {
     }
     try{renderer.render(scene,camera);}catch(renderError){console.error('[COURTSIDE] Fallback render failed:',renderError);}
   }
-}
-function clearGameplayInput(){
-  keys.clear();
-  sprintHeld=false;
-  mobileMove.x=0;mobileMove.y=0;
-  const knob=$('stick-knob');
-  if(knob)knob.style.transform='translate(0,0)';
-  document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
 }
 function pauseGame(forcePaused=null) {
   if(!game.started||game.finished)return;
