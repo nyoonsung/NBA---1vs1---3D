@@ -106,3 +106,33 @@ test('drag-compensated jump shot reaches the rim opening instead of arriving sho
   }
   assert.equal(basket,true,'drag-compensated trajectory should pass through the clear rim');
 });
+
+
+test('three typical shot lanes from different court positions clear the rim under drag',()=>{
+  const target=vec(0,3.05,-6.35);
+  const starts=[vec(0,1.5,.8),vec(2.5,1.5,.8),vec(4.5,1.5,0)];
+  for(const start of starts){
+    const distance=Math.hypot(target.x-start.x,target.z-start.z);
+    const flight=Math.max(1,Math.min(1.66,.72+distance*.07));
+    const velocity=solveBallisticVelocity(start,target,flight);
+    let current=state({...start},{...velocity}),basket=false,rimContact=false;
+    for(let i=0;i<240;i++){
+      current=advanceBallFrame(current,1/120);
+      rimContact ||= current.events.rim;
+      if(current.events.scored){basket=true;break;}
+    }
+    assert.equal(basket,true,'centered shot from a representative court position should score');
+    assert.equal(rimContact,false,'a mathematically centered shot should not clip the rim');
+  }
+});
+test('backboard collision uses the interpolated contact point during a diagonal shot',()=>{
+  const current=stepBallPhysics(state(vec(.6,3.8,-6.5),vec(0,0,-18)),.01);
+  assert.equal(current.events.backboard,true);
+  assert.ok(Math.abs(current.position.x-.6)<.02);
+  assert.ok(current.velocity.z>0);
+});
+test('extreme rim crossing remains detectable with adaptive sweep sampling',()=>{
+  const current=stepBallPhysics(state(vec(-1,rim.y,rim.z),vec(180,0,0)),1/120);
+  assert.equal(current.events.rim,true);
+  assert.ok(current.velocity.x<0);
+});

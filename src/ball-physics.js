@@ -66,13 +66,21 @@ export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
   const boardW=options.boardHalfWidth??BALL_PHYSICS.boardHalfWidth;
   const boardB=options.boardBottom??BALL_PHYSICS.boardBottom;
   const boardT=options.boardTop??BALL_PHYSICS.boardTop;
-  if((state==='flight'||state==='loose')&&previous.z>boardZ&&p.z<=boardZ&&v.z<0&&
-    Math.abs(p.x)<=boardW+br&&p.y>=boardB-br&&p.y<=boardT+br){
-    p.z=boardZ+br+.001;
-    v.z=Math.abs(v.z)*(options.boardRestitution??BALL_PHYSICS.boardRestitution);
-    v.x+=Math.max(-1,Math.min(1,p.x/boardW))*.24;
-    v.y*=.96;w.x+=Math.max(-1,Math.min(1,p.x/boardW))*1.8;
-    events.backboard=true;
+  if((state==='flight'||state==='loose')&&previous.z>boardZ&&p.z<=boardZ&&v.z<0){
+    const planeT=(previous.z-boardZ)/(previous.z-p.z);
+    const impactX=previous.x+(p.x-previous.x)*planeT;
+    const impactY=previous.y+(p.y-previous.y)*planeT;
+    if(Math.abs(impactX)<=boardW+br&&impactY>=boardB-br&&impactY<=boardT+br){
+      p.z=boardZ+br+.001;
+      p.x=impactX;
+      p.y=impactY;
+      const impactOffset=Math.max(-1,Math.min(1,impactX/boardW));
+      v.z=Math.abs(v.z)*(options.boardRestitution??BALL_PHYSICS.boardRestitution);
+      v.x+=impactOffset*.24;
+      v.y*=.96;
+      w.x+=impactOffset*1.8;
+      events.backboard=true;
+    }
   }
 
   // Interpolate the exact downward crossing point at the rim plane.
@@ -92,13 +100,14 @@ export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
   let collisionT=null,previousT=0;
   if(distanceToRim(previous)<=contact)collisionT=0;
   else{
-    const samples=16;
+    const pathLength=Math.hypot(p.x-previous.x,p.y-previous.y,p.z-previous.z);
+    const samples=Math.max(16,Math.min(256,Math.ceil(pathLength/Math.max(.008,contact*.2))));
     for(let sample=1;sample<=samples;sample++){
       const t=sample/samples;
       const point={x:previous.x+(p.x-previous.x)*t,y:previous.y+(p.y-previous.y)*t,z:previous.z+(p.z-previous.z)*t};
       if(distanceToRim(point)<=contact){
         let low=previousT,high=t;
-        for(let iteration=0;iteration<10;iteration++){
+        for(let iteration=0;iteration<14;iteration++){
           const middle=(low+high)*.5;
           const midpoint={x:previous.x+(p.x-previous.x)*middle,y:previous.y+(p.y-previous.y)*middle,z:previous.z+(p.z-previous.z)*middle};
           if(distanceToRim(midpoint)<=contact)high=middle;else low=middle;
