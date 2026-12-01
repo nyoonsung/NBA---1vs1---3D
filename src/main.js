@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
 import { calculateSpecialDribbleMove, resolvePlayerMovementInput } from './player-movement.js';
+import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateRunPose,
@@ -2143,56 +2144,65 @@ async function startGame() {
   const previousStartHtml=startButton.innerHTML;
   startButton.disabled=true;
   startButton.innerHTML='<span>선수 배치 중...</span><b>⌛</b>';
-  // Start immediately with procedural players if the optional GLB is still loading.
-  // The GLB remains available for the next match once it finishes loading.
-  for(const player of matchPlayers){
-    scene.remove(player.group);
-    disposePlayer(player);
-  }
-  matchPlayers=[];
-  userTeam=[];cpuTeam=[];
-  const blueIds=selectedMode==='3v3'?[...playerSave.lineup]:[playerSelect.value];
-  if(selectedMode==='3v3'&&(blueIds.length!==3||new Set(blueIds).size!==3||blueIds.some(id=>!playerSave.owned[id]))){
+  try{
+    for(const player of matchPlayers){
+      scene.remove(player.group);
+      disposePlayer(player);
+    }
+    matchPlayers=[];
+    userTeam=[];cpuTeam=[];
+    const blueIds=selectedMode==='3v3'?[...playerSave.lineup]:[playerSelect.value];
+    if(selectedMode==='3v3'&&(blueIds.length!==3||new Set(blueIds).size!==3||blueIds.some(id=>!playerSave.owned[id]))){
+      openTeamScreen();
+      showToast('SET YOUR 3 PLAYER LINEUP FIRST','#ffd27e');
+      return;
+    }
+    const firstCpu=getSelected(opponentSelect);
+    const redIds=selectedMode==='3v3'
+      ? [firstCpu.id,...roster.filter(p=>p.id!==firstCpu.id&&!blueIds.includes(p.id)).sort(()=>Math.random()-.5).slice(0,2).map(p=>p.id)]
+      : [firstCpu.id];
+    userTeam=blueIds.map(id=>{
+      const base=roster.find(p=>p.id===id)||roster[0];
+      return makePlayer(progressPlayerData(base),true);
+    });
+    cpuTeam=redIds.map(id=>{
+      const base=roster.find(p=>p.id===id)||roster[1];
+      return makePlayer(base,false);
+    });
+    matchPlayers=[...userTeam,...cpuTeam];
+    user=userTeam[0];cpu=cpuTeam[0];
+    game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
+    game.defensiveAssist=false;game.signatureCooldown=0;game.pendingCheck=true;game.carrier='user';game.ballState='held';game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
+    game.passTarget=null;game.passTimer=0;game.cpuPassCooldown=2.8;
+    userTeam.forEach((player,index)=>{
+      const positions=[[0,.65],[-4.15,1.55],[4.15,1.55]];
+      const point=positions[index]||[0,1.5];
+      setPlayerPosition(player,point[0],point[1]);
+      faceToward(player,0,-6);
+    });
+    cpuTeam.forEach((player,index)=>{
+      const positions=[[0,-.85],[-4.15,-1.8],[4.15,-1.8]];
+      const point=positions[index]||[0,-1.8];
+      setPlayerPosition(player,point[0],point[1]);
+      faceToward(player,0,.65);
+    });
+    $('start-screen').classList.add('hidden');$('splash-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('resume-btn').classList.remove('hidden');
+    resetForCheck('user');
+    if(selectedMode==='3v3')setStatus('3V3 · CHECK THE BALL','PASS TO TEAMMATES · P');
+    updateScoreboard();
+    startButton.disabled=false;startButton.innerHTML=previousStartHtml;gameStartLoading=false;
+  }catch(error){
+    console.error('[COURTSIDE] Match start failed:',error);
+    game.started=false;game.paused=false;game.finished=false;game.charging=false;
     gameStartLoading=false;
-    startButton.disabled=false;startButton.innerHTML=previousStartHtml;
-    openTeamScreen();
-    showToast('SET YOUR 3 PLAYER LINEUP FIRST','#ffd27e');
-    return;
+    $('pause-screen').classList.add('hidden');
+    $('start-screen').classList.remove('hidden');
+    showToast('경기 시작 오류 · 다시 시도하세요','#ff9878');
+  }finally{
+    gameStartLoading=false;
+    startButton.disabled=false;
+    startButton.innerHTML=previousStartHtml;
   }
-  const firstCpu=getSelected(opponentSelect);
-  const redIds=selectedMode==='3v3'
-    ? [firstCpu.id,...roster.filter(p=>p.id!==firstCpu.id&&!blueIds.includes(p.id)).sort(()=>Math.random()-.5).slice(0,2).map(p=>p.id)]
-    : [firstCpu.id];
-  userTeam=blueIds.map(id=>{
-    const base=roster.find(p=>p.id===id)||roster[0];
-    return makePlayer(progressPlayerData(base),true);
-  });
-  cpuTeam=redIds.map(id=>{
-    const base=roster.find(p=>p.id===id)||roster[1];
-    return makePlayer(base,false);
-  });
-  matchPlayers=[...userTeam,...cpuTeam];
-  user=userTeam[0];cpu=cpuTeam[0];
-  game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
-  game.defensiveAssist=false;game.signatureCooldown=0;game.pendingCheck=true;game.carrier='user';game.ballState='held';game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
-  game.passTarget=null;game.passTimer=0;game.cpuPassCooldown=2.8;
-  userTeam.forEach((player,index)=>{
-    const positions=[[0,.65],[-4.15,1.55],[4.15,1.55]];
-    const point=positions[index]||[0,1.5];
-    setPlayerPosition(player,point[0],point[1]);
-    faceToward(player,0,-6);
-  });
-  cpuTeam.forEach((player,index)=>{
-    const positions=[[0,-.85],[-4.15,-1.8],[4.15,-1.8]];
-    const point=positions[index]||[0,-1.8];
-    setPlayerPosition(player,point[0],point[1]);
-    faceToward(player,0,.65);
-  });
-  $('start-screen').classList.add('hidden');$('splash-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('resume-btn').classList.remove('hidden');
-  resetForCheck('user');
-  if(selectedMode==='3v3')setStatus('3V3 · CHECK THE BALL','PASS TO TEAMMATES · P');
-  updateScoreboard();
-  startButton.disabled=false;startButton.innerHTML=previousStartHtml;gameStartLoading=false;
 }
 function disposePlayer(player) {
   if(player.shadow){
@@ -3064,21 +3074,24 @@ window.addEventListener('keydown',(event)=>trackMovementKey(event,true),true);
 window.addEventListener('keyup',(event)=>trackMovementKey(event,false),true);
 let sprintHeld=false;
 
-const defaultBindings={shoot:'Space',drive:'KeyE',steal:'KeyF',block:'KeyG',signature:'KeyQ',assist:'KeyR',pass:'KeyP',sprint:'ControlLeft',pause:'Escape'};
+const defaultBindings={...DEFAULT_KEY_BINDINGS};
 const bindingStorageKey='courtside-1v1-keybinds-v1';
-let keyBindings={...defaultBindings};
+let keyBindings=normalizeKeyBindings();
 let activeBinding=null;
 let pendingDribble=null;
 let settingsReturnPaused=false;
 try{
   const saved=JSON.parse(localStorage.getItem(bindingStorageKey)||'null');
-  if(saved&&typeof saved==='object')keyBindings={...keyBindings,...saved};
-}catch{}
+  keyBindings=normalizeKeyBindings(saved);
+}catch{
+  keyBindings=normalizeKeyBindings();
+}
 const keyDisplay=(code)=>{
   const labels={Space:'스페이스',Escape:'ESC',ShiftLeft:'왼쪽 SHIFT',ShiftRight:'오른쪽 SHIFT',ControlLeft:'CTRL',ControlRight:'오른쪽 CTRL',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'ENTER',Tab:'TAB'};
   return labels[code]||code.replace(/^Key/,'').replace(/^Digit/,'');
 };
 function saveBindings(){
+  keyBindings=normalizeKeyBindings(keyBindings);
   try{localStorage.setItem(bindingStorageKey,JSON.stringify(keyBindings));}catch{}
   updateBindingUI();
 }
@@ -3204,9 +3217,26 @@ function updateFrame(now) {
     try{renderer.render(scene,camera);}catch(renderError){console.error('[COURTSIDE] Fallback render failed:',renderError);}
   }
 }
-function pauseGame() {
+function clearGameplayInput(){
+  keys.clear();
+  sprintHeld=false;
+  mobileMove.x=0;mobileMove.y=0;
+  const knob=$('stick-knob');
+  if(knob)knob.style.transform='translate(0,0)';
+  document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
+}
+function pauseGame(forcePaused=null) {
   if(!game.started||game.finished)return;
-  game.paused=!game.paused;
+  const nextPaused=typeof forcePaused==='boolean'?forcePaused:!game.paused;
+  if(nextPaused===game.paused)return;
+  game.paused=nextPaused;
+  clearGameplayInput();
+  if(game.paused){
+    // Never leave a frozen charge meter or held movement state behind the pause overlay.
+    game.charging=false;
+    game.chargeValue=0;
+    $('shot-meter').classList.add('hidden');
+  }
   $('pause-screen').classList.toggle('hidden',!game.paused);
   $('resume-btn').classList.remove('hidden');
 }
@@ -3222,8 +3252,20 @@ $('menu-btn').addEventListener('click',()=>{
   $('splash-screen').classList.add('hidden');
   $('start-screen').classList.remove('hidden');
 });
-$('resume-btn').addEventListener('click',()=>{game.paused=false;$('pause-screen').classList.add('hidden');});
-$('restart-btn').addEventListener('click',()=>{game.paused=false;startGame();});
+$('resume-btn').addEventListener('click',()=>{
+  clearGameplayInput();
+  game.paused=false;
+  $('pause-screen').classList.add('hidden');
+});
+$('restart-btn').addEventListener('click',()=>{
+  clearGameplayInput();
+  game.paused=false;
+  game.charging=false;
+  game.chargeValue=0;
+  $('shot-meter').classList.add('hidden');
+  $('pause-screen').classList.add('hidden');
+  startGame();
+});
 function action(name,phase='tap') {
   if(name==='shoot'){if(phase==='down')beginCharge();else if(phase==='up')releaseShot();return;}
   if(game.pendingCheck&&game.carrier==='user'&&['drive','cross','legs','behind','spin','inout','reverse','signature','pass'].includes(name))checkBall();
@@ -3296,7 +3338,8 @@ window.addEventListener('keydown',(e)=>{
   if(e.code==='KeyZ')performDribble('spin');
   if(e.code==='KeyX')performDribble('inout');
   if(e.code==='KeyC')performDribble('reverse');
-  if(e.code===keyBindings.pause)pauseGame();
+  // Pause is deliberately fixed to L. Ignore obsolete/localStorage pause bindings.
+  if(e.code==='KeyL'){pauseGame();return;}
 });
 window.addEventListener('keyup',(e)=>{
   keys.delete(e.code);
@@ -3304,12 +3347,15 @@ window.addEventListener('keyup',(e)=>{
   if((e.code==='ShiftLeft'||e.code==='ShiftRight')&&pendingDribble)flushPendingDribble();
 });
 window.addEventListener('blur',()=>{
-  keys.clear();sprintHeld=false;
+  clearGameplayInput();
   document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
   if(game.charging)releaseShot();if(pendingDribble)flushPendingDribble();
 });
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden){keys.clear();sprintHeld=false;if(game.charging)releaseShot();}
+  if(document.hidden){
+    clearGameplayInput();
+    if(game.charging){game.charging=false;game.chargeValue=0;$('shot-meter').classList.add('hidden');}
+  }
 });
 
 const mobileStick=$('mobile-stick');

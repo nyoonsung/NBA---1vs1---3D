@@ -124,3 +124,29 @@ test('blank-page fallback and arena atmosphere are no longer bright cyan', () =>
   assert.ok(source.includes('new THREE.Color(0x39525b)'));
   assert.ok(source.includes('new THREE.Fog(0x39525b, 44, 96)'));
 });
+
+
+test('pause hotkey is fixed to L and does not depend on a stale saved binding',()=>{
+  assert.ok(source.includes("if(e.code==='KeyL'){pauseGame();return;}"));
+  assert.ok(!source.includes('if(e.code===keyBindings.pause)pauseGame()'));
+  assert.ok(source.includes("pause:'KeyL'" )===false,'pause binding is sourced from validated key module');
+  assert.ok(source.includes('normalizeKeyBindings(saved)'));
+});
+
+test('pausing clears held keyboard, touch and shoot-charge state',()=>{
+  const start=source.indexOf('function clearGameplayInput()');
+  const end=source.indexOf("$('enter-game-btn').addEventListener",start);
+  const block=source.slice(start,end);
+  assert.ok(block.includes('keys.clear()'));
+  assert.ok(block.includes('mobileMove.x=0;mobileMove.y=0'));
+  assert.ok(block.includes("$('shot-meter').classList.add('hidden')"));
+  assert.ok(block.includes("$('pause-screen').classList.toggle('hidden',!game.paused)"));
+});
+
+test('restart always clears pause state and start-game lock is released in finally',()=>{
+  assert.ok(source.includes("$('restart-btn').addEventListener('click',()=>{\n  clearGameplayInput();\n  game.paused=false;"));
+  const start=source.indexOf('async function startGame()');
+  const end=source.indexOf('function disposePlayer',start);
+  assert.ok(source.slice(start,end).includes('finally{'));
+  assert.ok(source.slice(start,end).includes('gameStartLoading=false;'));
+});

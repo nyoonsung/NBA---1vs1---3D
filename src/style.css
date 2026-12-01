@@ -436,3 +436,5 @@ button{cursor:pointer}
 }
 #mobile-stick{touch-action:none;user-select:none;-webkit-user-select:none}
 @media(max-width:760px){.check-hint{top:178px;font-size:10px;padding:7px 11px}}
+
+.bind-static{min-width:58px;padding:7px 9px;border:1px solid rgba(255,162,103,.42);border-radius:6px;background:rgba(255,142,87,.13);color:#ffc493;font-size:9px;font-weight:900;letter-spacing:.8px;text-align:center}

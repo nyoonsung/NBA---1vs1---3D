@@ -105,3 +105,13 @@ test('optional player model loading cannot block starting a match', async () => 
   assert.ok(start>=0&&end>start);
   assert.ok(!source.slice(start,end).includes('await playerBasePromise'));
 });
+
+
+import { normalizeKeyBindings } from '../src/key-bindings.js';
+
+test('legacy pause bindings cannot hijack WASD or other gameplay inputs',()=>{
+  const restored=normalizeKeyBindings({pause:'KeyW',shoot:'KeyA',drive:'KeyL'});
+  assert.equal(restored.pause,'KeyL');
+  assert.equal(restored.shoot,'Space');
+  assert.equal(restored.drive,'KeyE');
+});
