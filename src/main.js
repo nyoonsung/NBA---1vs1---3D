@@ -854,8 +854,32 @@ function startGame() {
   resetForCheck('user');updateScoreboard();
 }
 function disposePlayer(player) {
-  if(player.shadow){scene.remove(player.shadow);player.shadow.geometry.dispose();player.shadow.material.dispose();}
-  player.group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){if(Array.isArray(o.material))o.material.forEach(m=>m.dispose());else o.material.dispose();}});
+  if(player.shadow){
+    scene.remove(player.shadow);
+    player.shadow.geometry.dispose();
+    player.shadow.material.dispose();
+  }
+  const geometries=new Set();
+  const materials=new Set();
+  const textures=new Set();
+  player.group.traverse((object)=>{
+    if(object.geometry&&!geometries.has(object.geometry)){
+      geometries.add(object.geometry);
+      object.geometry.dispose();
+    }
+    const attached=Array.isArray(object.material)?object.material:(object.material?[object.material]:[]);
+    for(const material of attached){
+      if(materials.has(material))continue;
+      materials.add(material);
+      for(const value of Object.values(material)){
+        if(value&&value.isTexture&&!textures.has(value)){
+          textures.add(value);
+          value.dispose();
+        }
+      }
+      material.dispose();
+    }
+  });
 }
 function endGame(winner) {
   game.finished=true;game.pendingCheck=true;game.charging=false;
