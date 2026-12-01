@@ -1,3 +1,6 @@
-name = "nba-1v1-3d"
+name = "nba---1vs1---3d"
 compatibility_date = "2026-12-01"
-pages_build_output_dir = "./dist"
+
+[assets]
+directory = "./dist"
+not_found_handling = "single-page-application"
