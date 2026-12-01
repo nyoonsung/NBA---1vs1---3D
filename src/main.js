@@ -478,19 +478,22 @@ function startDrive() {
     game.charging=true;game.chargeStart=performance.now()/1000-.78;releaseShot(type);
   }
 }
-function performDribble(name) {
+function performDribble(name, direction=0) {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held')return;
   if(user.skillCooldown>game.clock){showToast('MOVE COOLDOWN','#a5b6cc');return;}
   const handle=getEffectiveStat(user,'handle');
   const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),user.group.rotation.y);
   const side=new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),user.group.rotation.y);
   let move=new THREE.Vector3();
-  if(name==='cross'){move.copy(side).multiplyScalar(user.moveX>=0?-1:1).add(forward.multiplyScalar(.55));}
-  if(name==='legs'){move.copy(forward).multiplyScalar(.75).add(side.multiplyScalar(user.moveX>=0?-0.65:.65));}
-  if(name==='behind'){move.copy(side).multiplyScalar(user.moveX>=0?-.9:.9).add(forward.multiplyScalar(.3));}
+  const hand=user.dribbleHand||1;
+  const lateral=direction||hand;
+  if(name==='cross'){move.copy(side).multiplyScalar(lateral).add(forward.multiplyScalar(.55));}
+  if(name==='legs'){move.copy(forward).multiplyScalar(.75).add(side.multiplyScalar(-hand*.65));}
+  if(name==='behind'){move.copy(side).multiplyScalar(-hand*.9).add(forward.multiplyScalar(.3));}
   if(name==='spin'){move.copy(forward).multiplyScalar(.9);user.group.rotation.y+=Math.PI*.85;}
-  if(name==='inout'){move.copy(forward).multiplyScalar(.72);user.group.rotation.y+=user.moveX>=0?-.18:.18;}
-  if(name==='reverse'){move.copy(side).multiplyScalar(user.moveX>=0?-0.45:.45).add(forward.multiplyScalar(-.4));}
+  if(name==='inout'){move.copy(forward).multiplyScalar(.72);user.group.rotation.y+=hand*.18;}
+  if(name==='reverse'){move.copy(side).multiplyScalar(-hand*.45).add(forward.multiplyScalar(-.4));}
+  user.dribbleHand=-hand;
   move.multiplyScalar(.65+handle/100*.55);
   setPlayerPosition(user,user.x+move.x,user.z+move.z);
   user.skillName=name;user.skillTimer=.45;user.skillCooldown=game.clock+.7;
@@ -658,19 +661,28 @@ function updateMovement(dt) {
   const active=game.carrier==='user'&&game.ballState==='held';
   let dx=0,dz=0;
   if(active){
-    if(keys.has('KeyA'))dx-=1;if(keys.has('KeyD'))dx+=1;
-    if(keys.has('KeyW'))dz-=1;if(keys.has('KeyS'))dz+=1;
+    const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    if(keys.has('KeyA')||(!shiftHeld&&keys.has('ArrowLeft')))dx-=1;
+    if(keys.has('KeyD')||(!shiftHeld&&keys.has('ArrowRight')))dx+=1;
+    if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=1;
+    if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=1;
     if(mobileMove.x||mobileMove.y){dx+=mobileMove.x;dz+=mobileMove.y;}
   }else if(game.defensiveAssist&&game.carrier==='cpu'&&game.ballState==='held'){
     const targetX=cpu.x*.22,targetZ=cpu.z+1.05;
     const autoX=targetX-user.x,autoZ=targetZ-user.z,autoD=Math.hypot(autoX,autoZ)||1;
     dx+=autoX/autoD;dz+=autoZ/autoD;
     faceToward(user,cpu.x,cpu.z);
-    if(keys.has('KeyA'))dx-=.5;if(keys.has('KeyD'))dx+=.5;
-    if(keys.has('KeyW'))dz-=.5;if(keys.has('KeyS'))dz+=.5;
+    const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    if(keys.has('KeyA')||(!shiftHeld&&keys.has('ArrowLeft')))dx-=.5;
+    if(keys.has('KeyD')||(!shiftHeld&&keys.has('ArrowRight')))dx+=.5;
+    if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=.5;
+    if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=.5;
   }else if(game.carrier==='cpu'&&game.ballState==='held'){
-    if(keys.has('KeyA'))dx-=1;if(keys.has('KeyD'))dx+=1;
-    if(keys.has('KeyW'))dz-=1;if(keys.has('KeyS'))dz+=1;
+    const shiftHeld=keys.has('ShiftLeft')||keys.has('ShiftRight');
+    if(keys.has('KeyA')||(!shiftHeld&&keys.has('ArrowLeft')))dx-=1;
+    if(keys.has('KeyD')||(!shiftHeld&&keys.has('ArrowRight')))dx+=1;
+    if(keys.has('KeyW')||(!shiftHeld&&keys.has('ArrowUp')))dz-=1;
+    if(keys.has('KeyS')||(!shiftHeld&&keys.has('ArrowDown')))dz+=1;
   }else if(game.ballState==='loose'){
     if(keys.has('KeyA'))dx-=1;if(keys.has('KeyD'))dx+=1;
     if(keys.has('KeyW'))dz-=1;if(keys.has('KeyS'))dz+=1;
@@ -690,6 +702,100 @@ function updateMovement(dt) {
 }
 const keys=new Set();
 const mobileMove={x:0,y:0};
+
+const defaultBindings={shoot:'Space',drive:'KeyE',steal:'KeyF',block:'KeyG',signature:'KeyQ',assist:'KeyR',pause:'Escape'};
+const bindingStorageKey='courtside-1v1-keybinds-v1';
+let keyBindings={...defaultBindings};
+let activeBinding=null;
+let pendingDribble=null;
+let settingsReturnPaused=false;
+try{
+  const saved=JSON.parse(localStorage.getItem(bindingStorageKey)||'null');
+  if(saved&&typeof saved==='object')keyBindings={...keyBindings,...saved};
+}catch{}
+const keyDisplay=(code)=>{
+  const labels={Space:'SPACE',Escape:'ESC',ShiftLeft:'L-SHIFT',ShiftRight:'R-SHIFT',ArrowLeft:'←',ArrowRight:'→',ArrowUp:'↑',ArrowDown:'↓',Enter:'ENTER',Tab:'TAB'};
+  return labels[code]||code.replace(/^Key/,'').replace(/^Digit/,'');
+};
+function saveBindings(){
+  try{localStorage.setItem(bindingStorageKey,JSON.stringify(keyBindings));}catch{}
+  updateBindingUI();
+}
+function updateBindingUI(){
+  document.querySelectorAll('.bind-button').forEach((button)=>{
+    const binding=button.dataset.bind;
+    button.textContent=keyDisplay(keyBindings[binding]);
+    button.classList.toggle('waiting',activeBinding===binding);
+  });
+  const actionLabels={shoot:'shoot',drive:'drive',steal:'steal',block:'block',signature:'signature'};
+  Object.entries(actionLabels).forEach(([binding,actionName])=>{
+    const label=document.querySelector('[data-action="'+actionName+'"] .action-key');
+    if(label)label.textContent=keyDisplay(keyBindings[binding]);
+  });
+  const prompt=$('binding-prompt');
+  if(prompt)prompt.textContent=activeBinding?'PRESS A KEY FOR '+activeBinding.toUpperCase()+' · ESC TO CANCEL':'변경할 키를 누르면 바로 저장돼.';
+}
+function openSettings(){
+  settingsReturnPaused=game.paused;
+  if(game.started&&!game.finished)game.paused=true;
+  $('settings-screen').classList.remove('hidden');
+  updateBindingUI();
+}
+function closeSettings(){
+  $('settings-screen').classList.add('hidden');
+  activeBinding=null;
+  updateBindingUI();
+  if(game.started&&!game.finished&&!settingsReturnPaused)game.paused=false;
+}
+$('settings-btn').addEventListener('click',openSettings);
+$('close-settings').addEventListener('click',closeSettings);
+$('reset-bindings').addEventListener('click',()=>{
+  keyBindings={...defaultBindings};activeBinding=null;saveBindings();showToast('DEFAULT KEYS RESTORED','#ffbd76');
+});
+document.querySelectorAll('.bind-button').forEach((button)=>{
+  button.addEventListener('click',()=>{
+    activeBinding=button.dataset.bind;
+    updateBindingUI();
+  });
+});
+updateBindingUI();
+
+function runSingleDribble(direction){
+  if(direction==='left')performDribble('cross',-1);
+  else if(direction==='right')performDribble('cross',1);
+  else if(direction==='up')performDribble('legs');
+  else if(direction==='down')performDribble('behind');
+}
+function flushPendingDribble(){
+  if(!pendingDribble)return;
+  const pending=pendingDribble;
+  clearTimeout(pending.timer);
+  pendingDribble=null;
+  runSingleDribble(pending.direction);
+}
+function handleShiftDirection(code){
+  const direction=code==='ArrowLeft'?'left':code==='ArrowRight'?'right':code==='ArrowUp'?'up':'down';
+  const now=performance.now();
+  if(pendingDribble&&now-pendingDribble.time<320){
+    const previous=pendingDribble.direction;
+    clearTimeout(pendingDribble.timer);
+    pendingDribble=null;
+    const pair=previous+':'+direction;
+    const comboMoves={
+      'left:right':'spin','right:left':'spin',
+      'up:down':'inout','down:up':'reverse'
+    };
+    const combo=comboMoves[pair];
+    if(combo){performDribble(combo,previous==='left'?-1:previous==='right'?1:0);showToast(({spin:'SPIN MOVE!',inout:'IN & OUT!',reverse:'REVERSE DRIBBLE!'})[combo],'#ffbd76');}
+    else{
+      runSingleDribble(previous);
+      pendingDribble={direction,time:now,timer:setTimeout(()=>flushPendingDribble(),250)};
+    }
+    return;
+  }
+  if(pendingDribble)flushPendingDribble();
+  pendingDribble={direction,time:now,timer:setTimeout(()=>flushPendingDribble(),250)};
+}
 function updateCamera(dt) {
   if(!user)return;
   camera.position.x=lerp(camera.position.x,user.x*.24,dt*1.6);
