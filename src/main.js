@@ -1540,6 +1540,12 @@ function makeRiggedPlayer(playerData,isUser) {
     stripe.position.set(side==='l'?.105:-.105,.035,.055);
   }
   naturalizeRigArms(rig);
+  const dribbleRest={};
+  ['upperarm_l','lowerarm_l','hand_l','upperarm_r','lowerarm_r','hand_r',
+   'spine_02','spine_03','pelvis','thigh_l','thigh_r','calf_l','calf_r','foot_l','foot_r'].forEach(name=>{
+    const bone=rig.getObjectByName(name);
+    if(bone)dribbleRest[name]=bone.quaternion.clone();
+  });
   const group=new THREE.Group();group.name='Player_'+playerData.id;group.add(rig);
   const mixer=new THREE.AnimationMixer(rig);
   const animations=buildRiggedAnimations(rig);
@@ -1554,7 +1560,7 @@ function makeRiggedPlayer(playerData,isUser) {
   return {
     data:playerData,look,group,rig,armL,armR,elbowL,elbowR,handL,handR,legL,legR,kneeL,kneeR,
     torso:rig.getObjectByName('spine_02'),head:headBone,shoeL:rig.getObjectByName('Shoe_l'),shoeR:rig.getObjectByName('Shoe_r'),
-    shadow,mixer,animations,currentAnimation:'',currentAnimationAction:null,isRigged:true,
+    shadow,mixer,animations,dribbleRest,currentAnimation:'',currentAnimationAction:null,isRigged:true,
     ownedGeometries,ownedMaterials,ownedTextures,
     isUser,x:0,z:0,vx:0,vz:0,vy:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,
     dribbleHand:isUser?1:-1,action:'idle',actionTime:0,buffUntil:0,buffStat:'',buffAmount:0,
@@ -1781,20 +1787,22 @@ function scored(by,points) {
 
 function ballAtHand(player, time) {
   const side=player.dribbleHand??(player.isUser?1:-1);
-  const dribble=game.ballState==='held'&&game.carrier===(player.isUser?'user':'cpu');
-  const phase=time*(Math.PI*2/0.56);
-  const bounce=dribble?.235+(.5+.5*Math.cos(phase))*.55:0;
+  const dribble=game.ballState==='held'&&((game.carrier==='user'&&player===user)||(game.carrier==='cpu'&&player===cpu));
+  const phase=(time*(Math.PI*2/.56))%(Math.PI*2);
+  const high=.5+.5*Math.cos(phase);
+  const bounce=.245+Math.pow(high,1.18)*.62;
   const hand=side>0?player.handR:player.handL;
   if(hand){
     hand.updateWorldMatrix(true,false);
     hand.getWorldPosition(tmpVec);
+    const y=dribble?Math.max(.245,Math.min(bounce,tmpVec.y-.15)):Math.max(.48,tmpVec.y-.14);
     return new THREE.Vector3(
-      tmpVec.x+side*.045,
-      dribble?bounce:Math.max(.5,tmpVec.y-.14),
-      tmpVec.z+(dribble?-.08:.06)
+      tmpVec.x+side*(.055+high*.035),
+      y,
+      tmpVec.z+(dribble?-.095:.045)
     );
   }
-  return new THREE.Vector3(player.x+side*.36,dribble?bounce:.72,player.z-(dribble?.28:.12));
+  return new THREE.Vector3(player.x+side*.43,dribble?bounce:.72,player.z-(dribble?.32:.1));
 }
 function beginTeamPass(teamName, passer, target) {
   if(!target||!passer)return false;
@@ -1992,23 +2000,24 @@ function performDribble(name, direction=0) {
   const move=new THREE.Vector3();
   const hand=user.dribbleHand||1;
   const lateral=direction||hand;
-  if(name==='cross')move.copy(side).multiplyScalar(lateral).add(forward.multiplyScalar(.3));
-  if(name==='legs')move.copy(forward).multiplyScalar(.48).add(side.multiplyScalar(-hand*.42));
-  if(name==='behind')move.copy(side).multiplyScalar(-hand*.52).add(forward.multiplyScalar(.18));
-  if(name==='spin')move.copy(forward).multiplyScalar(.45);
-  if(name==='inout')move.copy(forward).multiplyScalar(.42);
-  if(name==='reverse')move.copy(side).multiplyScalar(-hand*.3).add(forward.multiplyScalar(-.22));
-  move.multiplyScalar(.54+handle/100*.34);
+  if(name==='cross')move.copy(side).multiplyScalar(lateral*.92).add(forward.multiplyScalar(.32));
+  if(name==='legs')move.copy(forward).multiplyScalar(.78).add(side.multiplyScalar(-hand*.56));
+  if(name==='behind')move.copy(side).multiplyScalar(-hand*.82).add(forward.multiplyScalar(.3));
+  if(name==='spin')move.copy(forward).multiplyScalar(.72);
+  if(name==='inout')move.copy(forward).multiplyScalar(.66);
+  if(name==='reverse')move.copy(side).multiplyScalar(-hand*.54).add(forward.multiplyScalar(-.46));
+  move.multiplyScalar(.78+handle/100*.42);
+  const duration=name==='spin'?.62:(name==='cross'?.43:.48);
   const endYaw=name==='spin'?startYaw+Math.PI:
-    (name==='inout'?startYaw+hand*.22:Math.atan2(-move.x,-move.z));
+    (name==='inout'?startYaw+hand*.28:Math.atan2(-move.x,-move.z));
   const yawDelta=Math.atan2(Math.sin(endYaw-startYaw),Math.cos(endYaw-startYaw));
   user.dribbleMove={
     startX:user.x,startZ:user.z,dx:move.x,dz:move.z,
-    startYaw,yawDelta,elapsed:0,duration:name==='spin'?.5:.36,lastEase:0
+    startYaw,yawDelta,elapsed:0,duration,lastEase:0
   };
   user.dribbleHand=-hand;
-  user.skillName=name;user.skillTimer=.5;user.skillCooldown=game.clock+.7;
-  user.action='dribble';user.actionTime=name==='spin'?.62:.5;
+  user.skillName=name;user.skillTimer=duration;user.skillCooldown=game.clock+.68;
+  user.action='dribble';user.actionTime=duration;
   user.targetYaw=endYaw;
   game.lastAction=name;
   const chance=clamp((handle-60)/110,0,.35);
@@ -2188,6 +2197,48 @@ const PROCEDURAL_PLAYER_ANIMATIONS={
   })
 };
 
+function applyBallHandlingPose(player,time,moving,special=false) {
+  if(!player.isRigged||!player.dribbleRest)return;
+  const side=player.dribbleHand>0?1:-1;
+  const dominant=side>0?'r':'l';
+  const support=side>0?'l':'r';
+  const phase=(time*(Math.PI*2/.56))%(Math.PI*2);
+  const high=.5+.5*Math.cos(phase);
+  const down=1-high;
+  const pose=(name,x,y,z)=>{
+    const bone=player.rig.getObjectByName(name);
+    const rest=player.dribbleRest[name];
+    if(!bone||!rest)return;
+    const delta=new THREE.Quaternion().setFromEuler(new THREE.Euler(
+      THREE.MathUtils.degToRad(x),
+      THREE.MathUtils.degToRad(y),
+      THREE.MathUtils.degToRad(z),
+      'XYZ'
+    ));
+    bone.quaternion.copy(rest).multiply(delta);
+  };
+  if(!special){
+    // A clear downstroke at the ball's low point, then a controlled recovery.
+    pose('upperarm_'+dominant,27+down*12,0,side*13);
+    pose('lowerarm_'+dominant,14+high*48,0,-side*4);
+    pose('hand_'+dominant,-7+high*18,0,-side*5);
+    // The free arm stays up and slightly forward to protect the dribble.
+    pose('upperarm_'+support,moving?16:12,0,-side*25);
+    pose('lowerarm_'+support,43,0,side*7);
+    pose('hand_'+support,-5,0,0);
+  }
+  // Lower the centre of gravity and lean into the movement.
+  pose('spine_02',moving?-7:-5,0,side*2.5);
+  pose('spine_03',2,0,-side*2);
+  pose('pelvis',2+down*2,0,0);
+  if(!moving){
+    pose('thigh_l',7+down*2,0,0);
+    pose('thigh_r',5+down*2,0,0);
+    pose('calf_l',12,0,0);
+    pose('calf_r',10,0,0);
+  }
+}
+
 function animatePlayer(player,dt,time) {
   const moving=Math.hypot(player.moveX,player.moveZ)>.04;
   let desired=player.actionTime>0?player.action:(moving?'run':'idle');
@@ -2212,6 +2263,13 @@ function animatePlayer(player,dt,time) {
   else if(player.action!=='idle')player.action='idle';
   if(player.currentAnimationAction&&desired==='run')player.currentAnimationAction.timeScale=player.isSprinting?1.28:1;
   player.mixer.update(dt);
+  const isBallHandler=game.started&&game.ballState==='held'&&(
+    (game.carrier==='user'&&player===user)||(game.carrier==='cpu'&&player===cpu)
+  );
+  const isSpecialDribble=['cross','legs','behind','spin','inout','reverse'].includes(desired);
+  if(isBallHandler&&(['run','idle'].includes(desired)||isSpecialDribble)){
+    applyBallHandlingPose(player,time,moving,isSpecialDribble);
+  }
   if(Number.isFinite(player.targetYaw)){
     const yawDelta=Math.atan2(Math.sin(player.targetYaw-player.group.rotation.y),Math.cos(player.targetYaw-player.group.rotation.y));
     const turnBlend=1-Math.exp(-dt*(moving?13.5:9.5));
@@ -2446,35 +2504,11 @@ function runSingleDribble(direction){
   else if(direction==='up')performDribble('legs');
   else if(direction==='down')performDribble('behind');
 }
-function flushPendingDribble(){
-  if(!pendingDribble)return;
-  const pending=pendingDribble;
-  clearTimeout(pending.timer);
-  pendingDribble=null;
-  runSingleDribble(pending.direction);
-}
+function flushPendingDribble(){pendingDribble=null;}
 function handleShiftDirection(code){
   const direction=code==='ArrowLeft'?'left':code==='ArrowRight'?'right':code==='ArrowUp'?'up':'down';
-  const now=performance.now();
-  if(pendingDribble&&now-pendingDribble.time<320){
-    const previous=pendingDribble.direction;
-    clearTimeout(pendingDribble.timer);
-    pendingDribble=null;
-    const pair=previous+':'+direction;
-    const comboMoves={
-      'left:right':'spin','right:left':'spin',
-      'up:down':'inout','down:up':'reverse'
-    };
-    const combo=comboMoves[pair];
-    if(combo){performDribble(combo,previous==='left'?-1:previous==='right'?1:0);showToast(({spin:'SPIN MOVE!',inout:'IN & OUT!',reverse:'REVERSE DRIBBLE!'})[combo],'#ffbd76');}
-    else{
-      runSingleDribble(previous);
-      pendingDribble={direction,time:now,timer:setTimeout(()=>flushPendingDribble(),250)};
-    }
-    return;
-  }
-  if(pendingDribble)flushPendingDribble();
-  pendingDribble={direction,time:now,timer:setTimeout(()=>flushPendingDribble(),250)};
+  pendingDribble=null;
+  runSingleDribble(direction);
 }
 function updateCamera(dt) {
   if(!user)return;
@@ -2614,6 +2648,9 @@ window.addEventListener('keydown',(e)=>{
   if(e.code===keyBindings.assist)action('assist');
   if(e.code===keyBindings.signature)triggerSignature();
   if(e.code===keyBindings.pass)passBall();
+  if(e.code==='KeyZ')performDribble('spin');
+  if(e.code==='KeyX')performDribble('inout');
+  if(e.code==='KeyC')performDribble('reverse');
   if(e.code===keyBindings.pause)pauseGame();
 });
 window.addEventListener('keyup',(e)=>{
