@@ -7,7 +7,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
 import { calculateSpecialDribbleMove } from './player-movement.js';
-import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration } from './player-style.js';
+import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
+import { getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateRunPose } from './player-behavior.js';
 import './style.css';
 
 const $ = (id) => document.getElementById(id);
@@ -1653,9 +1654,9 @@ function makeRiggedPlayer(playerData,isUser) {
       band.rotation.x=Math.PI/2;band.position.set(0,.035,0);
     }
   }
-  const shoeMat=new THREE.MeshStandardMaterial({color:0x171d28,roughness:.52});
-  const shoeAccent=new THREE.MeshStandardMaterial({color:trimColor,roughness:.48});
-  const soleMat=new THREE.MeshStandardMaterial({color:0x090d14,roughness:.9});
+  const shoeMat=new THREE.MeshStandardMaterial({color:palette.shoeColor,roughness:.52});
+  const shoeAccent=new THREE.MeshStandardMaterial({color:palette.shoeAccentColor,roughness:.48});
+  const soleMat=new THREE.MeshStandardMaterial({color:palette.soleColor,roughness:.9});
   ownedMaterials.add(shoeMat);ownedMaterials.add(shoeAccent);ownedMaterials.add(soleMat);
   for(const side of ['l','r']){
     const footBone=rig.getObjectByName('foot_'+side);
@@ -1686,24 +1687,27 @@ function makeRiggedPlayer(playerData,isUser) {
     const soleAccent=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.19,.012,.22),shoeAccent,ownedGeometries,ownedMaterials);
     soleAccent.position.set(0,-.001,.055);
   }
-  for(const [boneName] of [['hand_l'],['hand_r']]){
-    const wristBone=rig.getObjectByName(boneName);
-    if(wristBone){
-      const wristBand=addOwnedMesh(wristBone,new THREE.TorusGeometry(.052,.009,6,18),accentMat,ownedGeometries,ownedMaterials);
-      wristBand.rotation.x=Math.PI/2;wristBand.position.set(0,.015,0);
-    }
+  const wristSides=look.wristbands==='both'?['l','r']:look.wristbands==='left'?['l']:look.wristbands==='right'?['r']:[];
+  for(const side of wristSides){
+    const wristBone=rig.getObjectByName('hand_'+side);
+    if(!wristBone)continue;
+    const wristBand=addOwnedMesh(wristBone,new THREE.TorusGeometry(.052,.009,6,18),accentMat,ownedGeometries,ownedMaterials);
+    wristBand.rotation.x=Math.PI/2;wristBand.position.set(0,.015,0);
   }
   const compressionMat=new THREE.MeshStandardMaterial({
     color:palette.shortsColor,map:jerseyFabric,roughness:.88,side:THREE.DoubleSide
   });
   ownedMaterials.add(compressionMat);
-  const sleeveBone=rig.getObjectByName('lowerarm_l');
-  if(sleeveBone){
-    const compressionSleeve=addOwnedMesh(sleeveBone,new THREE.CylinderGeometry(.054,.064,.235,12,1,true),compressionMat,ownedGeometries,ownedMaterials);
-    compressionSleeve.position.set(0,-.105,0);
-    for(const y of [-.012,-.218]){
-      const sleeveCuff=addOwnedMesh(sleeveBone,new THREE.TorusGeometry(.058,.008,5,16),accentMat,ownedGeometries,ownedMaterials);
-      sleeveCuff.rotation.x=Math.PI/2;sleeveCuff.position.set(0,y,0);
+  if(look.armSleeve==='left'||look.armSleeve==='right'){
+    const sleeveSide=look.armSleeve==='left'?'l':'r';
+    const sleeveBone=rig.getObjectByName('lowerarm_'+sleeveSide);
+    if(sleeveBone){
+      const compressionSleeve=addOwnedMesh(sleeveBone,new THREE.CylinderGeometry(.054,.064,.235,12,1,true),compressionMat,ownedGeometries,ownedMaterials);
+      compressionSleeve.position.set(0,-.105,0);
+      for(const y of [-.012,-.218]){
+        const sleeveCuff=addOwnedMesh(sleeveBone,new THREE.TorusGeometry(.058,.008,5,16),accentMat,ownedGeometries,ownedMaterials);
+        sleeveCuff.rotation.x=Math.PI/2;sleeveCuff.position.set(0,y,0);
+      }
     }
   }
   for(const legSide of ['l','r']){
@@ -1711,8 +1715,9 @@ function makeRiggedPlayer(playerData,isUser) {
     if(!calfBone)continue;
     const sockMat=new THREE.MeshStandardMaterial({color:palette.sockColor,roughness:.9,side:THREE.DoubleSide});
     ownedMaterials.add(sockMat);
-    const legSleeve=addOwnedMesh(calfBone,new THREE.CylinderGeometry(.057,.068,.265,12,1,true),sockMat,ownedGeometries,ownedMaterials);
-    legSleeve.position.set(0,-.125,0);
+    const sockLength=look.sockHeight??.28;
+    const legSleeve=addOwnedMesh(calfBone,new THREE.CylinderGeometry(.057,.068,sockLength,12,1,true),sockMat,ownedGeometries,ownedMaterials);
+    legSleeve.position.set(0,-sockLength*.47,0);
     const legSleeveTop=addOwnedMesh(calfBone,new THREE.TorusGeometry(.061,.008,5,16),accentMat,ownedGeometries,ownedMaterials);
     legSleeveTop.rotation.x=Math.PI/2;legSleeveTop.position.set(0,-.018,0);
   }
@@ -1746,14 +1751,17 @@ function makeRiggedPlayer(playerData,isUser) {
   };
 }
 function makePlayer(playerData,isUser) {
+  let player=null;
   if(playerBaseScene){
-    try{return makeRiggedPlayer(playerData,isUser);}
-    catch(error){
-      console.error('Could not build the rigged player; using the procedural fallback for '+playerData.name,error);
-      return makeProceduralPlayer(playerData,isUser);
-    }
+    try{player=makeRiggedPlayer(playerData,isUser);}
+    catch(error){console.error('Could not build the rigged player; using the procedural fallback for '+playerData.name,error);}
   }
-  return makeProceduralPlayer(playerData,isUser);
+  if(!player)player=makeProceduralPlayer(playerData,isUser);
+  player.shotForm=getPlayerShotForm(playerData.name,playerData.position,playerData.stats);
+  player.motionProfile=getPlayerMotionProfile(playerData.name,playerData.position,playerData.stats);
+  player.gear=getPlayerGearProfile(playerData.name);
+  player.shotPose=null;player.aiBurst=null;player.aiMoveCooldown=0;player.aiBlockCooldown=0;
+  return player;
 }
 
 
@@ -2183,7 +2191,9 @@ function releaseShot(type='jump') {
   game.shotPoints=isTwoPointShot(user)?2:1;
   game.shotQuality=quality;
   ball.position.copy(start);
-  user.action=type;user.actionTime=type==='dunk'?1.05:.72;
+  user.action=type;
+  user.shotPose=type==='jump'?{elapsed:0,duration:user.shotForm.duration,form:user.shotForm}:null;
+  user.actionTime=type==='dunk'?1.05:type==='layup'?.78:user.shotForm.duration;
   user.vy=type==='dunk'?4.65:type==='layup'?3.5:2.55;user.onGround=false;
   faceToward(user,0,-6.3);
   $('shot-meter').classList.add('hidden');
@@ -2485,15 +2495,22 @@ function animatePlayer(player,dt,time) {
   }
   if(player.actionTime>0)player.actionTime=Math.max(0,player.actionTime-dt);
   else if(player.action!=='idle')player.action='idle';
-  if(player.currentAnimationAction&&desired==='run')player.currentAnimationAction.timeScale=player.isSprinting?1.42:1.12;
+  if(player.currentAnimationAction&&desired==='run'){
+    const cadence=player.motionProfile?.cadence||11.2;
+    player.currentAnimationAction.timeScale=(player.isSprinting?1.42:1.12)*(cadence/11.2);
+  }
   player.mixer.update(dt);
   const isBallHandler=game.started&&game.ballState==='held'&&(
     (game.carrier==='user'&&player===user)||(game.carrier==='cpu'&&player===cpu)
   );
   const isSpecialDribble=['cross','legs','behind','spin','inout','reverse'].includes(desired);
-  if(isBallHandler&&(['run','idle'].includes(desired)||isSpecialDribble)){
-    applyBallHandlingPose(player,time,moving,isSpecialDribble);
-  }
+  if(isBallHandler&&(['run','idle'].includes(desired)||isSpecialDribble))applyBallHandlingPose(player,time,moving,isSpecialDribble);
+  if(player===user&&game.charging)applyShotGatherPose(player,game.chargeValue);
+  else if(player.shotPose){
+    player.shotPose.elapsed=Math.min(player.shotPose.duration,player.shotPose.elapsed+dt);
+    applyIndividualShotPose(player,player.shotPose.elapsed/player.shotPose.duration,player.shotPose.form);
+    if(player.shotPose.elapsed>=player.shotPose.duration)player.shotPose=null;
+  }else if(moving&&desired==='run')applyPlayerRunStyle(player,time,isBallHandler);
   if(Number.isFinite(player.targetYaw)){
     const yawDelta=Math.atan2(Math.sin(player.targetYaw-player.group.rotation.y),Math.cos(player.targetYaw-player.group.rotation.y));
     const turnBlend=1-Math.exp(-dt*(moving?13.5:9.5));
@@ -2503,7 +2520,8 @@ function animatePlayer(player,dt,time) {
     player.vy=Math.max(0,player.vy-dt*12.5);
     if(player.vy===0)player.onGround=true;
   }
-  const gaitBob=player.onGround&&moving?Math.abs(Math.sin(time*Math.PI*2/.56))*.032:0;
+  const gaitRate=player.motionProfile?.cadence||11.2;
+  const gaitBob=player.onGround&&moving?Math.abs(Math.sin(time*gaitRate))*(player.motionProfile?.bounce||.03)*(player.isSprinting?1.22:1):0;
   player.group.position.y=player.vy+gaitBob;
   if(player.shadow){
     player.shadow.position.set(player.x,.025,player.z);
@@ -2748,8 +2766,8 @@ function updateCamera(dt) {
   if(!user)return;
   const ballInAir=game.started&&game.ballState==='flight';
   const closeFinish=game.started&&(
-    (user.action==='dunk'||user.action==='layup')||
-    (cpu.action==='dunk'||cpu.action==='layup')
+    (['dunk','layup','shoot'].includes(user.action)&&user.actionTime>.18)||
+    (['dunk','layup','shoot'].includes(cpu.action)&&cpu.actionTime>.18)
   );
   const wideMode=selectedMode==='3v3';
   const cameraX=user.x*.22+(ballInAir?(ball.position.x-user.x)*.13:0);
@@ -2772,14 +2790,14 @@ function updateFrame(now) {
     updateMovement(dt);
     cpuThink(dt);
     updateTeamAI(dt);
-    matchPlayers.forEach(player=>animatePlayer(player,dt,game.clock));
-    updateShot(dt);
     if(game.charging){
       const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
       game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/chargeDuration,0,1);
       $('meter-fill').style.width=(game.chargeValue*100)+'%';
       $('meter-grade').textContent=game.chargeValue>.78&&game.chargeValue<.89?'GREEN WINDOW':'HOLD';
     }
+    matchPlayers.forEach(player=>animatePlayer(player,dt,game.clock));
+    updateShot(dt);
     if(game.toastTimer>0){game.toastTimer-=dt;if(game.toastTimer<=0)$('toast').classList.add('hidden');}
     updateScoreboard();
   }
