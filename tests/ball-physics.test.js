@@ -86,7 +86,7 @@ test('two-point classification matches the visible semicircle drawn on the court
   assert.equal(isTwoPointShot({x:0,z:.85}),false);
 });
 
-test('3v3 passing initializes passEnd and uses the tested pass helpers',()=>{
+test('3v3 passing initializes passEnd and uses the tested pass helpers',async()=>{
   const fsModule=await import('node:fs');
   const mainSource=fsModule.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   const gameState=mainSource.match(/const game=\{[\s\S]*?\n\};/)?.[0]||'';
