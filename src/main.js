@@ -1196,7 +1196,7 @@ function updateShot(dt) {
         scored(game.carrier==='user'?'user':'cpu',game.shotPoints||1);
         return;
       }
-      const boardFaceZ=-6.665;
+      const boardFaceZ=-6.575;
       if(previousZ>boardFaceZ&&ball.position.z<=boardFaceZ&&Math.abs(ball.position.x)<.91&&ball.position.y>2.92&&ball.position.y<4.06){
         ball.position.z=boardFaceZ;
         game.ballVelocity.z=Math.abs(game.ballVelocity.z)*.68;
