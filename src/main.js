@@ -511,9 +511,9 @@ document.querySelectorAll('[data-mode]').forEach(button=>{
   button.addEventListener('click',()=>{
     selectedMode=button.dataset.mode;
     document.querySelectorAll('[data-mode]').forEach(item=>item.classList.toggle('active',item===button));
-    $('menu-mode-tag').textContent=selectedMode==='3v3'?'3V3 SQUAD':'1V1 SOLO';
-    $('start-btn').innerHTML=selectedMode==='3v3'?'<span>TIP OFF · 3V3</span><b>↗</b>':'<span>TIP OFF</span><b>↗</b>';
-    $('top-mode-label').textContent=selectedMode==='3v3'?'STREET LEAGUE · 3 ON 3':'STREET LEAGUE · 1 ON 1';
+    $('menu-mode-tag').textContent=selectedMode==='3v3'?'3대3 팀전':'1대1 개인전';
+    $('start-btn').innerHTML=selectedMode==='3v3'?'<span>경기 시작 · 3대3</span><b>↗</b>':'<span>경기 시작</span><b>↗</b>';
+    $('top-mode-label').textContent=selectedMode==='3v3'?'스트리트 리그 · 3대3':'스트리트 리그 · 1대1';
   });
 });
 
@@ -2485,7 +2485,7 @@ function releaseShot(type='jump') {
   $('shot-meter').classList.add('hidden');
   const label=quality>.88?'완벽한 슛 타이밍':quality>.65?'좋은 슛 타이밍':'수비 압박 슛';
   $('meter-grade').textContent=label;
-  setStatus(label,'RELEASE · TRACK THE FLIGHT');
+  setStatus(label,'슛을 놓았습니다 · 공의 궤적을 확인하세요');
 }
 function startDrive() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held')return;

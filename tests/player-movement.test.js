@@ -50,12 +50,11 @@ test('rigged uniforms add fabric, yoke, sleeves, side panels and layered shoes',
 import { resolvePlayerMovementInput } from '../src/player-movement.js';
 
 test('movement resolver supports WASD and arrow keys', () => {
-  assert.deepEqual(resolvePlayerMovementInput(new Set(['KeyW','KeyA'])), {
-    x: -Math.SQRT1_2, z: -Math.SQRT1_2, magnitude: 1
-  });
-  assert.deepEqual(resolvePlayerMovementInput(new Set(['ArrowRight'])), {
-    x: 1, z: 0, magnitude: 1
-  });
+  const diagonal=resolvePlayerMovementInput(new Set(['KeyW','KeyA']));
+  assert.ok(Math.abs(diagonal.x+Math.SQRT1_2)<1e-12);
+  assert.ok(Math.abs(diagonal.z+Math.SQRT1_2)<1e-12);
+  assert.equal(diagonal.magnitude,1);
+  assert.deepEqual(resolvePlayerMovementInput(new Set(['ArrowRight'])),{x:1,z:0,magnitude:1});
 });
 
 test('shift plus arrows stays reserved for dribble commands while WASD remains responsive', () => {
@@ -68,9 +67,10 @@ test('shift plus arrows stays reserved for dribble commands while WASD remains r
 });
 
 test('mobile stick input is clamped and normalized', () => {
-  assert.deepEqual(resolvePlayerMovementInput(new Set(),{x:2,y:2}), {
-    x: Math.SQRT1_2, z: Math.SQRT1_2, magnitude: 1
-  });
+  const stick=resolvePlayerMovementInput(new Set(),{x:2,y:2});
+  assert.ok(Math.abs(stick.x-Math.SQRT1_2)<1e-12);
+  assert.ok(Math.abs(stick.z-Math.SQRT1_2)<1e-12);
+  assert.equal(stick.magnitude,1);
 });
 
 test('check-ball movement can proceed without requiring E first', async () => {
