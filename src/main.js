@@ -3224,9 +3224,9 @@ function updateFrame(now) {
     try{renderer.render(scene,camera);}catch(renderError){console.error('[COURTSIDE] Fallback render failed:',renderError);}
   }
 }
-function pauseGame(forcePaused=null) {
+function pauseGame() {
   if(!game.started||game.finished)return;
-  const nextPaused=typeof forcePaused==='boolean'?forcePaused:!game.paused;
+  const nextPaused=!game.paused;
   if(nextPaused===game.paused)return;
   game.paused=nextPaused;
   clearGameplayInput();
