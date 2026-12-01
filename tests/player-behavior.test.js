@@ -1,0 +1,73 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,
+  getPlayerMotionProfile,evaluateRunPose,
+  calculateCpuDefenseTarget,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
+} from '../src/player-behavior.js';
+
+test('named players have meaningfully distinct shot-form profiles',()=>{
+  const curry=getPlayerShotForm('Stephen Curry','PG',{shooting:100});
+  const klay=getPlayerShotForm('Klay Thompson','SG',{shooting:98});
+  const luka=getPlayerShotForm('Luka Dončić','PG',{shooting:94});
+  const durant=getPlayerShotForm('Kevin Durant','SF',{shooting:99});
+  assert.notEqual(curry.style,klay.style);
+  assert.notEqual(curry.style,luka.style);
+  assert.notEqual(luka.style,durant.style);
+  assert.ok(new Set([curry.armLift,klay.armLift,luka.armLift,durant.armLift]).size>=3);
+});
+
+test('shot pose moves from gather into an extended follow-through',()=>{
+  const form=getPlayerShotForm('Stephen Curry','PG',{shooting:100});
+  const start=evaluateShotPose(form,0);
+  const release=evaluateShotPose(form,.72);
+  const end=evaluateShotPose(form,1);
+  assert.ok(release.upperarmR>start.upperarmR+45);
+  assert.ok(end.handR<start.handR);
+  assert.ok(end.upperarmL<start.upperarmL);
+});
+
+test('shot gather changes the hands and lowers the base before release',()=>{
+  const form=getPlayerShotForm('Luka Dončić','PG',{shooting:94});
+  const ready=evaluateShotGatherPose(form,0);
+  const loaded=evaluateShotGatherPose(form,1);
+  assert.ok(loaded.upperarmR>ready.upperarmR);
+  assert.ok(loaded.pelvis>ready.pelvis);
+});
+
+test('player locomotion rhythm differs by athlete and sprint exaggerates stride',()=>{
+  const curry=getPlayerMotionProfile('Stephen Curry','PG',{speed:91});
+  const jokic=getPlayerMotionProfile('Nikola Jokić','C',{speed:64});
+  const normal=evaluateRunPose(curry,1,false);
+  const sprint=evaluateRunPose(curry,1,true);
+  assert.notEqual(curry.cadence,jokic.cadence);
+  assert.ok(Math.abs(sprint.thighL)>Math.abs(normal.thighL));
+  assert.ok(curry.armSwing!==jokic.armSwing);
+});
+
+test('CPU defender anticipates the ballhandler movement and stays hoop-side',()=>{
+  const target=calculateCpuDefenseTarget({x:1,z:1,vx:2,vz:-1,dribbleHand:1});
+  assert.ok(target.x<1.5);
+  assert.ok(target.z<1.0);
+  assert.ok(target.x>=-6.65&&target.x<=6.65);
+});
+
+test('CPU lane selection favors the side with more defender space',()=>{
+  const lane=chooseAttackLane({x:0,z:0},[{x:-2.6,z:-2.0},{x:-2.1,z:-3.0}]);
+  assert.ok(lane.x>0);
+  assert.ok(lane.score>0);
+});
+
+test('CPU pass scoring rewards a receiver separated from defenders',()=>{
+  const open=scoreCpuPassTarget({x:4,z:-2},[{x:0,z:-2}]);
+  const covered=scoreCpuPassTarget({x:.2,z:-2},[{x:0,z:-2}]);
+  assert.ok(open>covered);
+});
+
+test('CPU chooses between pass, shot, finish, dribble and attack by game context',()=>{
+  assert.equal(chooseCpuOffenseIntent({distanceToHoop:4.5,defenderDistance:1.0,shooting:90,handle:90,openPassScore:2.2,threeVThree:true}),'pass');
+  assert.equal(chooseCpuOffenseIntent({distanceToHoop:4,defenderDistance:2.2,shooting:95}),'shoot');
+  assert.equal(chooseCpuOffenseIntent({distanceToHoop:1.5,defenderDistance:1,dunk:95}),'dunk');
+  assert.equal(chooseCpuOffenseIntent({distanceToHoop:4.4,defenderDistance:.8,handle:95,dribbleReady:true}),'dribble');
+  assert.equal(chooseCpuOffenseIntent({distanceToHoop:5.8,defenderDistance:1.5,drive:80}),'attack');
+});

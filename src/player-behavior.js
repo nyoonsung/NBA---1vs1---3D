@@ -1,0 +1,217 @@
+const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const smooth=(t)=>{const x=clamp(t,0,1);return x*x*(3-2*x);};
+
+const SHOT_ARCHETYPES={
+  quick:{style:'quick-release',setArm:12,armLift:94,elbowStart:34,elbowEnd:61,wristSnap:42,guideStart:34,guideEnd:8,guideElbow:30,torsoLean:-3,followLean:-2,kneeDip:15,baseWidth:7,duration:.88,recovery:8},
+  catchShoot:{style:'catch-and-shoot',setArm:18,armLift:102,elbowStart:42,elbowEnd:58,wristSnap:32,guideStart:42,guideEnd:14,guideElbow:34,torsoLean:-1,followLean:-1,kneeDip:12,baseWidth:5,duration:.96,recovery:5},
+  highArc:{style:'high-arc',setArm:16,armLift:112,elbowStart:38,elbowEnd:67,wristSnap:39,guideStart:39,guideEnd:12,guideElbow:31,torsoLean:-5,followLean:-2,kneeDip:17,baseWidth:6,duration:1.02,recovery:7},
+  fluid:{style:'fluid-one-motion',setArm:14,armLift:98,elbowStart:35,elbowEnd:60,wristSnap:34,guideStart:32,guideEnd:10,guideElbow:28,torsoLean:-4,followLean:-1,kneeDip:13,baseWidth:8,duration:.94,recovery:5},
+  stepback:{style:'stepback-fade',setArm:20,armLift:103,elbowStart:45,elbowEnd:66,wristSnap:36,guideStart:43,guideEnd:18,guideElbow:32,torsoLean:-12,followLean:-8,kneeDip:19,baseWidth:14,duration:1.04,recovery:4},
+  setShot:{style:'balanced-set-shot',setArm:21,armLift:91,elbowStart:40,elbowEnd:55,wristSnap:27,guideStart:35,guideEnd:10,guideElbow:30,torsoLean:-1,followLean:0,kneeDip:9,baseWidth:9,duration:1.02,recovery:4},
+  power:{style:'power-jumper',setArm:18,armLift:100,elbowStart:48,elbowEnd:62,wristSnap:30,guideStart:39,guideEnd:12,guideElbow:36,torsoLean:-8,followLean:-5,kneeDip:25,baseWidth:15,duration:1.02,recovery:7},
+  powerPush:{style:'power-push',setArm:24,armLift:86,elbowStart:43,elbowEnd:53,wristSnap:23,guideStart:31,guideEnd:5,guideElbow:26,torsoLean:-7,followLean:-5,kneeDip:21,baseWidth:17,duration:1.08,recovery:5},
+  ultraHigh:{style:'ultra-high-release',setArm:19,armLift:123,elbowStart:45,elbowEnd:72,wristSnap:38,guideStart:43,guideEnd:12,guideElbow:35,torsoLean:-9,followLean:-4,kneeDip:15,baseWidth:8,duration:1.06,recovery:6},
+  bigSet:{style:'big-man-set',setArm:26,armLift:94,elbowStart:49,elbowEnd:59,wristSnap:22,guideStart:38,guideEnd:7,guideElbow:28,torsoLean:-3,followLean:-2,kneeDip:11,baseWidth:17,duration:1.12,recovery:4},
+  hook:{style:'soft-hook',setArm:23,armLift:116,elbowStart:61,elbowEnd:84,wristSnap:18,guideStart:15,guideEnd:4,guideElbow:18,torsoLean:-10,followLean:-6,kneeDip:18,baseWidth:18,duration:1.16,recovery:5},
+  pushBig:{style:'two-hand-push',setArm:27,armLift:89,elbowStart:57,elbowEnd:62,wristSnap:15,guideStart:43,guideEnd:16,guideElbow:31,torsoLean:-5,followLean:-2,kneeDip:10,baseWidth:19,duration:1.14,recovery:3}
+};
+
+const PLAYER_SHOT_STYLES={
+  'Stephen Curry':'quick','Shai Gilgeous-Alexander':'highArc','Luka Dončić':'stepback',
+  'Kyrie Irving':'fluid','James Harden':'stepback','Chris Paul':'setShot',
+  'Derrick Rose':'power','Russell Westbrook':'power','Jamal Murray':'fluid',
+  'Lonzo Ball':'setShot','Dwyane Wade':'power','Manu Ginóbili':'fluid',
+  'Klay Thompson':'catchShoot','Devin Booker':'highArc','Anthony Edwards':'power',
+  'Zach LaVine':'highArc','DeMar DeRozan':'setShot','Ray Allen':'quick',
+  'Dennis Schröder':'quick','Seth Curry':'quick','Jordan Clarkson':'fluid',
+  'LeBron James':'power','Kevin Durant':'ultraHigh','Kawhi Leonard':'setShot',
+  'Jayson Tatum':'highArc','Paul George':'highArc','Jaylen Brown':'power',
+  'Jimmy Butler':'setShot','Paul Pierce':'stepback','Andrew Wiggins':'highArc',
+  'Mikal Bridges':'catchShoot','Dillon Brooks':'setShot','Gordon Hayward':'fluid',
+  'Giannis Antetokounmpo':'powerPush','Karl Malone':'bigSet','Dirk Nowitzki':'ultraHigh',
+  'Jaren Jackson Jr.':'highArc','Zion Williamson':'powerPush','Blake Griffin':'power',
+  'Dennis Rodman':'pushBig','Lauri Markkanen':'highArc','Draymond Green':'bigSet',
+  'Kyle Anderson':'pushBig','Jonathan Kuminga':'power','Victor Wembanyama':'ultraHigh',
+  'Nikola Jokić':'bigSet','Joel Embiid':'highArc','Anthony Davis':'highArc',
+  'Hakeem Olajuwon':'hook','Pau Gasol':'bigSet','Bam Adebayo':'power',
+  'Ben Wallace':'pushBig','Clint Capela':'pushBig','Jusuf Nurkić':'bigSet',
+  'Steven Adams':'pushBig'
+};
+
+const PLAYER_MOTION_STYLES={
+  'Stephen Curry':'shifty','Shai Gilgeous-Alexander':'glide','Luka Dončić':'power-glide',
+  'Kyrie Irving':'shifty','James Harden':'power-glide','Chris Paul':'compact',
+  'Derrick Rose':'explosive','Russell Westbrook':'explosive','Jamal Murray':'glide',
+  'Lonzo Ball':'long-stride','Dwyane Wade':'explosive','Manu Ginóbili':'glide',
+  'Klay Thompson':'upright','Devin Booker':'smooth','Anthony Edwards':'explosive',
+  'Zach LaVine':'long-stride','DeMar DeRozan':'smooth','Ray Allen':'upright',
+  'Dennis Schröder':'shifty','Seth Curry':'shifty','Jordan Clarkson':'glide',
+  'LeBron James':'power','Kevin Durant':'long-stride','Kawhi Leonard':'power-glide',
+  'Jayson Tatum':'smooth','Paul George':'long-stride','Jaylen Brown':'explosive',
+  'Jimmy Butler':'power','Paul Pierce':'power-glide','Andrew Wiggins':'long-stride',
+  'Mikal Bridges':'long-stride','Dillon Brooks':'power','Gordon Hayward':'smooth',
+  'Giannis Antetokounmpo':'power','Karl Malone':'power','Dirk Nowitzki':'long-stride',
+  'Jaren Jackson Jr.':'long-stride','Zion Williamson':'power','Blake Griffin':'power',
+  'Dennis Rodman':'relentless','Lauri Markkanen':'long-stride','Draymond Green':'power',
+  'Kyle Anderson':'slow-glide','Jonathan Kuminga':'explosive','Victor Wembanyama':'long-stride',
+  'Nikola Jokić':'heavy','Joel Embiid':'power','Anthony Davis':'long-stride',
+  'Hakeem Olajuwon':'glide','Pau Gasol':'heavy','Bam Adebayo':'power',
+  'Ben Wallace':'power','Clint Capela':'long-stride','Jusuf Nurkić':'heavy',
+  'Steven Adams':'heavy'
+};
+
+const MOTION_ARCHETYPES={
+  shifty:{cadence:11.9,stride:29,armSwing:25,hipTwist:7,torsoLean:5,bounce:.036},
+  glide:{cadence:10.8,stride:26,armSwing:20,hipTwist:5,torsoLean:3,bounce:.028},
+  'power-glide':{cadence:10.2,stride:29,armSwing:22,hipTwist:4,torsoLean:7,bounce:.031},
+  compact:{cadence:10.9,stride:24,armSwing:18,hipTwist:4,torsoLean:2,bounce:.025},
+  explosive:{cadence:12.7,stride:36,armSwing:31,hipTwist:8,torsoLean:10,bounce:.052},
+  'long-stride':{cadence:9.8,stride:37,armSwing:25,hipTwist:5,torsoLean:5,bounce:.035},
+  upright:{cadence:10.4,stride:27,armSwing:19,hipTwist:3,torsoLean:1,bounce:.024},
+  smooth:{cadence:10.6,stride:29,armSwing:21,hipTwist:5,torsoLean:3,bounce:.03},
+  power:{cadence:10.3,stride:33,armSwing:27,hipTwist:5,torsoLean:9,bounce:.041},
+  relentless:{cadence:11.1,stride:32,armSwing:28,hipTwist:7,torsoLean:7,bounce:.045},
+  'slow-glide':{cadence:8.9,stride:23,armSwing:16,hipTwist:3,torsoLean:2,bounce:.021},
+  heavy:{cadence:9.2,stride:26,armSwing:18,hipTwist:3,torsoLean:7,bounce:.024}
+};
+
+const FALLBACK_SHOT_BY_POSITION={PG:'fluid',SG:'quick',SF:'highArc',PF:'power',C:'bigSet'};
+const FALLBACK_MOTION_BY_POSITION={PG:'shifty',SG:'smooth',SF:'long-stride',PF:'power',C:'heavy'};
+const hashName=(name)=>[...String(name||'player')].reduce((sum,char)=>(sum*31+char.charCodeAt(0))>>>0,7);
+
+export function getPlayerShotForm(name,position='PG',stats={}) {
+  const style=PLAYER_SHOT_STYLES[name]||FALLBACK_SHOT_BY_POSITION[position]||'fluid';
+  const base=SHOT_ARCHETYPES[style];
+  const hash=hashName(name);
+  const variation=((hash% nine())-4)*.72;
+  const shooting=clamp(stats.shooting??75,40,100);
+  const abilityBias=(shooting-75)*.035;
+  return {
+    ...base,
+    style:base.style,
+    armLift:clamp(base.armLift+variation+abilityBias,78,128),
+    elbowStart:base.elbowStart+variation*.35,
+    elbowEnd:base.elbowEnd+variation*.55,
+    wristSnap:base.wristSnap+variation*.4,
+    torsoLean:base.torsoLean+variation*.12,
+    duration:clamp(base.duration+((hash%5)-2)*.012,.78,1.2),
+    releaseWindow:.78
+  };
+}
+function nine(){return 9;}
+
+export function evaluateShotPose(form,progress) {
+  const t=clamp(progress,0,1);
+  const lift=smooth((t-.18)/.48);
+  const snap=smooth((t-.42)/.18);
+  const guide=smooth((t-.52)/.2);
+  const recovery=smooth((t-.87)/.13);
+  const knee=smooth(t/.48);
+  return {
+    upperarmR:form.setArm+(form.armLift-form.setArm)*lift-form.recovery*.35*recovery,
+    lowerarmR:form.elbowStart+(form.elbowEnd-form.elbowStart)*lift-form.recovery*.18*recovery,
+    handR:-form.wristSnap*snap+4*recovery,
+    upperarmL:form.guideStart+(form.guideEnd-form.guideStart)*guide,
+    lowerarmL:form.guideElbow*(1-guide*.72),
+    spine:form.torsoLean*lift+form.followLean*guide,
+    pelvis:form.kneeDip*(1-knee),
+    thighL:form.kneeDip*.42*(1-knee),
+    thighR:form.kneeDip*.35*(1-knee)
+  };
+}
+
+export function evaluateShotGatherPose(form,progress) {
+  const p=smooth(clamp(progress,0,1));
+  return {
+    upperarmR:12+(form.setArm+12)*p,
+    lowerarmR:38+(form.elbowStart-38)*p,
+    handR:-5-form.wristSnap*.12*p,
+    upperarmL:10+form.guideStart*.55*p,
+    lowerarmL:20+form.guideElbow*.35*p,
+    spine:form.torsoLean*.35*p,
+    pelvis:form.kneeDip*.55*p,
+    thighL:form.kneeDip*.25*p,
+    thighR:form.kneeDip*.22*p
+  };
+}
+
+export function getPlayerMotionProfile(name,position='PG',stats={}) {
+  const style=PLAYER_MOTION_STYLES[name]||FALLBACK_MOTION_BY_POSITION[position]||'smooth';
+  const base=MOTION_ARCHETYPES[style];
+  const hash=hashName(name);
+  const variation=((hash%7)-3)*.018;
+  const speed=clamp(stats.speed??75,40,100);
+  return {
+    ...base,style,
+    cadence:base.cadence*(1+variation),
+    stride:base.stride+(speed-75)*.045,
+    armSwing:base.armSwing+(speed-75)*.035
+  };
+}
+
+export function evaluateRunPose(profile,phase,sprinting=false) {
+  const power=sprinting?1.16:1;
+  const wave=Math.sin(phase);
+  const opposite=-wave;
+  return {
+    thighL:wave*profile.stride*power,
+    thighR:opposite*profile.stride*power,
+    calfL:Math.max(0,-wave)*profile.stride*.72*power,
+    calfR:Math.max(0,wave)*profile.stride*.72*power,
+    upperarmL:-wave*profile.armSwing*power,
+    upperarmR:wave*profile.armSwing*power,
+    spineZ:Math.sin(phase*.5)*profile.hipTwist,
+    spineX:-profile.torsoLean*(sprinting?1.35:1),
+    pelvisZ:-Math.sin(phase*.5)*profile.hipTwist*.55
+  };
+}
+
+export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhead=.22) {
+  if(!ballhandler||![ballhandler.x,ballhandler.z].every(Number.isFinite))throw new TypeError('A valid ballhandler position is required');
+  const x=ballhandler.x+(Number.isFinite(ballhandler.vx)?ballhandler.vx:0)*lookAhead;
+  const z=ballhandler.z+(Number.isFinite(ballhandler.vz)?ballhandler.vz:0)*lookAhead;
+  let dx=x-hoop.x,dz=z-hoop.z;
+  const length=Math.hypot(dx,dz)||1;
+  dx/=length;dz/=length;
+  const sideX=dz,sideZ=-dx;
+  const dominant=ballhandler.dribbleHand===-1?-1:1;
+  return {
+    x:clamp(x-dx*.92+sideX*.12*dominant,-6.65,6.65),
+    z:clamp(z-dz*.92+sideZ*.12*dominant,-6.2,6.35)
+  };
+}
+
+export function chooseAttackLane(ball,defenders=[],hoop={x:0,z:-6.35}) {
+  if(!ball||![ball.x,ball.z].every(Number.isFinite))throw new TypeError('A valid ball position is required');
+  const targetZ=clamp(ball.z-2.05,hoop.z+.7,3.25);
+  const candidates=[-2.65,-1.25,0,1.25,2.65].map(x=>{
+    const nearest=defenders.length?Math.min(...defenders.map(d=>Math.hypot(x-d.x,targetZ-d.z))):3.2;
+    const hoopDistance=Math.hypot(x-hoop.x,targetZ-hoop.z);
+    const wallPenalty=Math.max(0,Math.abs(x)-5.8)*.7;
+    return {x,z:targetZ,score:nearest*1.25-hoopDistance*.16-wallPenalty};
+  });
+  return candidates.sort((a,b)=>b.score-a.score)[0];
+}
+
+export function scoreCpuPassTarget(target,defenders=[],hoop={x:0,z:-6.35}) {
+  if(!target||![target.x,target.z].every(Number.isFinite))return -Infinity;
+  const nearest=defenders.length?Math.min(...defenders.map(d=>Math.hypot(target.x-d.x,target.z-d.z))):3;
+  const hoopDistance=Math.hypot(target.x-hoop.x,target.z-hoop.z);
+  return nearest*1.25-hoopDistance*.08;
+}
+
+export function chooseCpuOffenseIntent({
+  distanceToHoop=6,defenderDistance=2,shooting=75,drive=70,handle=70,dunk=60,
+  shotClock=12,openPassScore=-Infinity,threeVThree=false,dribbleReady=true
+}={}) {
+  const pressure=clamp((1.85-defenderDistance)/1.85,0,1);
+  const urgent=shotClock<=3.2;
+  if(threeVThree&&openPassScore>1.75&&(pressure>.32||distanceToHoop>4.2)&&shotClock>1.4)return 'pass';
+  if(distanceToHoop<=2.15)return dunk>=82&&distanceToHoop<1.75?'dunk':'layup';
+  const shotWindow=distanceToHoop<=5.05||urgent;
+  const openShot=defenderDistance>=1.48||urgent;
+  if(shotWindow&&openShot&&(shooting>=76||distanceToHoop<=3.6||urgent))return 'shoot';
+  if(dribbleReady&&pressure>.38&&handle>=76)return 'dribble';
+  if(distanceToHoop<=4.8&&drive>=88&&pressure<.8)return 'drive';
+  return 'attack';
+}
