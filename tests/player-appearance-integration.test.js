@@ -58,7 +58,7 @@ test('rigged shorts cover the outer thigh during wide leg swings', async () => {
 test('paint shot meter widens its visual and judged release zone only inside the key', async () => {
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   const style=await readFile(new URL('../src/style.css',import.meta.url),'utf8');
-  assert.ok(source.includes('isInPaintArea(user.x,user.z)'));
+  assert.ok(source.includes('isInPaintArea(user.x,user.z,hoopTarget)'));
   assert.ok(source.includes("classList.toggle('paint-shot',inPaintShot)"));
   assert.ok(source.includes('isGoodShotTiming(game.chargeValue,inPaintShot)'));
   assert.ok(style.includes('.shot-meter.paint-shot .meter-perfect{left:66%;width:32%}'));
