@@ -2610,7 +2610,8 @@ function scored(by,points) {
   const you=game.scoreYou,cpuScore=game.scoreCpu;
   updateScoreboard();
   if((you>=11||cpuScore>=11)&&Math.abs(you-cpuScore)>=2){endGame(you>cpuScore?'user':'cpu');return;}
-  resetForCheck(by);
+  if(selectedMode==='3v3')resetForCheck(by==='user'?'cpu':'user','inbound');
+  else resetForCheck(by);
 }
 
 function ballAtHand(player, time) {
@@ -2824,7 +2825,8 @@ function releaseShot(type='jump') {
   const elapsed=performance.now()/1000-game.chargeStart;
   const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
   const power=clamp(elapsed/chargeDuration,.2,1);
-  const inPaintShot=isInPaintArea(user.x,user.z);
+  syncHoopTarget('user');
+  const inPaintShot=isInPaintArea(user.x,user.z,hoopTarget);
   const timing=getShotTimingScore(power,inPaintShot);
   const dx=cpu.x-user.x,dz=cpu.z-user.z;
   const defenderDist=Math.hypot(dx,dz);
@@ -2854,7 +2856,7 @@ function releaseShot(type='jump') {
   game.ballState='flight';game.carrier='user';game.shotResolved=false;
   game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType=type;game.pendingCheck=false;
   game.floorBounces=0;game.goalCrossed=false;
-  game.shotPoints=isTwoPointShot(user)?2:1;
+  game.shotPoints=isTwoPointShot(user,hoopTarget.z-getAttackDirection('user')*.65)?2:1;
   game.shotQuality=quality;
   ball.position.copy(start);
   game.cameraShake=Math.max(game.cameraShake,type==='dunk'?0.09:0.05);
@@ -2865,7 +2867,7 @@ function releaseShot(type='jump') {
   user.shotPose={elapsed:poseDuration*releaseProgress,duration:poseDuration,form:user.shotForm,type};
   user.actionTime=poseDuration*(1-releaseProgress)+.18;
   user.vy=type==='dunk'?7.8:type==='layup'?6.4:5.8;user.onGround=false;
-  faceToward(user,0,-6.3);
+  faceToward(user,hoopTarget.x,hoopTarget.z);
   $('shot-meter').classList.add('hidden');
   const label=quality>.88?'완벽한 슛 타이밍':quality>.65?'좋은 슛 타이밍':'수비 압박 슛';
   $('meter-grade').textContent=label;
@@ -2873,15 +2875,17 @@ function releaseShot(type='jump') {
 }
 function startDrive() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held')return;
-  const dist=Math.hypot(user.x, user.z+6.35);
+  syncHoopTarget('user');
+  const dist=Math.hypot(user.x-hoopTarget.x,user.z-hoopTarget.z);
+  const attackDirection=getAttackDirection('user');
   const drive=getEffectiveStat(user,'drive');
-  const toHoop=new THREE.Vector3(-user.x,0,-6.35-user.z).normalize();
+  const toHoop=new THREE.Vector3(hoopTarget.x-user.x,0,hoopTarget.z-user.z).normalize();
   user.driveDirectionX=toHoop.x;
   user.driveDirectionZ=toHoop.z;
   user.driveTimer=.32;
   user.vy=5.4;user.onGround=false;user.action='drive';user.actionTime=.55;
-  faceToward(user,0,-6.4);
-  if(dist<3.1||user.z<-4.3){
+  faceToward(user,hoopTarget.x,hoopTarget.z);
+  if(dist<3.1||Math.abs(user.z-hoopTarget.z)<2.2&&Math.abs(user.x)<2.2){
     const dunk=getEffectiveStat(user,'dunk');
     const type=(dunk>86&&dist<2.6)?'dunk':'layup';
     game.charging=true;
@@ -2981,9 +2985,9 @@ function secureRebound(team) {
   if(!game.reboundPending||selectedMode!=='3v3')return false;
   const handler=team==='user'?user:cpu;
   if(!handler)return false;
-  game.carrier=team;game.ballState='held';game.reboundPending=false;game.reboundTime=0;
+  game.carrier=team;syncHoopTarget(team);game.ballState='held';game.reboundPending=false;game.reboundTime=0;
   game.pendingCheck=false;game.checkTimer=0;game.charging=false;
-  game.shotClock=12;game.lastTouchTeam=team;
+  game.shotClock=getShotClockLimit();game.lastTouchTeam=team;
   game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
   game.passTarget=null;game.passTimer=0;game.goalCrossed=false;game.floorBounces=0;
   for(const player of matchPlayers){
@@ -3048,8 +3052,8 @@ function tryBlock() {
 }
 function checkBall() {
   if(!game.started||game.paused||game.finished||!game.pendingCheck||game.carrier!=='user')return false;
-  game.carrier='user';game.ballState='held';game.pendingCheck=false;game.checkTimer=0;
-  game.shotClock=12;game.charging=false;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
+  game.carrier='user';syncHoopTarget('user');game.ballState='held';game.pendingCheck=false;game.checkTimer=0;
+  game.shotClock=getShotClockLimit();game.charging=false;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
   game.passTarget=null;game.passTimer=0;
   user.vx=0;user.vz=0;user.moveX=0;user.moveZ=0;user.dribbleMove=null;user.aiBurst=null;
   ball.position.copy(ballAtHand(user,game.clock));
@@ -3105,6 +3109,7 @@ function advanceCpuBurst(dt) {
   return true;
 }
 function launchCpuShot(type='jump',pressure=0) {
+  syncHoopTarget('cpu');
   const shooting=getEffectiveStat(cpu,'shooting');
   applyShotGatherPose(cpu,.9);
   cpu.group.updateWorldMatrix(true,true);
@@ -3122,7 +3127,7 @@ function launchCpuShot(type='jump',pressure=0) {
   game.lastTouchTeam='cpu';game.ballAngularVelocity.set(-17.5,rand(-2.1,2.1),rand(-1.8,1.8));
   game.ballState='flight';game.carrier='cpu';game.goalCrossed=false;game.floorBounces=0;
   game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType='cpu';
-  game.shotQuality=quality;game.shotPoints=isTwoPointShot(cpu)?2:1;ball.position.copy(start);
+  game.shotQuality=quality;game.shotPoints=isTwoPointShot(cpu,hoopTarget.z-getAttackDirection('cpu')*.65)?2:1;ball.position.copy(start);
   const form=cpu.shotForm||getPlayerShotForm(cpu.data.name,cpu.data.position,cpu.data.stats);
   const poseDuration=type==='dunk'?.95:type==='layup'?.78:form.duration;
   cpu.shotPose={elapsed:poseDuration*.3,duration:poseDuration,form,type};
@@ -3134,9 +3139,10 @@ function launchCpuShot(type='jump',pressure=0) {
 }
 function cpuThink(dt) {
   if(!game.started||game.paused||game.finished||!user||!cpu)return;
+  syncHoopTarget(game.carrier);
   if(game.pendingCheck&&game.carrier==='cpu'){
     game.checkTimer=(game.checkTimer||0)+dt;
-    if(game.checkTimer>.75){game.pendingCheck=false;game.shotClock=12;$('check-hint')?.classList.add('hidden');setStatus('LIVE BALL · DEFEND','STAY IN FRONT · CONTEST');}
+    if(game.checkTimer>.75){game.pendingCheck=false;game.shotClock=getShotClockLimit();$('check-hint')?.classList.add('hidden');setStatus('LIVE BALL · DEFEND','STAY IN FRONT · CONTEST');}
     return;
   }
   if(advanceCpuBurst(dt))return;
@@ -3145,7 +3151,7 @@ function cpuThink(dt) {
   let targetX=cpu.x,targetZ=cpu.z;
 
   if(userHasBall){
-    const spot=calculateCpuDefenseTarget(user,{x:0,z:-6.35},.1);
+    const spot=calculateCpuDefenseTarget(user,hoopTarget,.1);
     targetX=spot.x;targetZ=spot.z;faceToward(cpu,user.x,user.z);
     const distance=Math.hypot(cpu.x-user.x,cpu.z-user.z);
     if(distance<1.02&&cpu.stealCooldown<game.clock&&Math.random()<dt*.3){
@@ -3182,14 +3188,14 @@ function cpuThink(dt) {
       if(startCpuDribble('cross',direction))return;
     }
     if(!cpu.aiLaneChoice||game.clock>=cpu.aiLaneUntil){
-      cpu.aiLaneChoice=chooseAttackLane(cpu,defenders,{x:0,z:-6.35});
+      cpu.aiLaneChoice=chooseAttackLane(cpu,defenders,hoopTarget);
       cpu.aiLaneUntil=game.clock+1.05;
     }
     targetX=cpu.aiLaneChoice.x;targetZ=cpu.aiLaneChoice.z;
     if(intent==='drive'&&distanceToHoop<3.1){
-      targetX=lerp(cpu.x,0,dt*2.4);targetZ=lerp(cpu.z,-5.15,dt*2.4);
+      targetX=lerp(cpu.x,0,dt*2.4);targetZ=lerp(cpu.z,hoopTarget.z-getAttackDirection('cpu')*5.15,dt*2.4);
     }
-    faceToward(cpu,0,-6.35);
+    faceToward(cpu,hoopTarget.x,hoopTarget.z);
   }else if(game.ballState==='flight'||(game.ballState==='loose'&&game.reboundPending)){
     targetX=ball.position.x+game.ballVelocity.x*.18;targetZ=ball.position.z+game.ballVelocity.z*.18;
     faceToward(cpu,ball.position.x,ball.position.z);
@@ -3824,7 +3830,8 @@ function updateFrame(now) {
           const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
           game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/chargeDuration,0,1);
           $('meter-fill').style.width=(game.chargeValue*100)+'%';
-          const inPaintShot=isInPaintArea(user.x,user.z);
+          syncHoopTarget('user');
+          const inPaintShot=isInPaintArea(user.x,user.z,hoopTarget);
           $('shot-meter').classList.toggle('paint-shot',inPaintShot);
           $('meter-grade').textContent=isGoodShotTiming(game.chargeValue,inPaintShot)
             ?'최적 타이밍':inPaintShot?'페인트존 · 타이밍 조절':'누르고 있기';
