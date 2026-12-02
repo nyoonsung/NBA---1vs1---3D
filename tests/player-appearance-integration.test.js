@@ -83,3 +83,18 @@ test('rigged uniform set is lifted together and uses a clean front jersey mark',
   assert.ok(source.includes('geometry.computeVertexNormals()'));
   assert.ok(source.includes('jerseyMarks.front.position.set')===false);
 });
+
+test('rigged avatars replace the one-piece body with articulated anatomy following the armature', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('object.isSkinnedMesh&&/SuperHero_Male|Eyebrows|Eyes/i.test(object.name)'));
+  assert.ok(source.includes('function createSegmentedRigBody(rig,skinMaterial,ownedGeometries,ownedMaterials)'));
+  for(const link of [
+    "'pelvis','spine_01'", "'spine_01','spine_02'", "'spine_02','spine_03'",
+    "'neck_01','Head'", "'upperarm_'+side,'lowerarm_'+side",
+    "'lowerarm_'+side,'hand_'+side", "'thigh_'+side,'calf_'+side",
+    "'calf_'+side,'foot_'+side"
+  ])assert.ok(source.includes(link),link);
+  assert.ok(source.includes('finger+\'_04_leaf_\'+side'));
+  assert.ok(source.includes('segment.quaternion.setFromUnitVectors'));
+  assert.ok(source.includes('createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials)'));
+});
