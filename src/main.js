@@ -2363,6 +2363,7 @@ function makePlayer(playerData,isUser) {
   player.shotForm=getPlayerShotForm(playerData.name,playerData.position,playerData.stats);
   player.motionProfile=getPlayerMotionProfile(playerData.name,playerData.position,playerData.stats);
   player.gear=getPlayerGearProfile(playerData.name);
+  player.offBallTargetScratch={x:0,z:0,role:''};
   player.shotPose=null;player.aiBurst=null;player.aiMoveCooldown=0;player.aiBlockCooldown=0;
   player.aiLaneChoice=null;player.aiLaneUntil=0;
   return player;
@@ -3075,55 +3076,77 @@ function resolvePlayerSpacing() {
     }
   }
 }
+const teamAiScratch={
+  blueSupport:[],redSupport:[],unmarked:[],
+  defensiveMatchup:{player:null,distance:Infinity,switched:false}
+};
+function collectSupportPlayers(team,handler,output) {
+  output.length=0;
+  for(const player of team)if(player!==handler)output.push(player);
+  return output;
+}
+function moveReboundSupport(players,team,dt) {
+  for(let index=0;index<players.length;index++){
+    const player=players[index],side=index===0?-1:1;
+    const targetX=clamp(ball.position.x+side*.78,-6.35,6.35);
+    const targetZ=clamp(ball.position.z+(team==='user'?.42:-.42),-13.2,13.2);
+    moveSupportPlayer(player,targetX,targetZ,dt);
+    jumpForRebound(player);
+    if(Math.hypot(ball.position.x-player.x,ball.position.z-player.z)<2.2)
+      faceToward(player,ball.position.x,ball.position.z);
+  }
+}
+function updateOffensiveSupport(players,handler,team,dt) {
+  const attackDirection=getAttackDirection(team);
+  for(let index=0;index<players.length;index++){
+    const player=players[index];
+    const spot=calculateOffBallSupportTarget(
+      player.data.position,handler,attackDirection,game.clock,index,player.offBallTargetScratch
+    );
+    player.offBallRole=spot.role;
+    player.offBallTargetX=spot.x;player.offBallTargetZ=spot.z;
+    moveSupportPlayer(player,spot.x,spot.z,dt);
+  }
+}
+function updateDefensiveSupport(defenders,attackers,handler,dt) {
+  const unmarked=teamAiScratch.unmarked;
+  unmarked.length=0;
+  for(const attacker of attackers)if(attacker!==handler)unmarked.push(attacker);
+  const matchupScratch=teamAiScratch.defensiveMatchup;
+  for(const player of defenders){
+    player.offBallRole='defense';
+    const matchup=chooseDefensiveMark(
+      player,unmarked,player.defensiveMarkId,2.2,matchupScratch
+    );
+    const mark=matchup?.player||handler;
+    const markedIndex=unmarked.indexOf(mark);
+    if(markedIndex>=0)unmarked.splice(markedIndex,1);
+    player.defensiveMarkId=mark===handler?null:mark.data.id;
+    const dx=mark.x-hoopTarget.x,dz=mark.z-hoopTarget.z,length=Math.hypot(dx,dz)||1;
+    moveSupportPlayer(player,mark.x-dx/length*.82,mark.z-dz/length*.82,dt);
+  }
+}
 function updateTeamAI(dt) {
   if(selectedMode!=='3v3'||!game.started||game.paused||game.finished||game.ballState==='pass')return;
   syncHoopTarget(game.carrier);
   const blueHasBall=game.carrier==='user'&&game.ballState==='held';
   const redHasBall=game.carrier==='cpu'&&game.ballState==='held';
-  const blueSupport=userTeam.filter(player=>player!==user),redSupport=cpuTeam.filter(player=>player!==cpu);
+  const blueSupport=collectSupportPlayers(userTeam,user,teamAiScratch.blueSupport);
+  const redSupport=collectSupportPlayers(cpuTeam,cpu,teamAiScratch.redSupport);
   if(game.ballState==='loose'&&game.reboundPending){
-    const moveToRebound=(players,team)=>{
-      players.forEach((player,index)=>{
-        const side=index===0?-1:1;
-        const targetX=clamp(ball.position.x+side*.78,-6.35,6.35);
-        const targetZ=clamp(ball.position.z+(team==='user'?.42:-.42),-13.2,13.2);
-        moveSupportPlayer(player,targetX,targetZ,dt);
-        jumpForRebound(player);
-        if(Math.hypot(ball.position.x-player.x,ball.position.z-player.z)<2.2)
-          faceToward(player,ball.position.x,ball.position.z);
-      });
-    };
-    moveToRebound(blueSupport,'user');
-    moveToRebound(redSupport,'cpu');
+    moveReboundSupport(blueSupport,'user',dt);
+    moveReboundSupport(redSupport,'cpu',dt);
     return;
   }
-  const setOffensiveSpots=(support,handler,team)=>{
-    const attackDirection=getAttackDirection(team);
-    support.forEach((player,index)=>{
-      const spot=calculateOffBallSupportTarget(
-        player.data.position,handler,attackDirection,game.clock,index
-      );
-      player.offBallRole=spot.role;
-      player.offBallTargetX=spot.x;player.offBallTargetZ=spot.z;
-      moveSupportPlayer(player,spot.x,spot.z,dt);
-    });
-  };
-  const setDefensiveSpots=(defenders,attackers,handler)=>{
-    const unmarked=attackers.filter(p=>p!==handler);
-    defenders.forEach(player=>{
-      player.offBallRole='defense';
-      const matchup=chooseDefensiveMark(player,unmarked,player.defensiveMarkId,2.2);
-      const mark=matchup?.player||handler;
-      const markedIndex=unmarked.indexOf(mark);
-      if(markedIndex>=0)unmarked.splice(markedIndex,1);
-      player.defensiveMarkId=mark===handler?null:mark.data.id;
-      const dx=mark.x-hoopTarget.x,dz=mark.z-hoopTarget.z,length=Math.hypot(dx,dz)||1;
-      moveSupportPlayer(player,mark.x-dx/length*.82,mark.z-dz/length*.82,dt);
-    });
-  };
-  if(blueHasBall){setOffensiveSpots(blueSupport,user,'user');setDefensiveSpots(redSupport,userTeam,user);}
-  else if(redHasBall){setOffensiveSpots(redSupport,cpu,'cpu');setDefensiveSpots(blueSupport,cpuTeam,cpu);}
+  if(blueHasBall){
+    updateOffensiveSupport(blueSupport,user,'user',dt);
+    updateDefensiveSupport(redSupport,userTeam,user,dt);
+  }else if(redHasBall){
+    updateOffensiveSupport(redSupport,cpu,'cpu',dt);
+    updateDefensiveSupport(blueSupport,cpuTeam,cpu,dt);
+  }
 }
+
 
 function getEffectiveStat(player,key) {
   const base=player.data.stats[key]??70;
