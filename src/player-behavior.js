@@ -134,7 +134,8 @@ export function evaluateSpecialDribbleBall(name,progress,startHand=1) {
 export function isInPaintArea(x,z,hoop={x:0,z:-6.35}) {
   if(![x,z,hoop?.x,hoop?.z].every(Number.isFinite))return false;
   const lateral=Math.abs(x-hoop.x);
-  const hoopDepth=z-hoop.z;
+  const attackDirection=Math.sign(hoop.z)||-1;
+  const hoopDepth=(hoop.z-z)*attackDirection;
   return lateral<=2.4&&hoopDepth>=.62&&hoopDepth<=5.28;
 }
 
