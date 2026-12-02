@@ -226,10 +226,13 @@ test('blocks use a narrow ball reach and produce a rebound only in 3v3',()=>{
   const userBlock=source.slice(userStart,userEnd);
   assert.ok(userBlock.includes('isBlockInRange(user,ball.position)'));
   assert.ok(userBlock.includes('defenderDistance<1.7'));
-  const cpuStart=source.indexOf("if(game.ballState==='flight'&&game.carrier==='user'&&game.clock-game.releaseAt<.28)");
+  const cpuStart=source.indexOf("if(game.ballState==='flight'&&game.clock-game.releaseAt<.28&&!game.autoBlockAttempted)");
   const cpuEnd=source.indexOf('\n  const defensePace',cpuStart);
   const cpuBlock=source.slice(cpuStart,cpuEnd);
-  assert.ok(cpuBlock.includes('isBlockInRange(projectedCpu,ball.position)'));
+  assert.ok(cpuBlock.includes('isBlockInRange(projectedBlocker,ball.position)'));
+  assert.ok(cpuBlock.includes("const defenders=defendingTeam==='cpu'"));
+  assert.ok(cpuBlock.includes('userTeam.filter(player=>player!==user)'));
+  assert.ok(cpuBlock.includes('game.autoBlockAttempted=true'));
 });
 
 test('CPU dunks retain their finish type so poster score feedback is shown for either team',async()=>{
@@ -273,4 +276,14 @@ test('passing ball uses a separate lightweight cyan trail instead of disabling t
   assert.ok(trail.includes("game.ballState!=='flight'&&game.ballState!=='pass'"));
   assert.ok(trail.includes("game.ballState==='pass'?0x83dfff"));
   assert.ok(trail.includes("game.ballState==='pass'?.48"));
+});
+
+test('3v3 user shots measure contest distance against every opposing defender',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function releaseShot(type=');
+  const end=source.indexOf('function startDrive()',start);
+  const shot=source.slice(start,end);
+  assert.ok(shot.includes("selectedMode==='3v3'&&cpuTeam.length?cpuTeam:[cpu]"));
+  assert.ok(shot.includes('findNearestPlayer(defendingPlayers,user).distance'));
+  assert.ok(shot.includes('const contest=clamp((1.75-defenderDist)/1.75,0,1)'));
 });

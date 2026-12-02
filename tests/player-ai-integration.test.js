@@ -106,3 +106,17 @@ test('player spacing resolves body overlap after team AI and before skeletal ani
   assert.ok(frame.indexOf("runFrameStage('player-spacing',resolvePlayerSpacing)")<
             frame.indexOf("for(const player of matchPlayers)"));
 });
+
+test('3v3 help defenders can attempt one timed automatic block per shot while 1v1 stays manual',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function cpuThink(dt)');
+  const end=source.indexOf('const makeRotationTrack',start);
+  const ai=source.slice(start,end);
+  assert.ok(ai.includes("const defenders=defendingTeam==='cpu'"));
+  assert.ok(ai.includes('userTeam.filter(player=>player!==user)'));
+  assert.ok(ai.includes('(cpuTeam.length?cpuTeam:[cpu])'));
+  assert.ok(ai.includes('!game.autoBlockAttempted'));
+  assert.ok(ai.includes('registerSuccessfulBlock(defendingTeam,blocker)'));
+  assert.ok(source.includes('autoBlockAttempted:false'));
+  assert.ok(source.includes('game.autoBlockAttempted=false'));
+});

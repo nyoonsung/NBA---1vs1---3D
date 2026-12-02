@@ -2370,7 +2370,7 @@ const game={
   defensiveAssist:false,blockWindow:0,toastTimer:0,aiShotCooldown:0,reboundPending:false,reboundTime:0,
   startAt:0,elapsed:0,signatureCooldown:0,moveDir:new THREE.Vector3(),netPulse:0,rimPulse:0,netAge:0,
   cameraZoom:0,cameraShake:0,scoreFxSerial:0,rimCollisionUntil:0,previousBallZ:0,
-  lastScoreBy:'',lastAction:'',lastTouchTeam:'user',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),passEnd:new THREE.Vector3(),passArcHeight:.58,passInterceptionAttempted:false,cpuPassCooldown:2
+  lastScoreBy:'',lastAction:'',lastTouchTeam:'user',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),passEnd:new THREE.Vector3(),passArcHeight:.58,passInterceptionAttempted:false,autoBlockAttempted:false,cpuPassCooldown:2
 };
 const tmpVec=new THREE.Vector3();
 const tmpHandFrom=new THREE.Vector3();
@@ -2648,7 +2648,7 @@ function resetForCheck(scorer='user',restart='center') {
   game.lastTouchTeam=scorer;game.ballState='held';game.reboundPending=false;game.reboundTime=0;
   game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=getShotClockLimit();
   game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
-  game.passTarget=null;game.passTimer=0;game.passInterceptionAttempted=false;
+  game.passTarget=null;game.passTimer=0;game.passInterceptionAttempted=false;game.autoBlockAttempted=false;
   matchPlayers.forEach((player)=>{
     player.vx=0;player.vz=0;player.moveX=0;player.moveZ=0;
     player.vy=0;player.jumpHeight=0;player.onGround=true;
@@ -3153,8 +3153,8 @@ function releaseShot(type='jump') {
   syncHoopTarget('user');
   const inPaintShot=isInPaintArea(user.x,user.z,hoopTarget);
   const timing=getShotTimingScore(power,inPaintShot);
-  const dx=cpu.x-user.x,dz=cpu.z-user.z;
-  const defenderDist=Math.hypot(dx,dz);
+  const defendingPlayers=selectedMode==='3v3'&&cpuTeam.length?cpuTeam:[cpu];
+  const defenderDist=findNearestPlayer(defendingPlayers,user).distance;
   const contest=clamp((1.75-defenderDist)/1.75,0,1);
   const shotStat=getEffectiveStat(user,'shooting');
   const quality=clamp((shotStat/100)*.62+timing*.43-contest*.23+(type==='layup'?.12:0),.12,1);
@@ -3183,6 +3183,7 @@ function releaseShot(type='jump') {
   game.floorBounces=0;game.goalCrossed=false;
   game.shotPoints=isTwoPointShot(user,hoopTarget.z-getAttackDirection('user')*.65)?2:1;
   game.shotQuality=quality;
+  game.autoBlockAttempted=false;
   ball.position.copy(start);
   if(quality>.92){
     showToast('PERFECT RELEASE','#9cf0c6');
@@ -3489,7 +3490,8 @@ function launchCpuShot(type='jump',pressure=0) {
   game.lastTouchTeam='cpu';game.ballAngularVelocity.set(-17.5,rand(-2.1,2.1),rand(-1.8,1.8));
   game.ballState='flight';game.carrier='cpu';game.goalCrossed=false;game.floorBounces=0;
   game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType=type;
-  game.shotQuality=quality;game.shotPoints=isTwoPointShot(cpu,hoopTarget.z-getAttackDirection('cpu')*.65)?2:1;ball.position.copy(start);
+  game.shotQuality=quality;game.shotPoints=isTwoPointShot(cpu,hoopTarget.z-getAttackDirection('cpu')*.65)?2:1;
+  game.autoBlockAttempted=false;ball.position.copy(start);
   if(type==='dunk'||type==='layup')triggerActionBurst('drive',cpu);
   const form=cpu.shotForm||getPlayerShotForm(cpu.data.name,cpu.data.position,cpu.data.stats);
   const poseDuration=type==='dunk'?.95:type==='layup'?.78:form.duration;
@@ -3566,16 +3568,28 @@ function cpuThink(dt) {
     if(game.ballState==='loose')jumpForRebound(cpu);
   }
 
-  if(game.ballState==='flight'&&game.carrier==='user'&&game.clock-game.releaseAt<.28){
-    const distance=Math.hypot(cpu.x-user.x,cpu.z-user.z);
-    const projectedCpu={...cpu,vy:5.8};
-    if(distance<1.65&&isBlockInRange(projectedCpu,ball.position)&&cpu.aiBlockCooldown<game.clock){
-      cpu.aiBlockCooldown=game.clock+1.38;
-      const blockRead=clamp(.14+(getEffectiveStat(cpu,'block')-getEffectiveStat(user,'shooting'))/300,.08,.3);
-      cpu.action='block';cpu.actionTime=.52;cpu.vy=5.8;cpu.onGround=false;
-      if(Math.random()<blockRead){
-        registerSuccessfulBlock('cpu',cpu);
-        return;
+  if(game.ballState==='flight'&&game.clock-game.releaseAt<.28&&!game.autoBlockAttempted){
+    const shootingTeam=game.carrier==='user'?'user':'cpu';
+    const defendingTeam=shootingTeam==='user'?'cpu':'user';
+    // In 3v3, off-ball defenders may help contest the release. In 1v1 the
+    // user-controlled defender remains manual, preserving the original input feel.
+    const defenders=defendingTeam==='cpu'
+      ? (cpuTeam.length?cpuTeam:[cpu])
+      : userTeam.filter(player=>player!==user);
+    const shooter=shootingTeam==='user'?user:cpu;
+    const nearestBlocker=findNearestPlayer(defenders,shooter);
+    const blocker=nearestBlocker.player;
+    if(blocker&&nearestBlocker.distance<1.65){
+      const projectedBlocker={...blocker,vy:5.8};
+      if(isBlockInRange(projectedBlocker,ball.position)&&blocker.aiBlockCooldown<game.clock){
+        game.autoBlockAttempted=true;
+        blocker.aiBlockCooldown=game.clock+1.38;
+        const blockRead=clamp(.14+(getEffectiveStat(blocker,'block')-getEffectiveStat(shooter,'shooting'))/300,.08,.32);
+        blocker.action='block';blocker.actionTime=.52;blocker.vy=5.8;blocker.onGround=false;
+        if(Math.random()<blockRead){
+          registerSuccessfulBlock(defendingTeam,blocker);
+          return;
+        }
       }
     }
   }
