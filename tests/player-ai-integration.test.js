@@ -120,3 +120,13 @@ test('3v3 help defenders can attempt one timed automatic block per shot while 1v
   assert.ok(source.includes('autoBlockAttempted:false'));
   assert.ok(source.includes('game.autoBlockAttempted=false'));
 });
+
+test('CPU offensive dribble intent selects from a handle-tiered move pool instead of always crossing over',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function cpuThink(dt)');
+  const end=source.indexOf('const makeRotationTrack',start);
+  const ai=source.slice(start,end);
+  assert.ok(ai.includes('const moveName=chooseCpuDribbleMove(getEffectiveStat(cpu,\'handle\'),Math.random())'));
+  assert.ok(ai.includes('startCpuDribble(moveName,direction)'));
+  assert.ok(source.includes('export function chooseCpuDribbleMove(handle,roll=.5)'));
+});
