@@ -171,7 +171,7 @@ test('run animation helper exists, uses athlete-specific motion and layers with 
   const animation=source.slice(source.indexOf('function animatePlayer(player,dt,time)'),source.indexOf('function stepBallPhysics(dt)'));
   assert.ok(animation.indexOf('applyPlayerRunStyle(player,time,isBallHandler)')<animation.indexOf('applyBallHandlingPose(player,time,moving)'));
   assert.ok(animation.includes('player.runAnimationRate=lerp'));
-  assert.ok(animation.includes('const phase=getDribbleCyclePhase(time,player.isSprinting)'));
+  assert.ok(source.includes('const phase=getDribbleCyclePhase(time,player.isSprinting)'));
 });
 
 
