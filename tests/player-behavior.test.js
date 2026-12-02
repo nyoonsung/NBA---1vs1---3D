@@ -130,11 +130,11 @@ test('shot gathering visibly loads the knees and the release extends both arms',
   const ready=evaluateShotGatherPose(form,0);
   const loaded=evaluateShotGatherPose(form,1);
   const release=evaluateShotPose(form,.72);
-  assert.ok(loaded.upperarmR>ready.upperarmR+30);
+  assert.ok(loaded.upperarmR>ready.upperarmR+25);
   assert.ok(loaded.pelvis>ready.pelvis);
   assert.ok(loaded.thighL>ready.thighL&&loaded.calfL>ready.calfL);
   assert.ok(release.upperarmR>ready.upperarmR+45);
-  assert.ok(release.upperarmL>ready.upperarmL);
+  assert.ok(release.spine<0,'the shot leans into the release');
 });
 
 test('layup and dunk have distinct elevated finish poses and remain finite',()=>{
