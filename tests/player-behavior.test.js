@@ -4,7 +4,7 @@ import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove
 } from '../src/player-behavior.js';
 
 test('named players have meaningfully distinct shot-form profiles',()=>{
@@ -238,4 +238,14 @@ test('pass interception accepts a reachable jump while respecting the horizontal
   const jumper={x:0,z:0,jumpHeight:1.2,data:{stats:{steal:72}}};
   assert.equal(findPassInterceptor([jumper],{x:0,y:3.0,z:.1})?.player,jumper);
   assert.equal(findPassInterceptor([jumper],{x:.9,y:2.0,z:0}),null);
+});
+
+test('CPU handle rating unlocks a wider dribble repertoire with deterministic move selection',()=>{
+  assert.equal(chooseCpuDribbleMove(65,0),'cross');
+  assert.equal(chooseCpuDribbleMove(65,1),'inout');
+  assert.equal(chooseCpuDribbleMove(80,0),'cross');
+  assert.equal(chooseCpuDribbleMove(80,.25),'legs');
+  assert.equal(chooseCpuDribbleMove(80,.99),'inout');
+  assert.equal(chooseCpuDribbleMove(100,.99),'reverse');
+  assert.throws(()=>chooseCpuDribbleMove(80,1.2),RangeError);
 });
