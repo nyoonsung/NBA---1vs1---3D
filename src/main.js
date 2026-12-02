@@ -1534,6 +1534,90 @@ function addOwnedMesh(parent,geometry,material,ownedGeometries,ownedMaterials) {
   ownedGeometries.add(geometry);ownedMaterials.add(material);
   return mesh;
 }
+function addBoneSegment(rig,startName,endName,material,ownedGeometries,ownedMaterials,startRadius,endRadius) {
+  const startBone=rig.getObjectByName(startName);
+  const endBone=rig.getObjectByName(endName);
+  if(!startBone||!endBone)return null;
+  const offset=endBone.position.clone();
+  const length=offset.length();
+  if(length<.012)return null;
+  const axis=offset.clone().normalize();
+  const overlap=(startRadius+endRadius)*.55;
+  const geometry=new THREE.CylinderGeometry(
+    endRadius,startRadius,length+overlap*2,18,2,false
+  );
+  const segment=addOwnedMesh(startBone,geometry,material,ownedGeometries,ownedMaterials);
+  segment.position.copy(offset).multiplyScalar(.5);
+  segment.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis);
+  // A slightly oval cross-section reads as anatomy, not as a stack of toy cylinders.
+  segment.scale.set(1,1,.88);
+  return segment;
+}
+function addBoneJoint(rig,boneName,material,ownedGeometries,ownedMaterials,radius,depthScale=.88) {
+  const bone=rig.getObjectByName(boneName);
+  if(!bone)return null;
+  const joint=addOwnedMesh(
+    bone,new THREE.SphereGeometry(radius,16,12),material,ownedGeometries,ownedMaterials
+  );
+  joint.scale.set(.96,1,depthScale);
+  return joint;
+}
+function createSegmentedRigBody(rig,skinMaterial,ownedGeometries,ownedMaterials) {
+  // Neck and head remain attached to their own joints, so head motion never drags the torso.
+  addBoneSegment(rig,'neck_01','Head',skinMaterial,ownedGeometries,ownedMaterials,.045,.052);
+  addBoneJoint(rig,'neck_01',skinMaterial,ownedGeometries,ownedMaterials,.047,.9);
+  const headBone=rig.getObjectByName('Head');
+  if(headBone){
+    const head=addOwnedMesh(
+      headBone,new THREE.SphereGeometry(.105,24,18),skinMaterial,ownedGeometries,ownedMaterials
+    );
+    head.scale.set(1.00,1.12,1.03);
+    head.position.set(0,0,0);
+  }
+
+  for(const side of ['l','r']){
+    // Each visible arm is split at the elbow and wrist, with small overlapping joint caps.
+    addBoneSegment(rig,'clavicle_'+side,'upperarm_'+side,skinMaterial,ownedGeometries,ownedMaterials,.043,.056);
+    addBoneSegment(rig,'upperarm_'+side,'lowerarm_'+side,skinMaterial,ownedGeometries,ownedMaterials,.058,.047);
+    addBoneSegment(rig,'lowerarm_'+side,'hand_'+side,skinMaterial,ownedGeometries,ownedMaterials,.047,.032);
+    addBoneJoint(rig,'upperarm_'+side,skinMaterial,ownedGeometries,ownedMaterials,.058,.9);
+    addBoneJoint(rig,'lowerarm_'+side,skinMaterial,ownedGeometries,ownedMaterials,.047,.88);
+    addBoneJoint(rig,'hand_'+side,skinMaterial,ownedGeometries,ownedMaterials,.033,.82);
+
+    const handBone=rig.getObjectByName('hand_'+side);
+    if(handBone){
+      const palm=addOwnedMesh(
+        handBone,new THREE.SphereGeometry(1,16,12),skinMaterial,ownedGeometries,ownedMaterials
+      );
+      palm.scale.set(.041,.071,.027);
+      palm.position.set(0,.043,0);
+    }
+
+    // The five fingers use their own phalange bones instead of one mitten-shaped hand.
+    const fingerRadii={index:.012,middle:.0125,ring:.0115,pinky:.0105,thumb:.014};
+    for(const [finger,baseRadius] of Object.entries(fingerRadii)){
+      for(let part=1;part<=3;part++){
+        const startName=finger+'_0'+part+'_'+side;
+        const endName=part===3?finger+'_04_leaf_'+side:finger+'_0'+(part+1)+'_'+side;
+        const startRadius=baseRadius*(part===1?1:.9);
+        const endRadius=baseRadius*(part===3?.68:.82);
+        addBoneSegment(
+          rig,startName,endName,skinMaterial,ownedGeometries,ownedMaterials,startRadius,endRadius
+        );
+        addBoneJoint(
+          rig,startName,skinMaterial,ownedGeometries,ownedMaterials,startRadius*.96,.9
+        );
+      }
+    }
+
+    // Shorts cover the upper attachment; thighs and calves remain separate below the hem.
+    addBoneSegment(rig,'thigh_'+side,'calf_'+side,skinMaterial,ownedGeometries,ownedMaterials,.079,.064);
+    addBoneSegment(rig,'calf_'+side,'foot_'+side,skinMaterial,ownedGeometries,ownedMaterials,.064,.044);
+    addBoneJoint(rig,'thigh_'+side,skinMaterial,ownedGeometries,ownedMaterials,.078,.9);
+    addBoneJoint(rig,'calf_'+side,skinMaterial,ownedGeometries,ownedMaterials,.064,.88);
+    addBoneJoint(rig,'foot_'+side,skinMaterial,ownedGeometries,ownedMaterials,.044,.86);
+  }
+}
 function createFittedJerseyGeometry(profile,radialSegments=40) {
   const positions=[],uvs=[],indices=[];
   for(let ring=0;ring<profile.length;ring++){
@@ -1701,6 +1785,11 @@ function makeRiggedPlayer(playerData,isUser) {
   const size=bounds.getSize(new THREE.Vector3());
   const minY=bounds.min.y;
   const height=Math.max(1,size.y);
+  // The source avatar is kept for its rig only; its one-piece body mesh is replaced by
+  // joint-following segments below. The original bounds are measured before hiding it.
+  rig.traverse((object)=>{
+    if(object.isSkinnedMesh&&/SuperHero_Male|Eyebrows|Eyes/i.test(object.name))object.visible=false;
+  });
   const build={
     compact:[.92,.99,.93],lean:[.90,1.04,.92],athletic:[.95,1,.95],
     power:[1.02,1.03,.99],stocky:[1.04,1,1.02],
@@ -1712,6 +1801,9 @@ function makeRiggedPlayer(playerData,isUser) {
   const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
   rig.scale.set(build[0],build[1]*playerHeight,build[2]);
   rig.updateMatrixWorld(true);
+  const bodySkinMat=new THREE.MeshStandardMaterial({color:look.skin,roughness:.84});
+  ownedMaterials.add(bodySkinMat);
+  createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials);
   const waistY=minY+height*.48;
   const chestY=minY+height*.68;
   const torsoBone=rig.getObjectByName('spine_02')||rig.getObjectByName('spine_01');
