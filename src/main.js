@@ -697,6 +697,65 @@ courtMark.rotation.x=-Math.PI/2;
 courtMark.position.set(0,.026,.85);
 court.add(courtMark);
 
+// The 3v3 mode uses a true full-court layout. Keep the original 1v1 court intact.
+const fullCourt=new THREE.Group();
+const fullCourtWood=new THREE.Mesh(new THREE.PlaneGeometry(15.2,28.4),woodMaterial);
+fullCourtWood.rotation.x=-Math.PI/2;
+fullCourtWood.receiveShadow=true;
+fullCourt.add(fullCourtWood);
+const fullPaintMaterial=new THREE.MeshBasicMaterial({color:0x37969b,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide});
+const fullLineMaterial=new THREE.LineBasicMaterial({color:0x285d64,transparent:true,opacity:.94});
+const fullMakeLine=(points,material=fullLineMaterial)=>{
+  const geometry=new THREE.BufferGeometry().setFromPoints(points.map(([x,y,z])=>new THREE.Vector3(x,y,z)));
+  const line=new THREE.Line(geometry,material);
+  fullCourt.add(line);
+  return line;
+};
+const fullRect=(x1,z1,x2,z2,y=.018)=>fullMakeLine([[x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2],[x1,y,z1]]);
+const fullArc=(cx,cz,r,start,end,segments=80,y=.02)=>{
+  const points=[];
+  for(let i=0;i<=segments;i++){const a=start+(end-start)*i/segments;points.push([cx+Math.cos(a)*r,y,cz+Math.sin(a)*r]);}
+  fullMakeLine(points);
+};
+fullRect(-7.5,-14,7.5,14);
+fullMakeLine([[-7.5,.02,0],[7.5,.02,0]]);
+const fullCenterCircle=new THREE.Mesh(new THREE.RingGeometry(1.55,1.58,64),new THREE.MeshBasicMaterial({color:0xffe5c6,side:THREE.DoubleSide}));
+fullCenterCircle.rotation.x=-Math.PI/2;
+fullCenterCircle.position.set(0,.022,0);
+fullCourt.add(fullCenterCircle);
+for(const end of [-1,1]){
+  const rimZ=end*12.7;
+  const keyCenterZ=rimZ-end*2.95;
+  const key=new THREE.Mesh(new THREE.PlaneGeometry(4.8,4.65),fullPaintMaterial);
+  key.rotation.x=-Math.PI/2;
+  key.position.set(0,.008,keyCenterZ);
+  fullCourt.add(key);
+  const closeKeyZ=rimZ-end*.6;
+  const freeThrowZ=rimZ-end*5.3;
+  fullRect(-2.45,closeKeyZ,2.45,freeThrowZ);
+  fullArc(0,freeThrowZ,1.8,end<0?0:Math.PI,end<0?Math.PI:Math.PI*2,56);
+  fullArc(0,closeKeyZ,.58,0,Math.PI*2,48);
+  const arcCenterZ=rimZ-end*.65;
+  fullArc(0,arcCenterZ,6.55,end<0?Math.PI*.07:Math.PI*1.07,end<0?Math.PI*.93:Math.PI*1.93,112);
+  for(const side of [-1,1])fullMakeLine([[side*6.55,.02,arcCenterZ],[side*6.55,.02,end*14]]);
+}
+const fullMarkCanvas=document.createElement('canvas');
+fullMarkCanvas.width=1024;fullMarkCanvas.height=180;
+const fullMarkCtx=fullMarkCanvas.getContext('2d');
+fullMarkCtx.textAlign='center';fullMarkCtx.textBaseline='middle';
+fullMarkCtx.font='900 92px Arial';fullMarkCtx.fillStyle='rgba(255,255,255,.94)';
+fullMarkCtx.fillText('COURTSIDE',512,82);
+fullMarkCtx.font='800 25px Arial';fullMarkCtx.fillStyle='rgba(255,236,186,.96)';
+fullMarkCtx.fillText('STREET LEAGUE  ·  FULL COURT 3 ON 3',512,143);
+const fullMarkTexture=new THREE.CanvasTexture(fullMarkCanvas);
+fullMarkTexture.colorSpace=THREE.SRGBColorSpace;
+const fullCourtMark=new THREE.Mesh(new THREE.PlaneGeometry(5.8,.78),new THREE.MeshBasicMaterial({map:fullMarkTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+fullCourtMark.rotation.x=-Math.PI/2;
+fullCourtMark.position.set(0,.026,.85);
+fullCourt.add(fullCourtMark);
+fullCourt.visible=false;
+scene.add(fullCourt);
+
 const PLAYER_MOVE_SPEED=4.85;
 const PLAYER_SPRINT_SPEED=8.35;
 const CPU_MOVE_SPEED=4.95;
@@ -722,6 +781,8 @@ const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.18,0.75),metal);arm.posi
 const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_RADIUS,RIM_TUBE_RADIUS,12,64),new THREE.MeshStandardMaterial({color:0xff7838,metalness:0.35,roughness:0.38}));
 rim.rotation.x=Math.PI/2;rim.position.set(0,3.05,0);rim.castShadow=true;hoop.add(rim);
 const net = new THREE.Group();
+net.name='basket-net';
+rim.name='basket-rim';
 const netMaterial = new THREE.LineBasicMaterial({color:0xf4f0e8,transparent:true,opacity:0.76});
 const netStrands=[];
 for(let i=0;i<16;i++){
@@ -735,6 +796,13 @@ for(let i=0;i<16;i++){
 }
 net.userData.strands=netStrands;
 hoop.add(net);
+const oppositeHoop=hoop.clone(true);
+oppositeHoop.position.set(0,0,12.7);
+oppositeHoop.rotation.y=Math.PI;
+oppositeHoop.visible=false;
+scene.add(oppositeHoop);
+const oppositeNet=oppositeHoop.getObjectByName('basket-net');
+const oppositeRim=oppositeHoop.getObjectByName('basket-rim');
 
 // Reusable lightweight burst particles, allocated once for the whole match.
 const SCORE_PARTICLE_COUNT=48;
@@ -798,19 +866,19 @@ const fanSkinPalette = [0xb47e5d,0x8f6249,0xd1a17b,0x704a38,0xa87552];
 const fanDummy = new THREE.Object3D();
 for (const side of [-1,1]) {
   for(let row=0;row<4;row++){
-    const seat=new THREE.Mesh(new THREE.BoxGeometry(.78,.24,16.2),seatMaterial);
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(.78,.24,28.2),seatMaterial);
     seat.position.set(side*(7.9+row*.55),.27+row*.27,0);
     seat.receiveShadow=true;scene.add(seat);
   }
-  const count=4*14;
+  const count=4*28;
   const bodies=new THREE.InstancedMesh(fanBodyGeometry,fanBodyMaterial,count);
   const heads=new THREE.InstancedMesh(fanHeadGeometry,fanHeadMaterial,count);
   bodies.castShadow=true;heads.castShadow=true;
   let index=0;
   for(let row=0;row<4;row++){
-    for(let col=0;col<14;col++){
+    for(let col=0;col<28;col++){
       const x=side*(7.92+row*.55);
-      const z=-7.0+col*1.02+(row%2)*.18;
+      const z=-13.55+col*1.0+(row%2)*.18;
       const baseY=.73+row*.27;
       fanDummy.position.set(x,baseY,z);
       fanDummy.rotation.set(.08,side===-1?Math.PI/2:-Math.PI/2,0);
@@ -849,9 +917,14 @@ const arenaSign=new THREE.Mesh(
   new THREE.MeshBasicMaterial({map:arenaSignTexture,side:THREE.DoubleSide})
 );
 arenaSign.position.set(0,5.85,-13.72);scene.add(arenaSign);
+const oppositeArenaSign=arenaSign.clone();
+oppositeArenaSign.position.set(0,5.85,13.72);
+oppositeArenaSign.rotation.y=Math.PI;
+oppositeArenaSign.visible=false;
+scene.add(oppositeArenaSign);
 const sidelineBoardMaterial=new THREE.MeshStandardMaterial({color:0x287580,emissive:0x0b353b,emissiveIntensity:.22,roughness:.62});
 for(const side of [-1,1]){
-  const sidelineBoard=new THREE.Mesh(new THREE.BoxGeometry(.16,.42,13.8),sidelineBoardMaterial);
+  const sidelineBoard=new THREE.Mesh(new THREE.BoxGeometry(.16,.42,28.2),sidelineBoardMaterial);
   sidelineBoard.position.set(side*7.62,.23,0);scene.add(sidelineBoard);
 }
 // A compact neighborhood blacktop: pastel shopfronts, awnings, palms and street lamps.
