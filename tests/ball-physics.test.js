@@ -153,11 +153,11 @@ test('out-of-bounds restart awards the opposite team from the last touch',()=>{
 test('game uses faster shared movement values for user, CPU and support players',async()=>{
   const fs=await import('node:fs');
   const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes('PLAYER_MOVE_SPEED=3.8'));
-  assert.ok(source.includes('PLAYER_SPRINT_SPEED=7.25'));
-  assert.ok(source.includes('CPU_MOVE_SPEED=4.25'));
-  assert.ok(source.includes('TEAMMATE_MOVE_SPEED=3.8'));
-  assert.ok(source.includes('DRIVE_BURST_SPEED=5.1'));
+  assert.ok(source.includes('PLAYER_MOVE_SPEED=4.35'));
+  assert.ok(source.includes('PLAYER_SPRINT_SPEED=7.8'));
+  assert.ok(source.includes('CPU_MOVE_SPEED=4.6'));
+  assert.ok(source.includes('TEAMMATE_MOVE_SPEED=4.25'));
+  assert.ok(source.includes('DRIVE_BURST_SPEED=5.8'));
 });
 test('ball visuals use visible tube seams and stronger spin during shots',async()=>{
   const fs=await import('node:fs');
