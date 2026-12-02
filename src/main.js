@@ -13,7 +13,7 @@ import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget
 } from './player-behavior.js';
 import './style.css';
 
@@ -3080,12 +3080,10 @@ function updateTeamAI(dt) {
   const setOffensiveSpots=(support,handler,team)=>{
     const attackDirection=getAttackDirection(team);
     support.forEach((player,index)=>{
-      const weakSide=handler.x>=0?-1:1,cutPhase=(game.clock+index*2.8)%6;
-      const cutting=index===1&&cutPhase<2.15;
-      const tx=index===0?weakSide*4.25:(cutting?handler.x*.22+weakSide*.72:weakSide*3.15);
-      const tz=index===0?clamp(handler.z+attackDirection*1.15,-12.2,12.2):
-        (cutting?clamp(handler.z+attackDirection*2.7,-12.2,12.2):clamp(handler.z+attackDirection*.35,-12.2,12.2));
-      moveSupportPlayer(player,tx,tz,dt);
+      const spot=calculateOffBallSupportTarget(
+        player.data.position,handler,attackDirection,game.clock,index
+      );
+      moveSupportPlayer(player,spot.x,spot.z,dt);
     });
   };
   const setDefensiveSpots=(defenders,attackers,handler)=>{
