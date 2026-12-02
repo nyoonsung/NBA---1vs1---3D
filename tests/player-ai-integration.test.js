@@ -143,11 +143,11 @@ test('CPU offensive dribble intent selects from a handle-tiered move pool instea
 test('3v3 offensive support uses position-aware screens, rolls and wing spacing',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   const behaviorSource=await readFile(new URL('../src/player-behavior.js',import.meta.url),'utf8');
-  const start=source.indexOf('function updateTeamAI(dt)');
-  const end=source.indexOf('function getEffectiveStat',start);
+  const start=source.indexOf('function updateOffensiveSupport(');
+  const end=source.indexOf('function updateDefensiveSupport(',start);
   const teamAI=source.slice(start,end);
   assert.ok(teamAI.includes('calculateOffBallSupportTarget('));
-  assert.ok(teamAI.includes('player.data.position,handler,attackDirection,game.clock,index'));
+  assert.ok(teamAI.includes('player.data.position,handler,attackDirection,game.clock,index,player.offBallTargetScratch'));
   assert.ok(behaviorSource.includes("role:'screen'"));
   assert.ok(behaviorSource.includes("role:'roll'"));
   assert.ok(behaviorSource.includes("role:'short-roll'"));
@@ -211,7 +211,7 @@ test('3v3 defensive AI keeps each off-ball matchup until a clear switch advantag
   const start=source.indexOf('function updateDefensiveSupport(');
   const end=source.indexOf('function updateTeamAI(dt)',start);
   const defense=source.slice(start,end);
-  assert.ok(defense.includes('chooseDefensiveMark('));
+  assert.ok(defense.includes('player,unmarked,player.defensiveMarkId,2.2,matchupScratch'));
   assert.ok(defense.includes('teamAiScratch.unmarked'));
   assert.ok(defense.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
   assert.ok(behavior.includes('export function chooseDefensiveMark('));
