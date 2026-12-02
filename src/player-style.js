@@ -135,12 +135,12 @@ const PLAYER_FACE_SHAPES = {
 };
 
 const FACE_SHAPE_PROFILES = {
-  oval:{width:1.00,height:1.02,depth:.98,jaw:1.00,eyeSpacing:1.00,browWidth:1.00,browTilt:0,noseWidth:1.00},
-  angular:{width:.98,height:1.04,depth:.98,jaw:.94,eyeSpacing:.98,browWidth:1.08,browTilt:-.035,noseWidth:.96},
-  round:{width:1.06,height:.98,depth:1.04,jaw:1.08,eyeSpacing:1.03,browWidth:1.02,browTilt:0,noseWidth:1.05},
-  square:{width:1.05,height:1.00,depth:1.02,jaw:1.12,eyeSpacing:.99,browWidth:1.12,browTilt:-.018,noseWidth:1.04},
-  long:{width:.94,height:1.09,depth:.97,jaw:.94,eyeSpacing:1.00,browWidth:.96,browTilt:.018,noseWidth:.96},
-  broad:{width:1.09,height:1.00,depth:1.04,jaw:1.15,eyeSpacing:1.04,browWidth:1.14,browTilt:-.012,noseWidth:1.08}
+  oval:{width:.98,height:1.02,depth:.96,jaw:.96,eyeSpacing:.99,browWidth:.98,browTilt:0,noseWidth:.96},
+  angular:{width:.94,height:1.04,depth:.93,jaw:.92,eyeSpacing:.97,browWidth:1.02,browTilt:-.03,noseWidth:.94},
+  round:{width:1.02,height:.99,depth:.98,jaw:.99,eyeSpacing:1.02,browWidth:.99,browTilt:0,noseWidth:1.00},
+  square:{width:1.00,height:1.00,depth:.96,jaw:1.00,eyeSpacing:.99,browWidth:1.04,browTilt:-.016,noseWidth:.99},
+  long:{width:.92,height:1.08,depth:.93,jaw:.92,eyeSpacing:.99,browWidth:.95,browTilt:.016,noseWidth:.94},
+  broad:{width:1.04,height:1.00,depth:.98,jaw:1.04,eyeSpacing:1.02,browWidth:1.06,browTilt:-.01,noseWidth:1.03}
 };
 
 export function getPlayerFaceProfile(playerName) {

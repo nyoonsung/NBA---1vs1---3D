@@ -513,16 +513,17 @@ $('upgrade-player-btn').addEventListener('click',upgradeSelectedPlayer);
 document.querySelectorAll('[data-mode]').forEach(button=>{
   button.addEventListener('click',()=>{
     selectedMode=button.dataset.mode;
+    applyCourtMode();
     document.querySelectorAll('[data-mode]').forEach(item=>{
       const active=item===button;
       item.classList.toggle('active',active);
       item.setAttribute('aria-pressed',String(active));
     });
-    $('menu-mode-tag').textContent=selectedMode==='3v3'?'3대3 팀전':'1대1 개인전';
+    $('menu-mode-tag').textContent=selectedMode==='3v3'?'풀코트 3대3 팀전':'1대1 개인전';
     $('start-btn').innerHTML=selectedMode==='3v3'
       ?'<span><small>TIP-OFF READY · 3V3</small>경기 시작 · 3대3</span><b>↗</b>'
       :'<span><small>TIP-OFF READY</small>경기 시작</span><b>↗</b>';
-    $('top-mode-label').textContent=selectedMode==='3v3'?'스트리트 리그 · 3대3':'스트리트 리그 · 1대1';
+    $('top-mode-label').textContent=selectedMode==='3v3'?'스트리트 리그 · 풀코트 3대3':'스트리트 리그 · 1대1';
   });
 });
 
@@ -697,6 +698,65 @@ courtMark.rotation.x=-Math.PI/2;
 courtMark.position.set(0,.026,.85);
 court.add(courtMark);
 
+// The 3v3 mode uses a true full-court layout. Keep the original 1v1 court intact.
+const fullCourt=new THREE.Group();
+const fullCourtWood=new THREE.Mesh(new THREE.PlaneGeometry(15.2,28.4),woodMaterial);
+fullCourtWood.rotation.x=-Math.PI/2;
+fullCourtWood.receiveShadow=true;
+fullCourt.add(fullCourtWood);
+const fullPaintMaterial=new THREE.MeshBasicMaterial({color:0x37969b,transparent:true,opacity:.3,depthWrite:false,side:THREE.DoubleSide});
+const fullLineMaterial=new THREE.LineBasicMaterial({color:0x285d64,transparent:true,opacity:.94});
+const fullMakeLine=(points,material=fullLineMaterial)=>{
+  const geometry=new THREE.BufferGeometry().setFromPoints(points.map(([x,y,z])=>new THREE.Vector3(x,y,z)));
+  const line=new THREE.Line(geometry,material);
+  fullCourt.add(line);
+  return line;
+};
+const fullRect=(x1,z1,x2,z2,y=.018)=>fullMakeLine([[x1,y,z1],[x2,y,z1],[x2,y,z2],[x1,y,z2],[x1,y,z1]]);
+const fullArc=(cx,cz,r,start,end,segments=80,y=.02)=>{
+  const points=[];
+  for(let i=0;i<=segments;i++){const a=start+(end-start)*i/segments;points.push([cx+Math.cos(a)*r,y,cz+Math.sin(a)*r]);}
+  fullMakeLine(points);
+};
+fullRect(-7.5,-14,7.5,14);
+fullMakeLine([[-7.5,.02,0],[7.5,.02,0]]);
+const fullCenterCircle=new THREE.Mesh(new THREE.RingGeometry(1.55,1.58,64),new THREE.MeshBasicMaterial({color:0xffe5c6,side:THREE.DoubleSide}));
+fullCenterCircle.rotation.x=-Math.PI/2;
+fullCenterCircle.position.set(0,.022,0);
+fullCourt.add(fullCenterCircle);
+for(const end of [-1,1]){
+  const rimZ=end*12.7;
+  const keyCenterZ=rimZ-end*2.95;
+  const key=new THREE.Mesh(new THREE.PlaneGeometry(4.8,4.65),fullPaintMaterial);
+  key.rotation.x=-Math.PI/2;
+  key.position.set(0,.008,keyCenterZ);
+  fullCourt.add(key);
+  const closeKeyZ=rimZ-end*.6;
+  const freeThrowZ=rimZ-end*5.3;
+  fullRect(-2.45,closeKeyZ,2.45,freeThrowZ);
+  fullArc(0,freeThrowZ,1.8,end<0?0:Math.PI,end<0?Math.PI:Math.PI*2,56);
+  fullArc(0,closeKeyZ,.58,0,Math.PI*2,48);
+  const arcCenterZ=rimZ-end*.65;
+  fullArc(0,arcCenterZ,6.55,end<0?Math.PI*.07:Math.PI*1.07,end<0?Math.PI*.93:Math.PI*1.93,112);
+  for(const side of [-1,1])fullMakeLine([[side*6.55,.02,arcCenterZ],[side*6.55,.02,end*14]]);
+}
+const fullMarkCanvas=document.createElement('canvas');
+fullMarkCanvas.width=1024;fullMarkCanvas.height=180;
+const fullMarkCtx=fullMarkCanvas.getContext('2d');
+fullMarkCtx.textAlign='center';fullMarkCtx.textBaseline='middle';
+fullMarkCtx.font='900 92px Arial';fullMarkCtx.fillStyle='rgba(255,255,255,.94)';
+fullMarkCtx.fillText('COURTSIDE',512,82);
+fullMarkCtx.font='800 25px Arial';fullMarkCtx.fillStyle='rgba(255,236,186,.96)';
+fullMarkCtx.fillText('STREET LEAGUE  ·  FULL COURT 3 ON 3',512,143);
+const fullMarkTexture=new THREE.CanvasTexture(fullMarkCanvas);
+fullMarkTexture.colorSpace=THREE.SRGBColorSpace;
+const fullCourtMark=new THREE.Mesh(new THREE.PlaneGeometry(5.8,.78),new THREE.MeshBasicMaterial({map:fullMarkTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide}));
+fullCourtMark.rotation.x=-Math.PI/2;
+fullCourtMark.position.set(0,.026,.85);
+fullCourt.add(fullCourtMark);
+fullCourt.visible=false;
+scene.add(fullCourt);
+
 const PLAYER_MOVE_SPEED=4.85;
 const PLAYER_SPRINT_SPEED=8.35;
 const CPU_MOVE_SPEED=4.95;
@@ -722,6 +782,8 @@ const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18,0.18,0.75),metal);arm.posi
 const rim = new THREE.Mesh(new THREE.TorusGeometry(RIM_RADIUS,RIM_TUBE_RADIUS,12,64),new THREE.MeshStandardMaterial({color:0xff7838,metalness:0.35,roughness:0.38}));
 rim.rotation.x=Math.PI/2;rim.position.set(0,3.05,0);rim.castShadow=true;hoop.add(rim);
 const net = new THREE.Group();
+net.name='basket-net';
+rim.name='basket-rim';
 const netMaterial = new THREE.LineBasicMaterial({color:0xf4f0e8,transparent:true,opacity:0.76});
 const netStrands=[];
 for(let i=0;i<16;i++){
@@ -735,9 +797,17 @@ for(let i=0;i<16;i++){
 }
 net.userData.strands=netStrands;
 hoop.add(net);
+const oppositeHoop=hoop.clone(true);
+oppositeHoop.position.set(0,0,12.7);
+oppositeHoop.rotation.y=Math.PI;
+oppositeHoop.visible=false;
+scene.add(oppositeHoop);
+const oppositeNet=oppositeHoop.getObjectByName('basket-net');
+const oppositeRim=oppositeHoop.getObjectByName('basket-rim');
 
 // Reusable lightweight burst particles, allocated once for the whole match.
 const SCORE_PARTICLE_COUNT=48;
+let scoreParticleOriginZ=-6.35;
 const scoreParticleGeometry=new THREE.BufferGeometry();
 const scoreParticlePositions=new Float32Array(SCORE_PARTICLE_COUNT*3);
 scoreParticleGeometry.setAttribute('position',new THREE.BufferAttribute(scoreParticlePositions,3).setUsage(THREE.DynamicDrawUsage));
@@ -798,19 +868,19 @@ const fanSkinPalette = [0xb47e5d,0x8f6249,0xd1a17b,0x704a38,0xa87552];
 const fanDummy = new THREE.Object3D();
 for (const side of [-1,1]) {
   for(let row=0;row<4;row++){
-    const seat=new THREE.Mesh(new THREE.BoxGeometry(.78,.24,16.2),seatMaterial);
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(.78,.24,28.2),seatMaterial);
     seat.position.set(side*(7.9+row*.55),.27+row*.27,0);
     seat.receiveShadow=true;scene.add(seat);
   }
-  const count=4*14;
+  const count=4*28;
   const bodies=new THREE.InstancedMesh(fanBodyGeometry,fanBodyMaterial,count);
   const heads=new THREE.InstancedMesh(fanHeadGeometry,fanHeadMaterial,count);
   bodies.castShadow=true;heads.castShadow=true;
   let index=0;
   for(let row=0;row<4;row++){
-    for(let col=0;col<14;col++){
+    for(let col=0;col<28;col++){
       const x=side*(7.92+row*.55);
-      const z=-7.0+col*1.02+(row%2)*.18;
+      const z=-13.55+col*1.0+(row%2)*.18;
       const baseY=.73+row*.27;
       fanDummy.position.set(x,baseY,z);
       fanDummy.rotation.set(.08,side===-1?Math.PI/2:-Math.PI/2,0);
@@ -849,9 +919,14 @@ const arenaSign=new THREE.Mesh(
   new THREE.MeshBasicMaterial({map:arenaSignTexture,side:THREE.DoubleSide})
 );
 arenaSign.position.set(0,5.85,-13.72);scene.add(arenaSign);
+const oppositeArenaSign=arenaSign.clone();
+oppositeArenaSign.position.set(0,5.85,13.72);
+oppositeArenaSign.rotation.y=Math.PI;
+oppositeArenaSign.visible=false;
+scene.add(oppositeArenaSign);
 const sidelineBoardMaterial=new THREE.MeshStandardMaterial({color:0x287580,emissive:0x0b353b,emissiveIntensity:.22,roughness:.62});
 for(const side of [-1,1]){
-  const sidelineBoard=new THREE.Mesh(new THREE.BoxGeometry(.16,.42,13.8),sidelineBoardMaterial);
+  const sidelineBoard=new THREE.Mesh(new THREE.BoxGeometry(.16,.42,28.2),sidelineBoardMaterial);
   sidelineBoard.position.set(side*7.62,.23,0);scene.add(sidelineBoard);
 }
 // A compact neighborhood blacktop: pastel shopfronts, awnings, palms and street lamps.
@@ -1043,7 +1118,7 @@ function addFaceDetails(group,look,skinMat,hairMat){
   const eyeWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.55});
   const eyeDark=new THREE.MeshStandardMaterial({color:0x171513,roughness:.55});
   const featureMat=new THREE.MeshStandardMaterial({color:0x3a2119,roughness:.9});
-  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.032,10,8),eyeWhite);
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.024,12,10),eyeWhite);
   const eyeR=eyeL.clone();
   eyeL.position.set(-.078*eyeSpacing,1.995,.198);eyeR.position.set(.078*eyeSpacing,1.995,.198);
   group.add(eyeL,eyeR);
@@ -1051,12 +1126,12 @@ function addFaceDetails(group,look,skinMat,hairMat){
     const pupil=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),eyeDark);
     pupil.position.set(x*eyeSpacing,1.993,.221);group.add(pupil);
   }
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(.039,10,8),skinMat);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.026,12,10),skinMat);
   nose.scale.set(.72,1.08,.88);nose.position.set(0,1.945,.218);group.add(nose);
-  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.088,.014,.016),featureMat);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.072,.01,.012),featureMat);
   mouth.position.set(0,1.895,.205);group.add(mouth);
   for(const x of [-.078,.078]){
-    const brow=new THREE.Mesh(new THREE.BoxGeometry(.072*(face.browWidth||1),.015,.016),hairMat);
+    const brow=new THREE.Mesh(new THREE.BoxGeometry(.06*(face.browWidth||1),.011,.012),hairMat);
     brow.position.set(x*eyeSpacing,2.04,.202);brow.rotation.z=x<0?-(face.browTilt||0):(face.browTilt||0);group.add(brow);
     const ear=new THREE.Mesh(new THREE.SphereGeometry(.044,10,8),skinMat);
     ear.scale.set(.65,1,.65);ear.position.set(x*2.85,1.96,0);group.add(ear);
@@ -1152,31 +1227,31 @@ function makeProceduralPlayer(playerData, isUser) {
   const soleMat=new THREE.MeshStandardMaterial({color:palette.soleColor,roughness:.88});
   const trim=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.52});
   const build={
-    compact:[.95,.99,.95],lean:[.92,1.04,.92],athletic:[1,1.02,1],
-    power:[1.08,1.03,1.04],stocky:[1.12,1,1.1],
-    'stocky-power':[1.15,1.03,1.12],'giant-power':[1.14,1.12,1.12],
-    'giant-stocky':[1.18,1.1,1.16],'long-lean':[.93,1.14,.93],
-    'long-athletic':[1,1.12,1],'long-power':[1.1,1.12,1.07],
-    'ultra-tall-lean':[.91,1.2,.92]
-  }[look.build]||[1,1,1];
+    compact:[.92,.99,.93],lean:[.90,1.04,.92],athletic:[.95,1.02,.95],
+    power:[1.02,1.03,.99],stocky:[1.04,1,1.02],
+    'stocky-power':[1.06,1.03,1.04],'giant-power':[1.08,1.12,1.05],
+    'giant-stocky':[1.10,1.10,1.08],'long-lean':[.91,1.14,.91],
+    'long-athletic':[.94,1.12,.94],'long-power':[1.02,1.12,1],
+    'ultra-tall-lean':[.89,1.2,.90]
+  }[look.build]||[.95,1,.95];
 
   const torso=new THREE.Group();
   torso.name='torso';
   torso.position.set(0,1.34,0);
   group.add(torso);
-  const torsoShell=new THREE.Mesh(new THREE.CapsuleGeometry(.345,.54,8,18),jersey);
+  const torsoShell=new THREE.Mesh(new THREE.CapsuleGeometry(.315,.54,8,18),jersey);
   torsoShell.scale.set(1,.98,.82);
   torsoShell.castShadow=true;
   torso.add(torsoShell);
-  const chestPanel=new THREE.Mesh(new THREE.BoxGeometry(.43,.23,.018),new THREE.MeshStandardMaterial({color:isUser?0x1e5d94:0x202b3d,roughness:.78}));
+  const chestPanel=new THREE.Mesh(new THREE.BoxGeometry(.39,.21,.014),new THREE.MeshStandardMaterial({color:isUser?0x1e5d94:0x202b3d,roughness:.78}));
   chestPanel.position.set(0,.13,.292);torso.add(chestPanel);
-  const hem=new THREE.Mesh(new THREE.BoxGeometry(.56,.045,.19),trim);
+  const hem=new THREE.Mesh(new THREE.BoxGeometry(.50,.035,.16),trim);
   hem.position.set(0,-.42,.005);torso.add(hem);
-  const collar=new THREE.Mesh(new THREE.TorusGeometry(.112,.018,8,28),trim);
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(.102,.014,8,28),trim);
   collar.rotation.x=Math.PI/2;collar.position.set(0,.55,0);torso.add(collar);
   const shoulderAccent=new THREE.MeshStandardMaterial({color:palette.trimColor,roughness:.55});
   for(const side of [-1,1]){
-    const shoulderPad=new THREE.Mesh(new THREE.SphereGeometry(.19,14,10),jersey);
+    const shoulderPad=new THREE.Mesh(new THREE.SphereGeometry(.16,14,10),jersey);
     shoulderPad.scale.set(1,.68,.8);shoulderPad.position.set(side*.285,.25,0);torso.add(shoulderPad);
     const sideStripe=new THREE.Mesh(new THREE.BoxGeometry(.035,.66,.19),shoulderAccent);
     sideStripe.position.set(side*.315,-.01,.015);torso.add(sideStripe);
@@ -1185,9 +1260,9 @@ function makeProceduralPlayer(playerData, isUser) {
   }
   const shortsGroup=new THREE.Group();
   shortsGroup.position.y=.85;torso.add(shortsGroup);shortsGroup.position.y-=torso.position.y;
-  const shortsMesh=new THREE.Mesh(new THREE.CylinderGeometry(.285,.32,.42,16,1,false),shorts);
+  const shortsMesh=new THREE.Mesh(new THREE.CylinderGeometry(.245,.27,.38,20,2,false),shorts);
   shortsMesh.castShadow=true;shortsGroup.add(shortsMesh);
-  const waistBand=new THREE.Mesh(new THREE.CylinderGeometry(.292,.292,.055,16),trim);
+  const waistBand=new THREE.Mesh(new THREE.CylinderGeometry(.252,.252,.05,20),trim);
   waistBand.position.y=.2;shortsGroup.add(waistBand);
   for(const side of [-1,1]){
     const shortStripe=new THREE.Mesh(new THREE.BoxGeometry(.035,.34,.27),shoulderAccent);
@@ -1196,7 +1271,7 @@ function makeProceduralPlayer(playerData, isUser) {
 
   const head=new THREE.Mesh(new THREE.SphereGeometry(.232,20,14),skin);
   const faceProfile=look.faceProfile||{width:1,height:1,depth:1};
-  head.scale.set(1.02*(faceProfile.width||1),1.07*(faceProfile.height||1),1.02*(faceProfile.depth||1));
+  head.scale.set(.96*(faceProfile.width||1),1.02*(faceProfile.height||1),.94*(faceProfile.depth||1));
   head.position.y=1.98;head.castShadow=true;group.add(head);
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.13,.2,14),skin);
   neck.position.y=1.76;group.add(neck);
@@ -1534,6 +1609,121 @@ function addOwnedMesh(parent,geometry,material,ownedGeometries,ownedMaterials) {
   ownedGeometries.add(geometry);ownedMaterials.add(material);
   return mesh;
 }
+function addBoneSegment(rig,startName,endName,material,ownedGeometries,ownedMaterials,startRadius,endRadius) {
+  const startBone=rig.getObjectByName(startName);
+  const endBone=rig.getObjectByName(endName);
+  if(!startBone||!endBone)return null;
+  const offset=endBone.position.clone();
+  const length=offset.length();
+  if(length<.012)return null;
+  const axis=offset.clone().normalize();
+  const overlap=(startRadius+endRadius)*.55;
+  const geometry=new THREE.CylinderGeometry(
+    endRadius,startRadius,length+overlap*2,18,2,false
+  );
+  const segment=addOwnedMesh(startBone,geometry,material,ownedGeometries,ownedMaterials);
+  segment.position.copy(offset).multiplyScalar(.5);
+  segment.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),axis);
+  // A slightly oval cross-section reads as anatomy, not as a stack of toy cylinders.
+  segment.scale.set(1,1,.88);
+  return segment;
+}
+function addBoneJoint(rig,boneName,material,ownedGeometries,ownedMaterials,radius,depthScale=.88) {
+  const bone=rig.getObjectByName(boneName);
+  if(!bone)return null;
+  const joint=addOwnedMesh(
+    bone,new THREE.SphereGeometry(radius,16,12),material,ownedGeometries,ownedMaterials
+  );
+  joint.scale.set(.96,1,depthScale);
+  return joint;
+}
+function createSegmentedRigBody(rig,skinMaterial,ownedGeometries,ownedMaterials) {
+  // Build the hidden core in overlapping sections so small torso rotations do not split it.
+  addBoneSegment(rig,'pelvis','spine_01',skinMaterial,ownedGeometries,ownedMaterials,.125,.135);
+  addBoneSegment(rig,'spine_01','spine_02',skinMaterial,ownedGeometries,ownedMaterials,.135,.15);
+  addBoneSegment(rig,'spine_02','spine_03',skinMaterial,ownedGeometries,ownedMaterials,.15,.13);
+  addBoneJoint(rig,'pelvis',skinMaterial,ownedGeometries,ownedMaterials,.125,.9);
+
+  // Neck and head remain attached to their own joints, so head motion never drags the torso.
+  addBoneSegment(rig,'neck_01','Head',skinMaterial,ownedGeometries,ownedMaterials,.045,.052);
+  addBoneJoint(rig,'neck_01',skinMaterial,ownedGeometries,ownedMaterials,.047,.9);
+  const headBone=rig.getObjectByName('Head');
+  if(headBone){
+    const head=addOwnedMesh(
+      headBone,new THREE.SphereGeometry(.105,24,18),skinMaterial,ownedGeometries,ownedMaterials
+    );
+    head.scale.set(1.00,1.12,1.03);
+    head.position.set(0,0,0);
+  }
+
+  for(const side of ['l','r']){
+    // Each visible arm is split at the elbow and wrist, with small overlapping joint caps.
+    addBoneSegment(rig,'clavicle_'+side,'upperarm_'+side,skinMaterial,ownedGeometries,ownedMaterials,.043,.056);
+    addBoneSegment(rig,'upperarm_'+side,'lowerarm_'+side,skinMaterial,ownedGeometries,ownedMaterials,.058,.047);
+    addBoneSegment(rig,'lowerarm_'+side,'hand_'+side,skinMaterial,ownedGeometries,ownedMaterials,.047,.032);
+    addBoneJoint(rig,'upperarm_'+side,skinMaterial,ownedGeometries,ownedMaterials,.058,.9);
+    addBoneJoint(rig,'lowerarm_'+side,skinMaterial,ownedGeometries,ownedMaterials,.047,.88);
+    addBoneJoint(rig,'hand_'+side,skinMaterial,ownedGeometries,ownedMaterials,.033,.82);
+
+    const handBone=rig.getObjectByName('hand_'+side);
+    if(handBone){
+      const palm=addOwnedMesh(
+        handBone,new THREE.SphereGeometry(1,16,12),skinMaterial,ownedGeometries,ownedMaterials
+      );
+      palm.scale.set(.041,.071,.027);
+      palm.position.set(0,.043,0);
+    }
+
+    // The five fingers use their own phalange bones instead of one mitten-shaped hand.
+    const fingerRadii={index:.012,middle:.0125,ring:.0115,pinky:.0105,thumb:.014};
+    for(const [finger,baseRadius] of Object.entries(fingerRadii)){
+      for(let part=1;part<=3;part++){
+        const startName=finger+'_0'+part+'_'+side;
+        const endName=part===3?finger+'_04_leaf_'+side:finger+'_0'+(part+1)+'_'+side;
+        const startRadius=baseRadius*(part===1?1:.9);
+        const endRadius=baseRadius*(part===3?.68:.82);
+        addBoneSegment(
+          rig,startName,endName,skinMaterial,ownedGeometries,ownedMaterials,startRadius,endRadius
+        );
+        addBoneJoint(
+          rig,startName,skinMaterial,ownedGeometries,ownedMaterials,startRadius*.96,.9
+        );
+      }
+    }
+
+    // Shorts cover the upper attachment; thighs and calves remain separate below the hem.
+    addBoneSegment(rig,'thigh_'+side,'calf_'+side,skinMaterial,ownedGeometries,ownedMaterials,.079,.064);
+    addBoneSegment(rig,'calf_'+side,'foot_'+side,skinMaterial,ownedGeometries,ownedMaterials,.064,.044);
+    addBoneJoint(rig,'thigh_'+side,skinMaterial,ownedGeometries,ownedMaterials,.078,.9);
+    addBoneJoint(rig,'calf_'+side,skinMaterial,ownedGeometries,ownedMaterials,.064,.88);
+    addBoneJoint(rig,'foot_'+side,skinMaterial,ownedGeometries,ownedMaterials,.044,.86);
+  }
+}
+function createFittedJerseyGeometry(profile,radialSegments=40) {
+  const positions=[],uvs=[],indices=[];
+  for(let ring=0;ring<profile.length;ring++){
+    const section=profile[ring];
+    for(let segment=0;segment<=radialSegments;segment++){
+      const u=segment/radialSegments;
+      const angle=u*Math.PI*2;
+      positions.push(Math.cos(angle)*section.x,section.y,Math.sin(angle)*section.z);
+      uvs.push(u,ring/(profile.length-1));
+    }
+  }
+  for(let ring=0;ring<profile.length-1;ring++){
+    for(let segment=0;segment<radialSegments;segment++){
+      const a=ring*(radialSegments+1)+segment;
+      const b=a+radialSegments+1;
+      indices.push(a,b,a+1,a+1,b,b+1);
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
 function createUniformFabricTexture(ownedTextures,variant='jersey') {
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
   const ctx=canvas.getContext('2d');
@@ -1562,28 +1752,28 @@ function createUniformFabricTexture(ownedTextures,variant='jersey') {
   ownedTextures.add(texture);
   return texture;
 }
-function createCurvedJerseyMarkGeometry(profile,width=.32,height=.39,centerY=.005) {
-  const columns=16,rows=24;
+function createCurvedJerseyMarkGeometry(profile,width=.29,height=.34,centerY=.005) {
+  const columns=18,rows=26;
   const positions=[],uvs=[],indices=[];
-  const radiusAt=(y)=>{
-    if(y<=profile[0].y)return profile[0].x;
+  const sectionAt=(y)=>{
+    if(y<=profile[0].y)return profile[0];
     for(let i=1;i<profile.length;i++){
       if(y<=profile[i].y){
         const a=profile[i-1],b=profile[i];
         const t=(y-a.y)/Math.max(1e-6,b.y-a.y);
-        return a.x+(b.x-a.x)*t;
+        return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
       }
     }
-    return profile[profile.length-1].x;
+    return profile[profile.length-1];
   };
   for(let row=0;row<=rows;row++){
     const v=row/rows;
     const y=centerY+(v-.5)*height;
-    const radius=radiusAt(y);
+    const section=sectionAt(y);
     for(let column=0;column<=columns;column++){
       const u=column/columns;
       const x=(u-.5)*width;
-      const z=Math.sqrt(Math.max(.001,radius*radius-x*x))+.003;
+      const z=section.z*Math.sqrt(Math.max(.001,1-(x*x)/(section.x*section.x)))+.004;
       positions.push(x,y,z);uvs.push(u,v);
     }
   }
@@ -1642,7 +1832,7 @@ function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTe
   const frontMaterial=new THREE.MeshBasicMaterial({map:frontTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
   const backMaterial=new THREE.MeshBasicMaterial({map:backTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
   ownedMaterials.add(frontMaterial);ownedMaterials.add(backMaterial);
-  const geometry=createCurvedJerseyMarkGeometry(jerseyProfile,.32,.39,.005);
+  const geometry=createCurvedJerseyMarkGeometry(jerseyProfile,.29,.34,.005);
   ownedGeometries.add(geometry);
   const front=new THREE.Mesh(geometry,frontMaterial);front.position.set(0,0,0);
   const back=new THREE.Mesh(geometry,backMaterial);back.position.set(0,0,0);back.rotation.y=Math.PI;
@@ -1676,17 +1866,25 @@ function makeRiggedPlayer(playerData,isUser) {
   const size=bounds.getSize(new THREE.Vector3());
   const minY=bounds.min.y;
   const height=Math.max(1,size.y);
+  // The source avatar is kept for its rig only; its one-piece body mesh is replaced by
+  // joint-following segments below. The original bounds are measured before hiding it.
+  rig.traverse((object)=>{
+    if(object.isSkinnedMesh&&/SuperHero_Male|Eyebrows|Eyes/i.test(object.name))object.visible=false;
+  });
   const build={
-    compact:[.95,.99,.95],lean:[.92,1.04,.92],athletic:[1,1,1],
-    power:[1.08,1.03,1.04],stocky:[1.12,1,1.1],
-    'stocky-power':[1.15,1.03,1.12],'giant-power':[1.14,1.12,1.12],
-    'giant-stocky':[1.18,1.1,1.16],'long-lean':[.93,1.14,.93],
-    'long-athletic':[1,1.12,1],'long-power':[1.1,1.12,1.07],
-    'ultra-tall-lean':[.91,1.2,.92]
-  }[look.build]||[1,1,1];
+    compact:[.92,.99,.93],lean:[.90,1.04,.92],athletic:[.95,1,.95],
+    power:[1.02,1.03,.99],stocky:[1.04,1,1.02],
+    'stocky-power':[1.06,1.03,1.04],'giant-power':[1.08,1.12,1.05],
+    'giant-stocky':[1.10,1.10,1.08],'long-lean':[.91,1.14,.91],
+    'long-athletic':[.94,1.12,.94],'long-power':[1.02,1.12,1],
+    'ultra-tall-lean':[.89,1.2,.90]
+  }[look.build]||[.95,1,.95];
   const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
   rig.scale.set(build[0],build[1]*playerHeight,build[2]);
   rig.updateMatrixWorld(true);
+  const bodySkinMat=new THREE.MeshStandardMaterial({color:look.skin,roughness:.84});
+  ownedMaterials.add(bodySkinMat);
+  createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials);
   const waistY=minY+height*.48;
   const chestY=minY+height*.68;
   const torsoBone=rig.getObjectByName('spine_02')||rig.getObjectByName('spine_01');
@@ -1698,54 +1896,60 @@ function makeRiggedPlayer(playerData,isUser) {
   const uniformLift=height*.11;
   const jerseyGroup=new THREE.Group();jerseyGroup.name='Jersey_'+playerData.id;
   rig.add(jerseyGroup);jerseyGroup.position.set(0,chestY-height*.09+uniformLift,0);rig.updateMatrixWorld(true);
-  // Jersey and shorts share the pelvis anchor so torso motion cannot pull the waistband apart.
-  if(pelvisBone)pelvisBone.attach(jerseyGroup);
-  else if(torsoBone)torsoBone.attach(jerseyGroup);
+  // The jersey follows the upper torso; shorts stay on the pelvis for natural waist separation.
+  if(torsoBone)torsoBone.attach(jerseyGroup);
+  else if(pelvisBone)pelvisBone.attach(jerseyGroup);
   const jerseyFabric=createUniformFabricTexture(ownedTextures,'jersey');
   const jerseyMat=new THREE.MeshStandardMaterial({color:jerseyColor,map:jerseyFabric,roughness:.84,metalness:.01,side:THREE.DoubleSide});
   const trimMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.6,side:THREE.DoubleSide});
   const accentMat=new THREE.MeshStandardMaterial({color:trimColor,roughness:.58,side:THREE.DoubleSide});
+  // A shaped cross-section tapers at the waist, opens gently over the chest,
+  // and narrows into the neck instead of creating a straight cylindrical shell.
   const jerseyProfile=[
-    new THREE.Vector2(.245,-.285),new THREE.Vector2(.238,-.22),
-    new THREE.Vector2(.232,-.08),new THREE.Vector2(.255,.055),
-    new THREE.Vector2(.282,.17),new THREE.Vector2(.27,.225),
-    new THREE.Vector2(.205,.255),new THREE.Vector2(.132,.265)
+    new THREE.Vector3(.218,-.245,.129),
+    new THREE.Vector3(.216,-.205,.132),
+    new THREE.Vector3(.225,-.105,.140),
+    new THREE.Vector3(.242,-.005,.148),
+    new THREE.Vector3(.255,.105,.154),
+    new THREE.Vector3(.247,.170,.150),
+    new THREE.Vector3(.198,.215,.127),
+    new THREE.Vector3(.128,.245,.098)
   ];
-  const jerseyGeometry=new THREE.LatheGeometry(jerseyProfile,32);
+  const jerseyGeometry=createFittedJerseyGeometry(jerseyProfile,40);
   const jerseyBody=addOwnedMesh(jerseyGroup,jerseyGeometry,jerseyMat,ownedGeometries,ownedMaterials);
   jerseyBody.position.set(0,0,0);
-  const collar=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.132,.012,8,28),trimMat,ownedGeometries,ownedMaterials);
-  collar.rotation.x=Math.PI/2;collar.position.set(0,.262,0);
-  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.246,.009,6,32),trimMat,ownedGeometries,ownedMaterials);
-  hem.rotation.x=Math.PI/2;hem.position.y=-.282;
+  const collar=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.118,.009,8,32),trimMat,ownedGeometries,ownedMaterials);
+  collar.rotation.x=Math.PI/2;collar.scale.set(1,.76,1);collar.position.set(0,.243,0);
+  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.218,.007,6,36),trimMat,ownedGeometries,ownedMaterials);
+  hem.rotation.x=Math.PI/2;hem.scale.set(1,.59,1);hem.position.y=-.244;
   for(const side of [-1,1]){
-    const strap=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.07,.205,.055),jerseyMat,ownedGeometries,ownedMaterials);
-    strap.position.set(side*.145,.17,0);
-    const strapEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.012,.19,.062),accentMat,ownedGeometries,ownedMaterials);
-    strapEdge.position.set(side*.176,.17,.004);
-    const armHole=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.105,.009,6,24),trimMat,ownedGeometries,ownedMaterials);
-    armHole.rotation.y=Math.PI/2;armHole.position.set(side*.245,.115,0);
-    const stripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.024,.46,.018),accentMat,ownedGeometries,ownedMaterials);
-    stripe.position.set(side*.239,-.025,.018);
-    const insetStripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.009,.39,.02),trimMat,ownedGeometries,ownedMaterials);
-    insetStripe.position.set(side*.205,-.025,.02);
-    const shoulderLine=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.022,.16,.022),accentMat,ownedGeometries,ownedMaterials);
-    shoulderLine.position.set(side*.154,.19,.07);
+    const strap=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.042,.19,.012),jerseyMat,ownedGeometries,ownedMaterials);
+    strap.position.set(side*.15,.17,.132);
+    const strapEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.007,.18,.014),accentMat,ownedGeometries,ownedMaterials);
+    strapEdge.position.set(side*.17,.17,.133);
+    const armHole=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.092,.007,6,24),trimMat,ownedGeometries,ownedMaterials);
+    armHole.rotation.y=Math.PI/2;armHole.position.set(side*.226,.115,0);
+    const stripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.012,.43,.01),accentMat,ownedGeometries,ownedMaterials);
+    stripe.position.set(side*.235,-.025,.045);
+    const insetStripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.006,.36,.008),trimMat,ownedGeometries,ownedMaterials);
+    insetStripe.position.set(side*.208,-.025,.078);
+    const shoulderLine=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.014,.14,.01),accentMat,ownedGeometries,ownedMaterials);
+    shoulderLine.position.set(side*.15,.18,.139);
   }
   const necklineCurve=new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-.105,.265,.018),new THREE.Vector3(-.075,.215,.095),
-    new THREE.Vector3(0,.17,.15),new THREE.Vector3(.075,.215,.095),new THREE.Vector3(.105,.265,.018)
+    new THREE.Vector3(-.095,.245,.07),new THREE.Vector3(-.068,.205,.125),
+    new THREE.Vector3(0,.17,.156),new THREE.Vector3(.068,.205,.125),new THREE.Vector3(.095,.245,.07)
   ]);
   addOwnedMesh(jerseyGroup,new THREE.TubeGeometry(necklineCurve,24,.011,6,false),accentMat,ownedGeometries,ownedMaterials);
-  const shoulderYoke=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.285,.026,.014),accentMat,ownedGeometries,ownedMaterials);
-  shoulderYoke.position.set(0,.235,.218);
-  const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.29,.007,.016),trimMat,ownedGeometries,ownedMaterials);
-  shoulderYokeEdge.position.set(0,.212,.221);
+  const shoulderYoke=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.22,.016,.008),accentMat,ownedGeometries,ownedMaterials);
+  shoulderYoke.position.set(0,.221,.13);
+  const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.225,.006,.008),trimMat,ownedGeometries,ownedMaterials);
+  shoulderYokeEdge.position.set(0,.205,.134);
   const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures,jerseyProfile);
   jerseyMarks.front.scale.set(1,1,1);
   jerseyMarks.back.scale.set(1,1,1);
   jerseyMarks.namePlate.scale.set(.86,.9,1);
-  jerseyMarks.namePlate.position.set(0,.205,-.247);
+  jerseyMarks.namePlate.position.set(0,.205,-.15);
   jerseyGroup.add(jerseyMarks.front,jerseyMarks.back,jerseyMarks.namePlate);
 
   const shortsGroup=new THREE.Group();shortsGroup.name='Shorts_'+playerData.id;
@@ -1754,31 +1958,31 @@ function makeRiggedPlayer(playerData,isUser) {
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
   for(const side of [-1,1]){
-    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.18,.195,.38,20,2,false),shortsMat,ownedGeometries,ownedMaterials);
-    shortLeg.position.set(side*.132,-.045,0);
-    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.024,.29,.135),accentMat,ownedGeometries,ownedMaterials);
-    shortSidePanel.position.set(side*.316,-.045,0);
-    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.018,.28,.018),accentMat,ownedGeometries,ownedMaterials);
-    piping.position.set(side*.337,-.045,.015);
-    const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.009,.23,.02),trimMat,ownedGeometries,ownedMaterials);
-    innerPiping.position.set(side*.294,-.045,.02);
-    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.19,.01,6,24),accentMat,ownedGeometries,ownedMaterials);
-    hemRing.rotation.x=Math.PI/2;hemRing.position.set(side*.132,-.235,0);
+    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.132,.145,.34,24,2,true),shortsMat,ownedGeometries,ownedMaterials);
+    shortLeg.position.set(side*.112,-.045,0);shortLeg.scale.set(1,1,.82);
+    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.012,.24,.012),accentMat,ownedGeometries,ownedMaterials);
+    shortSidePanel.position.set(side*.244,-.045,.008);
+    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.008,.25,.008),accentMat,ownedGeometries,ownedMaterials);
+    piping.position.set(side*.254,-.045,.016);
+    const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.006,.20,.008),trimMat,ownedGeometries,ownedMaterials);
+    innerPiping.position.set(side*.218,-.045,.018);
+    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.145,.006,6,28),accentMat,ownedGeometries,ownedMaterials);
+    hemRing.rotation.x=Math.PI/2;hemRing.scale.set(1,.82,1);hemRing.position.set(side*.112,-.215,0);
   }
   const waistMat=new THREE.MeshStandardMaterial({color:0xece9df,roughness:.68});
-  const waist=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.244,.25,.065,24),waistMat,ownedGeometries,ownedMaterials);
-  waist.position.y=.115;
-  const waistbandAccent=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.246,.008,6,32),accentMat,ownedGeometries,ownedMaterials);
-  waistbandAccent.rotation.x=Math.PI/2;waistbandAccent.position.y=.145;
-  const drawstring=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.09,.012,.018),trimMat,ownedGeometries,ownedMaterials);
-  drawstring.position.set(0,.15,.242);
+  const waist=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.224,.224,.05,32),waistMat,ownedGeometries,ownedMaterials);
+  waist.position.y=.12;waist.scale.set(1,1,.58);
+  const waistbandAccent=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.224,.006,6,36),accentMat,ownedGeometries,ownedMaterials);
+  waistbandAccent.rotation.x=Math.PI/2;waistbandAccent.scale.set(1,.58,1);waistbandAccent.position.y=.145;
+  const drawstring=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.07,.008,.012),trimMat,ownedGeometries,ownedMaterials);
+  drawstring.position.set(0,.15,.132);
   const hairColor=look.hairColor||(look.hair==='short-blond'?0xb58a4c:look.hair==='short-brown'?0x5a3b29:0x211a17);
   const hairMat=new THREE.MeshStandardMaterial({color:hairColor,roughness:.94});
   ownedMaterials.add(hairMat);
   if(headBone){
     const face=look.faceProfile||{width:1,height:1,depth:1,jaw:1,eyeSpacing:1,browWidth:1,browTilt:0,noseWidth:1};
     // Scale the head bone once so the skin, hair and added facial details stay aligned.
-    headBone.scale.multiply(new THREE.Vector3(face.width||1,face.height||1,face.depth||1));
+    headBone.scale.multiply(new THREE.Vector3((face.width||1)*.97,(face.height||1)*.99,(face.depth||1)*.96));
     headBone.updateMatrix();
     const hairStyle=look.hair||'short-fade';
     if(hairStyle!=='bald'){
@@ -1839,20 +2043,20 @@ function makeRiggedPlayer(playerData,isUser) {
     }
     if(look.beard&&look.beard!=='none'){
       const beardShape=look.beard;
-      const beardRadius=beardShape==='long'?.095:beardShape==='full'?.09:beardShape==='goatee'?.064:.077;
+      const beardRadius=beardShape==='long'?.082:beardShape==='full'?.076:beardShape==='goatee'?.055:.064;
       const beard=addOwnedMesh(headBone,new THREE.SphereGeometry(beardRadius,14,10),hairMat,ownedGeometries,ownedMaterials);
-      beard.scale.set(face.jaw||1,beardShape==='long'?.92:beardShape==='full'?.66:beardShape==='goatee'?.66:.34,.68);
-      beard.position.set(0,beardShape==='long'?-.075:beardShape==='goatee'?-.069:-.063,.078);
+      beard.scale.set((face.jaw||1)*.96,beardShape==='long'?.82:beardShape==='full'?.58:beardShape==='goatee'?.62:.30,.50);
+      beard.position.set(0,beardShape==='long'?-.073:beardShape==='goatee'?-.066:-.06,.074);
       if(beardShape==='full'||beardShape==='long'){
         for(const side of [-1,1]){
-          const jawPanel=addOwnedMesh(headBone,new THREE.SphereGeometry(.052,10,8),hairMat,ownedGeometries,ownedMaterials);
-          jawPanel.scale.set(.8,.72,.68);jawPanel.position.set(side*.064,-.033,.045);
+          const jawPanel=addOwnedMesh(headBone,new THREE.SphereGeometry(.043,10,8),hairMat,ownedGeometries,ownedMaterials);
+          jawPanel.scale.set(.78,.62,.55);jawPanel.position.set(side*.061,-.03,.052);
         }
       }
       if(beardShape!=='stubble'){
         for(const side of [-1,1]){
-          const moustache=addOwnedMesh(headBone,new THREE.SphereGeometry(.039,10,7),hairMat,ownedGeometries,ownedMaterials);
-          moustache.scale.set(1,.36,.42);moustache.position.set(side*.026,-.032,.116);
+          const moustache=addOwnedMesh(headBone,new THREE.SphereGeometry(.032,10,7),hairMat,ownedGeometries,ownedMaterials);
+          moustache.scale.set(1,.33,.38);moustache.position.set(side*.024,-.032,.111);
         }
       }
     }
@@ -1860,22 +2064,22 @@ function makeRiggedPlayer(playerData,isUser) {
     const faceDark=new THREE.MeshStandardMaterial({color:0x211915,roughness:.9});
     const faceWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.42});
     ownedMaterials.add(faceSkin);ownedMaterials.add(faceDark);ownedMaterials.add(faceWhite);
-    const eyeY=.021,eyeZ=.117,eyeX=.047*(face.eyeSpacing||1);
+    const eyeY=.022,eyeZ=.119,eyeX=.047*(face.eyeSpacing||1);
     for(const side of [-1,1]){
-      const ear=addOwnedMesh(headBone,new THREE.SphereGeometry(.027,10,8),faceSkin,ownedGeometries,ownedMaterials);
+      const ear=addOwnedMesh(headBone,new THREE.SphereGeometry(.023,12,10),faceSkin,ownedGeometries,ownedMaterials);
       ear.position.set(side*.112,-.005,.005);
-      const eye=addOwnedMesh(headBone,new THREE.SphereGeometry(.018,10,8),faceWhite,ownedGeometries,ownedMaterials);
+      const eye=addOwnedMesh(headBone,new THREE.SphereGeometry(.014,12,10),faceWhite,ownedGeometries,ownedMaterials);
       eye.position.set(side*eyeX,eyeY,eyeZ);
-      const pupil=addOwnedMesh(headBone,new THREE.SphereGeometry(.009,8,6),faceDark,ownedGeometries,ownedMaterials);
+      const pupil=addOwnedMesh(headBone,new THREE.SphereGeometry(.007,10,8),faceDark,ownedGeometries,ownedMaterials);
       pupil.position.set(side*eyeX,eyeY,eyeZ+.011);
-      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.052*(face.browWidth||1),.012,.015),hairMat,ownedGeometries,ownedMaterials);
-      brow.position.set(side*eyeX,.046,.105);
-      brow.rotation.z=side*(face.browTilt||0)+side*.018;
+      const brow=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.005,.033,3,7),hairMat,ownedGeometries,ownedMaterials);
+      brow.position.set(side*eyeX,.046,.106);
+      brow.rotation.z=Math.PI/2+side*(face.browTilt||0)+side*.018;
     }
-    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.02*(face.noseWidth||1),10,8),faceSkin,ownedGeometries,ownedMaterials);
-    nose.scale.set(.72,1,.86);nose.position.set(0,-.024,.132);
-    const mouth=addOwnedMesh(headBone,new THREE.BoxGeometry(.046,.006,.008),faceDark,ownedGeometries,ownedMaterials);
-    mouth.position.set(0,-.059,.119);
+    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.016*(face.noseWidth||1),12,10),faceSkin,ownedGeometries,ownedMaterials);
+    nose.scale.set(.68,.92,.78);nose.position.set(0,-.024,.13);
+    const mouth=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.0035,.022,3,7),faceDark,ownedGeometries,ownedMaterials);
+    mouth.rotation.z=Math.PI/2;mouth.position.set(0,-.059,.12);
     if(look.unibrow){
       const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.102,.012,.015),hairMat,ownedGeometries,ownedMaterials);
       brow.position.set(0,.047,.105);
@@ -2022,6 +2226,32 @@ const tmpVec=new THREE.Vector3();
 const tmpHandFrom=new THREE.Vector3();
 const tmpHandTo=new THREE.Vector3();
 const hoopTarget=new THREE.Vector3(0,3.05,-6.35);
+const ballPhysicsOptions={...BALL_PHYSICS};
+function getAttackDirection(team='user'){
+  return selectedMode==='3v3'&&team==='cpu'?1:-1;
+}
+function getShotClockLimit(){
+  return selectedMode==='3v3'?24:12;
+}
+function syncHoopTarget(team=game.carrier){
+  const direction=getAttackDirection(team);
+  hoopTarget.set(0,3.05,selectedMode==='3v3'?direction*12.7:-6.35);
+  return direction;
+}
+function applyCourtMode(){
+  const isFullCourt=selectedMode==='3v3';
+  court.visible=!isFullCourt;
+  fullCourt.visible=isFullCourt;
+  hoop.position.set(0,0,isFullCourt?-12.7:-6.35);
+  oppositeHoop.position.set(0,0,12.7);
+  oppositeHoop.visible=isFullCourt;
+  arenaSign.position.z=isFullCourt?-15.25:-13.72;
+  oppositeArenaSign.position.z=15.25;
+  oppositeArenaSign.visible=isFullCourt;
+  syncHoopTarget(game.carrier);
+  scoreRing.position.set(0,3.07,hoopTarget.z);
+  scoreLight.position.set(0,3.45,hoopTarget.z);
+}
 
 function setStatus(message, hint=message) {
   $('status-text').textContent=localizeUiText(message);
@@ -2032,6 +2262,7 @@ function showToast(message,color='#fff') {
 }
 function triggerScoreEffects(by,points) {
   game.scoreFxSerial++;
+  scoreParticleOriginZ=hoopTarget.z;
   if(points<=0)return;
   game.netPulse=Math.max(game.netPulse,1.45);
   game.netPulse=Math.max(game.netPulse,2.75);
@@ -2039,6 +2270,8 @@ function triggerScoreEffects(by,points) {
   game.cameraShake=Math.max(game.cameraShake,game.shotType==='dunk'?0.24:points>1?0.19:0.13);
 
   scoreRing.material.color.setHex(by==='user'?0xffc36e:0x79caff);
+  scoreRing.position.set(0,3.07,hoopTarget.z);
+  scoreLight.position.set(0,3.45,hoopTarget.z);
   scoreRing.scale.setScalar(.28);
   scoreRing.material.opacity=.96;
   scoreRing.userData.age=0;
@@ -2070,7 +2303,7 @@ function triggerScoreEffects(by,points) {
     const speed=.8+Math.random()*1.8;
     positions.array[i*3]=Math.cos(angle)*(.13+Math.random()*.16);
     positions.array[i*3+1]=3.03+Math.random()*.28;
-    positions.array[i*3+2]=-6.35+Math.sin(angle)*(.13+Math.random()*.16);
+    positions.array[i*3+2]=scoreParticleOriginZ+Math.sin(angle)*(.13+Math.random()*.16);
     velocities[i*3]=Math.cos(angle)*speed;
     velocities[i*3+1]=1.5+Math.random()*2.8;
     velocities[i*3+2]=Math.sin(angle)*speed;
@@ -2100,7 +2333,7 @@ function updateScoreParticles(dt) {
   for(let i=0;i<SCORE_PARTICLE_COUNT;i++){
     positions.array[i*3]=Math.cos(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.13+velocities[i*3]*t;
     positions.array[i*3+1]=3.03+velocities[i*3+1]*t-3.2*t*t;
-    positions.array[i*3+2]=-6.35+Math.sin(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.13+velocities[i*3+2]*t;
+    positions.array[i*3+2]=scoreParticleOriginZ+Math.sin(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.13+velocities[i*3+2]*t;
   }
   positions.needsUpdate=true;
   scoreParticles.material.opacity=1-t/burst.lifetime;
@@ -2157,12 +2390,15 @@ function updateCourtEffects(dt) {
     p[6]=bx*r3-sway*.034;p[7]=2.25-pulse*(.16+.07*Math.sin(phase*.6+.4));p[8]=bz*r3+sway*.034;
     attr.needsUpdate=true;
   }
-  net.rotation.x=Math.sin(game.netAge*21)*pulse*.09;
-  net.rotation.z=Math.cos(game.netAge*18)*pulse*.12;
-  rim.rotation.z=Math.sin(game.netAge*20)*game.rimPulse*.035;
-  rim.rotation.z+=Math.sin(game.netAge*31)*game.rimPulse*.018;
-  rim.rotation.x=Math.PI/2+Math.cos(game.netAge*17)*game.rimPulse*.022;
-  rim.scale.set(1+game.rimPulse*.026,1,1+game.rimPulse*.026);
+  for(const activeNet of [net,oppositeNet].filter(Boolean)){
+    activeNet.rotation.x=Math.sin(game.netAge*21)*pulse*.09;
+    activeNet.rotation.z=Math.cos(game.netAge*18)*pulse*.12;
+  }
+  for(const activeRim of [rim,oppositeRim].filter(Boolean)){
+    activeRim.rotation.z=Math.sin(game.netAge*20)*game.rimPulse*.035+Math.sin(game.netAge*31)*game.rimPulse*.018;
+    activeRim.rotation.x=Math.PI/2+Math.cos(game.netAge*17)*game.rimPulse*.022;
+    activeRim.scale.set(1+game.rimPulse*.026,1,1+game.rimPulse*.026);
+  }
 }
 function updateScoreboard() {
   $('you-score').textContent=game.scoreYou;
@@ -2182,12 +2418,16 @@ function faceToward(player,x,z) {
   player.targetYaw=Math.atan2(-dx,-dz);
 }
 function setPlayerPosition(player,x,z) {
-  player.x=clamp(x,-7,7);player.z=clamp(z,-6.65,6.75);
+  player.x=clamp(x,-7,7);player.z=clamp(z,selectedMode==='3v3'?-13.7:-6.65,selectedMode==='3v3'?13.7:6.75);
   player.group.position.set(player.x,player.jumpHeight||0,player.z);
   if(player.shadow)player.shadow.position.set(player.x,.025,player.z);
 }
-function resetForCheck(scorer='user') {
-  game.carrier=scorer;game.lastTouchTeam=scorer;game.ballState='held';game.reboundPending=false;game.reboundTime=0;game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;game.passTarget=null;game.passTimer=0;
+function resetForCheck(scorer='user',restart='center') {
+  game.carrier=scorer;syncHoopTarget(scorer);
+  game.lastTouchTeam=scorer;game.ballState='held';game.reboundPending=false;game.reboundTime=0;
+  game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=getShotClockLimit();
+  game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
+  game.passTarget=null;game.passTimer=0;
   matchPlayers.forEach((player)=>{
     player.vx=0;player.vz=0;player.moveX=0;player.moveZ=0;
     player.vy=0;player.jumpHeight=0;player.onGround=true;
@@ -2196,42 +2436,60 @@ function resetForCheck(scorer='user') {
     if(player===cpu){player.aiLaneChoice=null;player.aiLaneUntil=0;player.aiMoveCooldown=game.clock+.55;}
   });
   if(selectedMode==='3v3'){
-    if(scorer==='user'){
-      setPlayerPosition(user,0,0.65);setPlayerPosition(cpu,0,-0.85);
-      faceToward(user,0,-6);faceToward(cpu,0,0.65);
+    const attackDirection=getAttackDirection(scorer);
+    const ownEndZ=-attackDirection*12.7;
+    if(restart==='inbound'){
+      const inboundZ=ownEndZ+attackDirection*1.9;
+      setPlayerPosition(scorer==='user'?user:cpu,0,inboundZ);
+      setPlayerPosition(scorer==='user'?cpu:user,0,inboundZ+attackDirection*3.1);
+      faceToward(scorer==='user'?user:cpu,0,attackDirection<0?-12.7:12.7);
+      faceToward(scorer==='user'?cpu:user,0,inboundZ);
+      const attacking=scorerTeamPlayers(scorer);
+      const defending=scorerTeamPlayers(scorer==='user'?'cpu':'user');
+      attacking.forEach((player,index)=>{
+        if(player===(scorer==='user'?user:cpu))return;
+        setPlayerPosition(player,index===1?-4.15:4.15,inboundZ+attackDirection*1.2);
+        faceToward(player,0,attackDirection<0?-12.7:12.7);
+      });
+      defending.forEach((player,index)=>{
+        if(player===(scorer==='user'?cpu:user))return;
+        setPlayerPosition(player,index===1?-4.15:4.15,inboundZ+attackDirection*3.7);
+        faceToward(player,0,inboundZ);
+      });
+      ball.position.copy(ballAtHand(scorer==='user'?user:cpu,game.clock));
     }else{
-      setPlayerPosition(cpu,0,0.65);setPlayerPosition(user,0,-0.85);
-      faceToward(cpu,0,-6);faceToward(user,0,0.65);
+      setPlayerPosition(user,0,1.2);setPlayerPosition(cpu,0,-1.2);
+      faceToward(user,0,-12.7);faceToward(cpu,0,12.7);
+      userTeam.forEach((player,index)=>{
+        if(player===user)return;
+        setPlayerPosition(player,index===1?-4.15:4.15,3.5);
+        faceToward(player,0,-12.7);
+      });
+      cpuTeam.forEach((player,index)=>{
+        if(player===cpu)return;
+        setPlayerPosition(player,index===1?-4.15:4.15,-3.5);
+        faceToward(player,0,12.7);
+      });
+      ball.position.copy(ballAtHand(scorer==='user'?user:cpu,game.clock));
     }
-  }else if(scorer==='user'){
-    setPlayerPosition(user,-.78,.78);setPlayerPosition(cpu,.82,-.62);
-    faceToward(user,0,-6.2);faceToward(cpu,user.x,user.z);
   }else{
-    setPlayerPosition(cpu,.78,.78);setPlayerPosition(user,-.82,-.62);
-    faceToward(cpu,0,-6.2);faceToward(user,cpu.x,cpu.z);
+    if(scorer==='user'){
+      setPlayerPosition(user,-.78,.78);setPlayerPosition(cpu,.82,-.62);
+      faceToward(user,0,-6.2);faceToward(cpu,user.x,user.z);
+    }else{
+      setPlayerPosition(cpu,.78,.78);setPlayerPosition(user,-.82,-.62);
+      faceToward(cpu,0,-6.2);faceToward(user,cpu.x,cpu.z);
+    }
+    ball.position.set(0,1,0.2);
   }
-  if(selectedMode==='3v3'){
-    const blueZ=scorer==='user'?.65:-.85;
-    const redZ=scorer==='user'?-.85:.65;
-    userTeam.forEach((player,index)=>{
-      if(player===user)return;
-      const x=index===1?-4.15:4.15;
-      setPlayerPosition(player,x,blueZ);
-      faceToward(player,0,redZ);
-    });
-    cpuTeam.forEach((player,index)=>{
-      if(player===cpu)return;
-      const x=index===1?-4.15:4.15;
-      setPlayerPosition(player,x,redZ);
-      faceToward(player,0,blueZ);
-    });
-  }
-  ball.position.set(0,1,0.2);
   $('shot-meter').classList.add('hidden');
   const checkHint=$('check-hint');
   if(checkHint){checkHint.textContent=scorer==='user'?'방향키 / WASD 또는 E를 눌러 공격을 시작하세요':'상대의 체크볼을 기다리는 중입니다';checkHint.classList.remove('hidden');}
   setStatus('CHECK THE BALL',scorer==='user'?'PRESS E TO CHECK · THEN ATTACK':'DEFEND THE CHECK');
   updateScoreboard();
+}
+function scorerTeamPlayers(team){
+  return team==='user'?userTeam:cpuTeam;
 }
 let gameStartLoading=false;
 async function startGame() {
@@ -2269,19 +2527,19 @@ async function startGame() {
     matchPlayers=[...userTeam,...cpuTeam];
     user=userTeam[0];cpu=cpuTeam[0];
     game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
-    game.defensiveAssist=false;game.signatureCooldown=0;game.reboundPending=false;game.reboundTime=0;game.pendingCheck=true;game.carrier='user';game.ballState='held';game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
+    game.defensiveAssist=false;game.signatureCooldown=0;game.reboundPending=false;game.reboundTime=0;game.pendingCheck=true;game.carrier='user';syncHoopTarget('user');game.ballState='held';game.shotClock=getShotClockLimit();game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
     game.passTarget=null;game.passTimer=0;game.cpuPassCooldown=2.8;
     userTeam.forEach((player,index)=>{
-      const positions=[[0,.65],[-4.15,1.55],[4.15,1.55]];
+      const positions=selectedMode==='3v3'?[[0,1.2],[-4.15,3.5],[4.15,3.5]]:[[0,.65],[-4.15,1.55],[4.15,1.55]];
       const point=positions[index]||[0,1.5];
       setPlayerPosition(player,point[0],point[1]);
-      faceToward(player,0,-6);
+      faceToward(player,0,selectedMode==='3v3'?-12.7:-6);
     });
     cpuTeam.forEach((player,index)=>{
-      const positions=[[0,-.85],[-4.15,-1.8],[4.15,-1.8]];
+      const positions=selectedMode==='3v3'?[[0,-1.2],[-4.15,-3.5],[4.15,-3.5]]:[[0,-.85],[-4.15,-1.8],[4.15,-1.8]];
       const point=positions[index]||[0,-1.8];
       setPlayerPosition(player,point[0],point[1]);
-      faceToward(player,0,.65);
+      faceToward(player,0,selectedMode==='3v3'?12.7:.65);
     });
     $('start-screen').classList.add('hidden');$('splash-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('resume-btn').classList.remove('hidden');
     resetForCheck('user');
@@ -2359,7 +2617,10 @@ function scored(by,points) {
   const you=game.scoreYou,cpuScore=game.scoreCpu;
   updateScoreboard();
   if((you>=11||cpuScore>=11)&&Math.abs(you-cpuScore)>=2){endGame(you>cpuScore?'user':'cpu');return;}
-  resetForCheck(by);
+  if(selectedMode==='3v3'){
+    const restartTeam=points>0?(by==='user'?'cpu':'user'):by;
+    resetForCheck(restartTeam,'inbound');
+  }else resetForCheck(by);
 }
 
 function ballAtHand(player, time) {
@@ -2482,6 +2743,7 @@ function moveSupportPlayer(player,targetX,targetZ,dt) {
 }
 function updateTeamAI(dt) {
   if(selectedMode!=='3v3'||!game.started||game.paused||game.finished||game.ballState==='pass')return;
+  syncHoopTarget(game.carrier);
   const blueHasBall=game.carrier==='user'&&game.ballState==='held';
   const redHasBall=game.carrier==='cpu'&&game.ballState==='held';
   const blueSupport=userTeam.filter(player=>player!==user),redSupport=cpuTeam.filter(player=>player!==cpu);
@@ -2490,7 +2752,7 @@ function updateTeamAI(dt) {
       players.forEach((player,index)=>{
         const side=index===0?-1:1;
         const targetX=clamp(ball.position.x+side*.78,-6.35,6.35);
-        const targetZ=clamp(ball.position.z+(team==='user'?.42:-.42),-5.95,5.95);
+        const targetZ=clamp(ball.position.z+(team==='user'?.42:-.42),-13.2,13.2);
         moveSupportPlayer(player,targetX,targetZ,dt);
         jumpForRebound(player);
         if(Math.hypot(ball.position.x-player.x,ball.position.z-player.z)<2.2)
@@ -2501,13 +2763,14 @@ function updateTeamAI(dt) {
     moveToRebound(redSupport,'cpu');
     return;
   }
-  const setOffensiveSpots=(support,handler)=>{
+  const setOffensiveSpots=(support,handler,team)=>{
+    const attackDirection=getAttackDirection(team);
     support.forEach((player,index)=>{
       const weakSide=handler.x>=0?-1:1,cutPhase=(game.clock+index*2.8)%6;
       const cutting=index===1&&cutPhase<2.15;
       const tx=index===0?weakSide*4.25:(cutting?handler.x*.22+weakSide*.72:weakSide*3.15);
-      const tz=index===0?clamp(handler.z-1.15,-5.25,3.1):
-        (cutting?clamp(handler.z-2.7,-5.75,2.65):clamp(handler.z-.35,-4.9,3.3));
+      const tz=index===0?clamp(handler.z+attackDirection*1.15,-12.2,12.2):
+        (cutting?clamp(handler.z+attackDirection*2.7,-12.2,12.2):clamp(handler.z+attackDirection*.35,-12.2,12.2));
       moveSupportPlayer(player,tx,tz,dt);
     });
   };
@@ -2520,12 +2783,12 @@ function updateTeamAI(dt) {
         if(distance<bestDistance){bestDistance=distance;bestIndex=index;mark=candidate;}
       });
       if(bestIndex>=0)unmarked.splice(bestIndex,1);
-      const dx=mark.x,dz=mark.z+6.35,length=Math.hypot(dx,dz)||1;
+      const dx=mark.x-hoopTarget.x,dz=mark.z-hoopTarget.z,length=Math.hypot(dx,dz)||1;
       moveSupportPlayer(player,mark.x-dx/length*.82,mark.z-dz/length*.82,dt);
     });
   };
-  if(blueHasBall){setOffensiveSpots(blueSupport,user);setDefensiveSpots(redSupport,userTeam,user);}
-  else if(redHasBall){setOffensiveSpots(redSupport,cpu);setDefensiveSpots(blueSupport,cpuTeam,cpu);}
+  if(blueHasBall){setOffensiveSpots(blueSupport,user,'user');setDefensiveSpots(redSupport,userTeam,user);}
+  else if(redHasBall){setOffensiveSpots(redSupport,cpu,'cpu');setDefensiveSpots(blueSupport,cpuTeam,cpu);}
 }
 
 function getEffectiveStat(player,key) {
@@ -2573,7 +2836,8 @@ function releaseShot(type='jump') {
   const elapsed=performance.now()/1000-game.chargeStart;
   const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
   const power=clamp(elapsed/chargeDuration,.2,1);
-  const inPaintShot=isInPaintArea(user.x,user.z);
+  syncHoopTarget('user');
+  const inPaintShot=isInPaintArea(user.x,user.z,hoopTarget);
   const timing=getShotTimingScore(power,inPaintShot);
   const dx=cpu.x-user.x,dz=cpu.z-user.z;
   const defenderDist=Math.hypot(dx,dz);
@@ -2603,7 +2867,7 @@ function releaseShot(type='jump') {
   game.ballState='flight';game.carrier='user';game.shotResolved=false;
   game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType=type;game.pendingCheck=false;
   game.floorBounces=0;game.goalCrossed=false;
-  game.shotPoints=isTwoPointShot(user)?2:1;
+  game.shotPoints=isTwoPointShot(user,hoopTarget.z-getAttackDirection('user')*.65)?2:1;
   game.shotQuality=quality;
   ball.position.copy(start);
   game.cameraShake=Math.max(game.cameraShake,type==='dunk'?0.09:0.05);
@@ -2614,7 +2878,7 @@ function releaseShot(type='jump') {
   user.shotPose={elapsed:poseDuration*releaseProgress,duration:poseDuration,form:user.shotForm,type};
   user.actionTime=poseDuration*(1-releaseProgress)+.18;
   user.vy=type==='dunk'?7.8:type==='layup'?6.4:5.8;user.onGround=false;
-  faceToward(user,0,-6.3);
+  faceToward(user,hoopTarget.x,hoopTarget.z);
   $('shot-meter').classList.add('hidden');
   const label=quality>.88?'완벽한 슛 타이밍':quality>.65?'좋은 슛 타이밍':'수비 압박 슛';
   $('meter-grade').textContent=label;
@@ -2622,15 +2886,16 @@ function releaseShot(type='jump') {
 }
 function startDrive() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held')return;
-  const dist=Math.hypot(user.x, user.z+6.35);
+  syncHoopTarget('user');
+  const dist=Math.hypot(user.x-hoopTarget.x,user.z-hoopTarget.z);
   const drive=getEffectiveStat(user,'drive');
-  const toHoop=new THREE.Vector3(-user.x,0,-6.35-user.z).normalize();
+  const toHoop=new THREE.Vector3(hoopTarget.x-user.x,0,hoopTarget.z-user.z).normalize();
   user.driveDirectionX=toHoop.x;
   user.driveDirectionZ=toHoop.z;
   user.driveTimer=.32;
   user.vy=5.4;user.onGround=false;user.action='drive';user.actionTime=.55;
-  faceToward(user,0,-6.4);
-  if(dist<3.1||user.z<-4.3){
+  faceToward(user,hoopTarget.x,hoopTarget.z);
+  if(dist<3.1||Math.abs(user.z-hoopTarget.z)<2.2&&Math.abs(user.x)<2.2){
     const dunk=getEffectiveStat(user,'dunk');
     const type=(dunk>86&&dist<2.6)?'dunk':'layup';
     game.charging=true;
@@ -2730,9 +2995,9 @@ function secureRebound(team) {
   if(!game.reboundPending||selectedMode!=='3v3')return false;
   const handler=team==='user'?user:cpu;
   if(!handler)return false;
-  game.carrier=team;game.ballState='held';game.reboundPending=false;game.reboundTime=0;
+  game.carrier=team;syncHoopTarget(team);game.ballState='held';game.reboundPending=false;game.reboundTime=0;
   game.pendingCheck=false;game.checkTimer=0;game.charging=false;
-  game.shotClock=12;game.lastTouchTeam=team;
+  game.shotClock=getShotClockLimit();game.lastTouchTeam=team;
   game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
   game.passTarget=null;game.passTimer=0;game.goalCrossed=false;game.floorBounces=0;
   for(const player of matchPlayers){
@@ -2797,8 +3062,8 @@ function tryBlock() {
 }
 function checkBall() {
   if(!game.started||game.paused||game.finished||!game.pendingCheck||game.carrier!=='user')return false;
-  game.carrier='user';game.ballState='held';game.pendingCheck=false;game.checkTimer=0;
-  game.shotClock=12;game.charging=false;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
+  game.carrier='user';syncHoopTarget('user');game.ballState='held';game.pendingCheck=false;game.checkTimer=0;
+  game.shotClock=getShotClockLimit();game.charging=false;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
   game.passTarget=null;game.passTimer=0;
   user.vx=0;user.vz=0;user.moveX=0;user.moveZ=0;user.dribbleMove=null;user.aiBurst=null;
   ball.position.copy(ballAtHand(user,game.clock));
@@ -2854,6 +3119,7 @@ function advanceCpuBurst(dt) {
   return true;
 }
 function launchCpuShot(type='jump',pressure=0) {
+  syncHoopTarget('cpu');
   const shooting=getEffectiveStat(cpu,'shooting');
   applyShotGatherPose(cpu,.9);
   cpu.group.updateWorldMatrix(true,true);
@@ -2871,7 +3137,7 @@ function launchCpuShot(type='jump',pressure=0) {
   game.lastTouchTeam='cpu';game.ballAngularVelocity.set(-17.5,rand(-2.1,2.1),rand(-1.8,1.8));
   game.ballState='flight';game.carrier='cpu';game.goalCrossed=false;game.floorBounces=0;
   game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType='cpu';
-  game.shotQuality=quality;game.shotPoints=isTwoPointShot(cpu)?2:1;ball.position.copy(start);
+  game.shotQuality=quality;game.shotPoints=isTwoPointShot(cpu,hoopTarget.z-getAttackDirection('cpu')*.65)?2:1;ball.position.copy(start);
   const form=cpu.shotForm||getPlayerShotForm(cpu.data.name,cpu.data.position,cpu.data.stats);
   const poseDuration=type==='dunk'?.95:type==='layup'?.78:form.duration;
   cpu.shotPose={elapsed:poseDuration*.3,duration:poseDuration,form,type};
@@ -2883,9 +3149,10 @@ function launchCpuShot(type='jump',pressure=0) {
 }
 function cpuThink(dt) {
   if(!game.started||game.paused||game.finished||!user||!cpu)return;
+  syncHoopTarget(game.carrier);
   if(game.pendingCheck&&game.carrier==='cpu'){
     game.checkTimer=(game.checkTimer||0)+dt;
-    if(game.checkTimer>.75){game.pendingCheck=false;game.shotClock=12;$('check-hint')?.classList.add('hidden');setStatus('LIVE BALL · DEFEND','STAY IN FRONT · CONTEST');}
+    if(game.checkTimer>.75){game.pendingCheck=false;game.shotClock=getShotClockLimit();$('check-hint')?.classList.add('hidden');setStatus('LIVE BALL · DEFEND','STAY IN FRONT · CONTEST');}
     return;
   }
   if(advanceCpuBurst(dt))return;
@@ -2894,7 +3161,7 @@ function cpuThink(dt) {
   let targetX=cpu.x,targetZ=cpu.z;
 
   if(userHasBall){
-    const spot=calculateCpuDefenseTarget(user,{x:0,z:-6.35},.1);
+    const spot=calculateCpuDefenseTarget(user,hoopTarget,.1);
     targetX=spot.x;targetZ=spot.z;faceToward(cpu,user.x,user.z);
     const distance=Math.hypot(cpu.x-user.x,cpu.z-user.z);
     if(distance<1.02&&cpu.stealCooldown<game.clock&&Math.random()<dt*.3){
@@ -2931,14 +3198,14 @@ function cpuThink(dt) {
       if(startCpuDribble('cross',direction))return;
     }
     if(!cpu.aiLaneChoice||game.clock>=cpu.aiLaneUntil){
-      cpu.aiLaneChoice=chooseAttackLane(cpu,defenders,{x:0,z:-6.35});
+      cpu.aiLaneChoice=chooseAttackLane(cpu,defenders,hoopTarget);
       cpu.aiLaneUntil=game.clock+1.05;
     }
     targetX=cpu.aiLaneChoice.x;targetZ=cpu.aiLaneChoice.z;
     if(intent==='drive'&&distanceToHoop<3.1){
-      targetX=lerp(cpu.x,0,dt*2.4);targetZ=lerp(cpu.z,-5.15,dt*2.4);
+      targetX=lerp(cpu.x,0,dt*2.4);targetZ=lerp(cpu.z,hoopTarget.z-getAttackDirection('cpu')*5.15,dt*2.4);
     }
-    faceToward(cpu,0,-6.35);
+    faceToward(cpu,hoopTarget.x,hoopTarget.z);
   }else if(game.ballState==='flight'||(game.ballState==='loose'&&game.reboundPending)){
     targetX=ball.position.x+game.ballVelocity.x*.18;targetZ=ball.position.z+game.ballVelocity.z*.18;
     faceToward(cpu,ball.position.x,ball.position.z);
@@ -3275,6 +3542,10 @@ function finishMissedShot(){
 }
 function stepBallPhysics(dt) {
   const previousState=game.ballState;
+  const boardDirection=syncHoopTarget(game.carrier);
+  ballPhysicsOptions.courtHalfLength=selectedMode==='3v3'?14.15:BALL_PHYSICS.courtHalfLength;
+  ballPhysicsOptions.boardDirection=boardDirection;
+  ballPhysicsOptions.boardFrontZ=selectedMode==='3v3'?hoopTarget.z+boardDirection*.225:BALL_PHYSICS.boardFrontZ;
   const result=simulateBallPhysicsFrame({
     position:ball.position,
     velocity:game.ballVelocity,
@@ -3283,7 +3554,7 @@ function stepBallPhysics(dt) {
     goalCrossed:game.goalCrossed,
     floorBounces:game.floorBounces,
     rim:hoopTarget
-  },Math.min(dt,.05));
+  },Math.min(dt,.05),ballPhysicsOptions);
   const missedShot=previousState==='flight'&&result.state==='loose';
   ball.position.set(result.position.x,result.position.y,result.position.z);
   game.ballVelocity.set(result.velocity.x,result.velocity.y,result.velocity.z);
@@ -3296,7 +3567,7 @@ function stepBallPhysics(dt) {
   ball.rotation.z+=game.ballAngularVelocity.z*dt;
   if(result.events.outOfBounds){
     const restartTeam=getOutOfBoundsRestartTeam(game.lastTouchTeam);
-    resetForCheck(restartTeam);
+    resetForCheck(restartTeam,selectedMode==='3v3'?'inbound':'center');
     showToast('OUT OF BOUNDS · '+(restartTeam==='user'?'YOUR BALL':'CPU BALL'),restartTeam==='user'?'#ffbd76':'#a9c8ff');
     setStatus('OUT OF BOUNDS · CHECK',restartTeam==='user'?'YOUR BALL · PRESS E TO CHECK':'DEFEND THE CHECK');
     return true;
@@ -3496,7 +3767,9 @@ function updateCamera(dt) {
   const zoomTarget=ballInAir?1.12:closeFinish?1.28:activeDribble?.24:0;
   const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:activeDribble?.12:0;
   game.cameraZoom=lerp(game.cameraZoom,zoomTarget+shotPunch,1-Math.exp(-dt*6.4));
-  const cameraZ=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):activeDribble?(wideMode?14.0:11.85):(wideMode?14.35:12.15))-1.05-game.cameraZoom*1.02;
+  const cameraDistance=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):activeDribble?(wideMode?14.0:11.85):(wideMode?14.35:12.15))-1.05-game.cameraZoom*1.02;
+  const facingYaw=user.group.rotation.y||user.targetYaw||0;
+  const cameraZ=wideMode?user.z+Math.cos(facingYaw)*cameraDistance:cameraDistance;
   const cameraY=(closeFinish?6.0:ballInAir?6.35:activeDribble?5.62:(wideMode?6.45:5.55))-.22-game.cameraZoom*.3;
   const targetFov=ballInAir?34.5:closeFinish?36:activeDribble?37.5:wideMode?41.5:39;
   const nextFov=lerp(camera.fov,targetFov,1-Math.exp(-dt*4.6));
@@ -3507,7 +3780,8 @@ function updateCamera(dt) {
   camera.position.y=lerp(camera.position.y,cameraY,cameraBlend);
   const lookX=ballInAir?lerp(user.x*.15,ball.position.x,.4):activeDribble?user.x*.2:user.x*.15;
   const lookY=ballInAir?lerp(1.28,ball.position.y,.34):activeDribble?1.34:1.28;
-  const lookZ=ballInAir?lerp(-2.05,ball.position.z,.38):-2.05;
+  const cameraLookZ=wideMode?user.z-Math.cos(facingYaw)*2.05:-2.05;
+  const lookZ=ballInAir?lerp(cameraLookZ,ball.position.z,.38):cameraLookZ;
   const shake=game.cameraShake;
   game.cameraShake=lerp(game.cameraShake,0,1-Math.exp(-dt*8.5));
   camera.position.x+=Math.sin(game.elapsed*48)*shake;
@@ -3573,7 +3847,8 @@ function updateFrame(now) {
           const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
           game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/chargeDuration,0,1);
           $('meter-fill').style.width=(game.chargeValue*100)+'%';
-          const inPaintShot=isInPaintArea(user.x,user.z);
+          syncHoopTarget('user');
+          const inPaintShot=isInPaintArea(user.x,user.z,hoopTarget);
           $('shot-meter').classList.toggle('paint-shot',inPaintShot);
           $('meter-grade').textContent=isGoodShotTiming(game.chargeValue,inPaintShot)
             ?'최적 타이밍':inPaintShot?'페인트존 · 타이밍 조절':'누르고 있기';
