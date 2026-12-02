@@ -308,8 +308,11 @@ export function isBlockInRange(player,ball) {
   return horizontal<=1.32&&Math.abs(ball.y-handHeight)<=1.25;
 }
 
-export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhead=.1) {
-  if(!ballhandler||![ballhandler.x,ballhandler.z].every(Number.isFinite))throw new TypeError('A valid ballhandler position is required');
+export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhead=.1,result=null) {
+  if(!ballhandler||![ballhandler.x,ballhandler.z].every(Number.isFinite)||
+     !Number.isFinite(hoop?.x)||!Number.isFinite(hoop?.z)||!Number.isFinite(lookAhead)) {
+    throw new TypeError('A valid ballhandler, hoop and look-ahead value are required');
+  }
   const x=ballhandler.x+(Number.isFinite(ballhandler.vx)?ballhandler.vx:0)*lookAhead;
   const z=ballhandler.z+(Number.isFinite(ballhandler.vz)?ballhandler.vz:0)*lookAhead;
   let dx=x-hoop.x,dz=z-hoop.z;
@@ -319,10 +322,10 @@ export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhe
   const dominant=ballhandler.dribbleHand===-1?-1:1;
   const approachSpace=1.5;
   const lateralOffset=.22;
-  return {
-    x:clamp(x-dx*approachSpace+sideX*lateralOffset*dominant,-6.65,6.65),
-    z:clamp(z-dz*approachSpace+sideZ*lateralOffset*dominant,-13.1,13.1)
-  };
+  const target=result&&typeof result==='object'?result:{};
+  target.x=clamp(x-dx*approachSpace+sideX*lateralOffset*dominant,-6.65,6.65);
+  target.z=clamp(z-dz*approachSpace+sideZ*lateralOffset*dominant,-13.1,13.1);
+  return target;
 }
 
 export function chooseAttackLane(ball,defenders=[],hoop={x:0,z:-6.35}) {
