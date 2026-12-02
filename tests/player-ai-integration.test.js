@@ -13,7 +13,8 @@ test('CPU tactical loop enforces pass cooldown and holds a lane briefly to avoid
 
 test('3v3 support defense assigns each available attacker once and check ball clears stale actions', async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes('const unmarked=attackers.filter(p=>p!==handler)'));
+  assert.ok(source.includes('const unmarked=teamAiScratch.unmarked'));
+  assert.ok(source.includes('unmarked.length=0'));
   assert.ok(source.includes('const markedIndex=unmarked.indexOf(mark)'));
   assert.ok(source.includes('if(markedIndex>=0)unmarked.splice(markedIndex,1)'));
   assert.ok(source.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
@@ -142,17 +143,17 @@ test('CPU offensive dribble intent selects from a handle-tiered move pool instea
 test('3v3 offensive support uses position-aware screens, rolls and wing spacing',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   const behaviorSource=await readFile(new URL('../src/player-behavior.js',import.meta.url),'utf8');
-  const start=source.indexOf('function updateTeamAI(dt)');
-  const end=source.indexOf('function getEffectiveStat',start);
+  const start=source.indexOf('function updateOffensiveSupport(');
+  const end=source.indexOf('function updateDefensiveSupport(',start);
   const teamAI=source.slice(start,end);
   assert.ok(teamAI.includes('calculateOffBallSupportTarget('));
-  assert.ok(teamAI.includes('player.data.position,handler,attackDirection,game.clock,index'));
-  assert.ok(behaviorSource.includes("role:'screen'"));
-  assert.ok(behaviorSource.includes("role:'roll'"));
-  assert.ok(behaviorSource.includes("role:'short-roll'"));
-  assert.ok(behaviorSource.includes("role:'weak-corner'"));
-  assert.ok(behaviorSource.includes("role:'baseline-cut'"));
-  assert.ok(behaviorSource.includes("role:'strong-corner'"));
+  assert.ok(teamAI.includes('player.data.position,handler,attackDirection,game.clock,index,player.offBallTargetScratch'));
+  assert.ok(behaviorSource.includes("target.role='screen'"));
+  assert.ok(behaviorSource.includes("target.role='roll'"));
+  assert.ok(behaviorSource.includes("target.role='short-roll'"));
+  assert.ok(behaviorSource.includes("target.role='weak-corner'"));
+  assert.ok(behaviorSource.includes("target.role='baseline-cut'"));
+  assert.ok(behaviorSource.includes("target.role='strong-corner'"));
 });
 
 test('big teammates play an actual screening stance when they reach their off-ball screen spot',async()=>{
@@ -207,10 +208,11 @@ test('CPU handler and 3v3 support runners spend and recover stamina through the 
 test('3v3 defensive AI keeps each off-ball matchup until a clear switch advantage appears',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   const behavior=await readFile(new URL('../src/player-behavior.js',import.meta.url),'utf8');
-  const start=source.indexOf('const setDefensiveSpots=');
-  const end=source.indexOf('\n  if(blueHasBall)',start);
+  const start=source.indexOf('function updateDefensiveSupport(');
+  const end=source.indexOf('function updateTeamAI(dt)',start);
   const defense=source.slice(start,end);
-  assert.ok(defense.includes('chooseDefensiveMark(player,unmarked,player.defensiveMarkId,2.2)'));
+  assert.ok(defense.includes('player,unmarked,player.defensiveMarkId,2.2,matchupScratch'));
+  assert.ok(defense.includes('teamAiScratch.unmarked'));
   assert.ok(defense.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
   assert.ok(behavior.includes('export function chooseDefensiveMark('));
   assert.ok(source.includes('player.defensiveMarkId=null'));
@@ -263,4 +265,40 @@ test('drive animation curve uses the player-specific burst duration instead of a
   assert.ok(movement.includes('const driveDuration=Math.max(.01,user.driveDuration||.32)'));
   assert.ok(movement.includes('user.driveTimer/driveDuration'));
   assert.ok(movement.includes('driveActive?29:22'));
+});
+
+test('3v3 team AI reuses support, matchup and off-ball target buffers instead of allocating per frame',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const behavior=await readFile(new URL('../src/player-behavior.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateTeamAI(dt)');
+  const end=source.indexOf('function getEffectiveStat',start);
+  const team=source.slice(source.indexOf('const teamAiScratch='),end);
+  assert.ok(team.includes('teamAiScratch.blueSupport'));
+  assert.ok(team.includes('teamAiScratch.redSupport'));
+  assert.ok(team.includes('teamAiScratch.unmarked'));
+  assert.ok(team.includes('teamAiScratch.defensiveMatchup'));
+  assert.ok(team.includes('collectSupportPlayers(userTeam,user,teamAiScratch.blueSupport)'));
+  assert.ok(team.includes('player.offBallTargetScratch'));
+  assert.ok(!team.includes('.filter('));
+  assert.ok(!team.includes('.forEach('));
+  assert.ok(!team.includes('const setOffensiveSpots='));
+  assert.ok(!team.includes('const setDefensiveSpots='));
+  const markStart=behavior.indexOf('export function chooseDefensiveMark(');
+  const markEnd=behavior.indexOf('\nexport function ',markStart+10);
+  const mark=behavior.slice(markStart,markEnd);
+  assert.ok(!mark.includes('.filter('));
+  assert.ok(!mark.includes('.reduce('));
+  assert.ok(!mark.includes('.find('));
+});
+
+test('starting a fresh match resets CPU shot and block cooldowns tied to the old game clock',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('async function startGame()');
+  const end=source.indexOf('function disposePlayer',start);
+  const init=source.slice(start,end);
+  assert.ok(init.includes('game.aiShotCooldown=0'));
+  assert.ok(init.includes('game.blockWindow=0'));
+  assert.ok(init.includes('game.cameraZoom=0;game.cameraShake=0'));
+  assert.ok(init.includes('game.passInterceptionAttempted=false;game.autoBlockAttempted=false'));
+  assert.ok(init.includes('game.cpuPassCooldown=2.8'));
 });

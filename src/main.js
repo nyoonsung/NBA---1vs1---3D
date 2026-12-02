@@ -2363,6 +2363,7 @@ function makePlayer(playerData,isUser) {
   player.shotForm=getPlayerShotForm(playerData.name,playerData.position,playerData.stats);
   player.motionProfile=getPlayerMotionProfile(playerData.name,playerData.position,playerData.stats);
   player.gear=getPlayerGearProfile(playerData.name);
+  player.offBallTargetScratch={x:0,z:0,role:''};
   player.shotPose=null;player.aiBurst=null;player.aiMoveCooldown=0;player.aiBlockCooldown=0;
   player.aiLaneChoice=null;player.aiLaneUntil=0;
   return player;
@@ -2761,8 +2762,10 @@ async function startGame() {
     matchPlayers=[...userTeam,...cpuTeam];
     user=userTeam[0];cpu=cpuTeam[0];
     game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
+    // Timers from a previous match use the old game clock; clear them before clock restarts at zero.
+    game.aiShotCooldown=0;game.blockWindow=0;game.cameraZoom=0;game.cameraShake=0;
     game.defensiveAssist=false;game.signatureCooldown=0;game.reboundPending=false;game.reboundTime=0;game.pendingCheck=true;game.carrier='user';syncHoopTarget('user');game.ballState='held';game.shotClock=getShotClockLimit();game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
-    game.passTarget=null;game.passTimer=0;game.cpuPassCooldown=2.8;
+    game.passTarget=null;game.passTimer=0;game.passInterceptionAttempted=false;game.autoBlockAttempted=false;game.cpuPassCooldown=2.8;
     userTeam.forEach((player,index)=>{
       const positions=selectedMode==='3v3'?[[0,1.2],[-4.15,3.5],[4.15,3.5]]:[[0,.65],[-4.15,1.55],[4.15,1.55]];
       const point=positions[index]||[0,1.5];
@@ -3075,55 +3078,77 @@ function resolvePlayerSpacing() {
     }
   }
 }
+const teamAiScratch={
+  blueSupport:[],redSupport:[],unmarked:[],
+  defensiveMatchup:{player:null,distance:Infinity,switched:false}
+};
+function collectSupportPlayers(team,handler,output) {
+  output.length=0;
+  for(const player of team)if(player!==handler)output.push(player);
+  return output;
+}
+function moveReboundSupport(players,team,dt) {
+  for(let index=0;index<players.length;index++){
+    const player=players[index],side=index===0?-1:1;
+    const targetX=clamp(ball.position.x+side*.78,-6.35,6.35);
+    const targetZ=clamp(ball.position.z+(team==='user'?.42:-.42),-13.2,13.2);
+    moveSupportPlayer(player,targetX,targetZ,dt);
+    jumpForRebound(player);
+    if(Math.hypot(ball.position.x-player.x,ball.position.z-player.z)<2.2)
+      faceToward(player,ball.position.x,ball.position.z);
+  }
+}
+function updateOffensiveSupport(players,handler,team,dt) {
+  const attackDirection=getAttackDirection(team);
+  for(let index=0;index<players.length;index++){
+    const player=players[index];
+    const spot=calculateOffBallSupportTarget(
+      player.data.position,handler,attackDirection,game.clock,index,player.offBallTargetScratch
+    );
+    player.offBallRole=spot.role;
+    player.offBallTargetX=spot.x;player.offBallTargetZ=spot.z;
+    moveSupportPlayer(player,spot.x,spot.z,dt);
+  }
+}
+function updateDefensiveSupport(defenders,attackers,handler,dt) {
+  const unmarked=teamAiScratch.unmarked;
+  unmarked.length=0;
+  for(const attacker of attackers)if(attacker!==handler)unmarked.push(attacker);
+  const matchupScratch=teamAiScratch.defensiveMatchup;
+  for(const player of defenders){
+    player.offBallRole='defense';
+    const matchup=chooseDefensiveMark(
+      player,unmarked,player.defensiveMarkId,2.2,matchupScratch
+    );
+    const mark=matchup?.player||handler;
+    const markedIndex=unmarked.indexOf(mark);
+    if(markedIndex>=0)unmarked.splice(markedIndex,1);
+    player.defensiveMarkId=mark===handler?null:mark.data.id;
+    const dx=mark.x-hoopTarget.x,dz=mark.z-hoopTarget.z,length=Math.hypot(dx,dz)||1;
+    moveSupportPlayer(player,mark.x-dx/length*.82,mark.z-dz/length*.82,dt);
+  }
+}
 function updateTeamAI(dt) {
   if(selectedMode!=='3v3'||!game.started||game.paused||game.finished||game.ballState==='pass')return;
   syncHoopTarget(game.carrier);
   const blueHasBall=game.carrier==='user'&&game.ballState==='held';
   const redHasBall=game.carrier==='cpu'&&game.ballState==='held';
-  const blueSupport=userTeam.filter(player=>player!==user),redSupport=cpuTeam.filter(player=>player!==cpu);
+  const blueSupport=collectSupportPlayers(userTeam,user,teamAiScratch.blueSupport);
+  const redSupport=collectSupportPlayers(cpuTeam,cpu,teamAiScratch.redSupport);
   if(game.ballState==='loose'&&game.reboundPending){
-    const moveToRebound=(players,team)=>{
-      players.forEach((player,index)=>{
-        const side=index===0?-1:1;
-        const targetX=clamp(ball.position.x+side*.78,-6.35,6.35);
-        const targetZ=clamp(ball.position.z+(team==='user'?.42:-.42),-13.2,13.2);
-        moveSupportPlayer(player,targetX,targetZ,dt);
-        jumpForRebound(player);
-        if(Math.hypot(ball.position.x-player.x,ball.position.z-player.z)<2.2)
-          faceToward(player,ball.position.x,ball.position.z);
-      });
-    };
-    moveToRebound(blueSupport,'user');
-    moveToRebound(redSupport,'cpu');
+    moveReboundSupport(blueSupport,'user',dt);
+    moveReboundSupport(redSupport,'cpu',dt);
     return;
   }
-  const setOffensiveSpots=(support,handler,team)=>{
-    const attackDirection=getAttackDirection(team);
-    support.forEach((player,index)=>{
-      const spot=calculateOffBallSupportTarget(
-        player.data.position,handler,attackDirection,game.clock,index
-      );
-      player.offBallRole=spot.role;
-      player.offBallTargetX=spot.x;player.offBallTargetZ=spot.z;
-      moveSupportPlayer(player,spot.x,spot.z,dt);
-    });
-  };
-  const setDefensiveSpots=(defenders,attackers,handler)=>{
-    const unmarked=attackers.filter(p=>p!==handler);
-    defenders.forEach(player=>{
-      player.offBallRole='defense';
-      const matchup=chooseDefensiveMark(player,unmarked,player.defensiveMarkId,2.2);
-      const mark=matchup?.player||handler;
-      const markedIndex=unmarked.indexOf(mark);
-      if(markedIndex>=0)unmarked.splice(markedIndex,1);
-      player.defensiveMarkId=mark===handler?null:mark.data.id;
-      const dx=mark.x-hoopTarget.x,dz=mark.z-hoopTarget.z,length=Math.hypot(dx,dz)||1;
-      moveSupportPlayer(player,mark.x-dx/length*.82,mark.z-dz/length*.82,dt);
-    });
-  };
-  if(blueHasBall){setOffensiveSpots(blueSupport,user,'user');setDefensiveSpots(redSupport,userTeam,user);}
-  else if(redHasBall){setOffensiveSpots(redSupport,cpu,'cpu');setDefensiveSpots(blueSupport,cpuTeam,cpu);}
+  if(blueHasBall){
+    updateOffensiveSupport(blueSupport,user,'user',dt);
+    updateDefensiveSupport(redSupport,userTeam,user,dt);
+  }else if(redHasBall){
+    updateOffensiveSupport(redSupport,cpu,'cpu',dt);
+    updateDefensiveSupport(blueSupport,cpuTeam,cpu,dt);
+  }
 }
+
 
 function getEffectiveStat(player,key) {
   const base=player.data.stats[key]??70;
@@ -3151,6 +3176,13 @@ function ballReleasePoint(player) {
     return new THREE.Vector3(tmpVec.x+side*.035,tmpVec.y+.055,tmpVec.z-.055);
   }
   return new THREE.Vector3(player.x+side*.34,1.82+player.group.position.y,player.z-.24);
+}
+function cancelShotCharge() {
+  if(!game.charging)return;
+  game.charging=false;
+  game.chargeValue=0;
+  $('shot-meter').classList.add('hidden');
+  $('shot-meter').classList.remove('paint-shot');
 }
 function beginCharge() {
   if(!game.started||game.paused||game.finished||game.carrier!=='user'||game.ballState!=='held'||game.charging)return;
@@ -4378,8 +4410,12 @@ document.querySelectorAll('[data-action]').forEach((btn)=>{
       if(btn.setPointerCapture&&e.pointerId!==undefined)btn.setPointerCapture(e.pointerId);
       action(name,'down');
     });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>{
+    btn.addEventListener('pointerup',()=>{
       action(name,'up');
+      btn.blur();
+    });
+    ['pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>{
+      cancelShotCharge();
       btn.blur();
     }));
   }else btn.addEventListener('click',()=>{
@@ -4452,17 +4488,13 @@ window.addEventListener('blur',()=>{
   clearGameplayInput();
   document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
   // Losing window focus is not a deliberate shot release; cancel the charge safely.
-  if(game.charging){
-    game.charging=false;
-    game.chargeValue=0;
-    $('shot-meter').classList.add('hidden');
-  }
+  cancelShotCharge();
   if(pendingDribble)flushPendingDribble();
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     clearGameplayInput();
-    if(game.charging){game.charging=false;game.chargeValue=0;$('shot-meter').classList.add('hidden');}
+    cancelShotCharge();
   }
 });
 

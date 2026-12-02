@@ -42,11 +42,10 @@ test('window blur cancels an in-progress shot instead of releasing an unintended
   const start=source.indexOf("window.addEventListener('blur',()=>{");
   const end=source.indexOf("\n});",start);
   const blur=source.slice(start,end);
-  assert.ok(blur.includes('if(game.charging){'));
-  assert.ok(blur.includes('game.charging=false'));
-  assert.ok(blur.includes('game.chargeValue=0'));
-  assert.ok(blur.includes("$('shot-meter').classList.add('hidden')"));
+  assert.ok(blur.includes('cancelShotCharge()'));
   assert.ok(!blur.includes("releaseShot()"));
+  assert.ok(source.includes('function cancelShotCharge()'));
+  assert.ok(source.includes("game.chargeValue=0"));
 });
 test('touch shooting uses pointer capture and releases only on actual end or cancellation',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
@@ -54,6 +53,8 @@ test('touch shooting uses pointer capture and releases only on actual end or can
   const end=source.indexOf("}else btn.addEventListener('click'",start);
   const shoot=source.slice(start,end);
   assert.ok(shoot.includes("btn.setPointerCapture(e.pointerId)"));
-  assert.ok(shoot.includes("'pointerup','pointercancel','lostpointercapture'"));
+  assert.ok(shoot.includes("btn.addEventListener('pointerup'"));
+  assert.ok(shoot.includes("['pointercancel','lostpointercapture']"));
+  assert.ok(shoot.includes('cancelShotCharge()'));
   assert.ok(!shoot.includes('pointerleave'));
 });

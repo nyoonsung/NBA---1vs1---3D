@@ -346,3 +346,24 @@ test('CPU pass scoring picks nearest-defender spacing and ignores invalid defend
   const emptyDefense=scoreCpuPassTarget({x:0,z:-4},[],{x:0,z:-12.7});
   assert.equal(noValidDefenders,emptyDefense);
 });
+
+test('off-ball targets can be written into a caller-owned scratch object',()=>{
+  const scratch={x:0,z:0,role:''};
+  const first=calculateOffBallSupportTarget('C',{x:0,z:0},-1,0,0,scratch);
+  assert.equal(first,scratch);
+  assert.equal(first.role,'screen');
+  const second=calculateOffBallSupportTarget('C',{x:0,z:0},-1,5,0,scratch);
+  assert.equal(second,scratch);
+  assert.equal(second.role,'short-roll');
+});
+test('defensive matchups can reuse a caller-owned result object',()=>{
+  const scratch={player:null,distance:0,switched:false};
+  const first={x:-1,z:0,data:{id:'a'}};
+  const second={x:.5,z:0,data:{id:'b'}};
+  const result=chooseDefensiveMark({x:0,z:0},[first,second],null,2.2,scratch);
+  assert.equal(result,scratch);
+  assert.equal(result.player,second);
+  const updated=chooseDefensiveMark({x:0,z:0},[first,second],'b',2.2,scratch);
+  assert.equal(updated,scratch);
+  assert.equal(updated.player,second);
+});

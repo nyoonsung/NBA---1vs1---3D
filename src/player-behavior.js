@@ -433,62 +433,56 @@ export function chooseCpuDribbleMove(handle,roll=.5) {
  * Bigs cycle through screen, roll and short-roll positions; guards/wings
  * keep opposite-side spacing or time a baseline cut.
  */
-export function calculateOffBallSupportTarget(position,handler,attackDirection,clock,index=0) {
+export function calculateOffBallSupportTarget(position,handler,attackDirection,clock,index=0,result=null) {
   if(!handler||![handler.x,handler.z,attackDirection,clock,index].every(Number.isFinite)||
      !['PG','SG','SF','PF','C'].includes(position)||Math.abs(attackDirection)!==1||index<0) {
     throw new TypeError('Off-ball movement requires a valid position, handler, attack direction and clock');
   }
+  const target=result&&typeof result==='object'?result:{};
   const weakSide=handler.x>=0?-1:1;
   const strongSide=-weakSide;
   const cycle=(clock+index*2.8)%6.4;
   if(position==='PF'||position==='C'){
     if(cycle<2.0){
-      return {
-        x:clamp(handler.x+weakSide*.92,-5.7,5.7),
-        z:clamp(handler.z+attackDirection*1.25,-12.2,12.2),
-        role:'screen'
-      };
+      target.x=clamp(handler.x+weakSide*.92,-5.7,5.7);
+      target.z=clamp(handler.z+attackDirection*1.25,-12.2,12.2);
+      target.role='screen';
+      return target;
     }
     if(cycle<4.35){
-      return {
-        x:clamp(handler.x*.28,-4.5,4.5),
-        z:clamp(handler.z+attackDirection*3.35,-12.2,12.2),
-        role:'roll'
-      };
+      target.x=clamp(handler.x*.28,-4.5,4.5);
+      target.z=clamp(handler.z+attackDirection*3.35,-12.2,12.2);
+      target.role='roll';
+      return target;
     }
-    return {
-      x:clamp(weakSide*2.15,-5.7,5.7),
-      z:clamp(handler.z+attackDirection*1.15,-12.2,12.2),
-      role:'short-roll'
-    };
+    target.x=clamp(weakSide*2.15,-5.7,5.7);
+    target.z=clamp(handler.z+attackDirection*1.15,-12.2,12.2);
+    target.role='short-roll';
+    return target;
   }
   if(position==='PG'){
     const drift=Math.sin(clock*.68+index)*.55;
-    return {
-      x:clamp(handler.x*.34+drift,-3.2,3.2),
-      z:clamp(handler.z+attackDirection*.95,-12.2,12.2),
-      role:'top-outlet'
-    };
+    target.x=clamp(handler.x*.34+drift,-3.2,3.2);
+    target.z=clamp(handler.z+attackDirection*.95,-12.2,12.2);
+    target.role='top-outlet';
+    return target;
   }
   if(index===0){
-    return {
-      x:clamp(weakSide*4.65,-5.7,5.7),
-      z:clamp(handler.z+attackDirection*.9,-12.2,12.2),
-      role:'weak-corner'
-    };
+    target.x=clamp(weakSide*4.65,-5.7,5.7);
+    target.z=clamp(handler.z+attackDirection*.9,-12.2,12.2);
+    target.role='weak-corner';
+    return target;
   }
   if(cycle<2.15){
-    return {
-      x:clamp(handler.x*.16+weakSide*.72,-5.2,5.2),
-      z:clamp(handler.z+attackDirection*2.75,-12.2,12.2),
-      role:'baseline-cut'
-    };
+    target.x=clamp(handler.x*.16+weakSide*.72,-5.2,5.2);
+    target.z=clamp(handler.z+attackDirection*2.75,-12.2,12.2);
+    target.role='baseline-cut';
+    return target;
   }
-  return {
-    x:clamp(strongSide*4.25,-5.7,5.7),
-    z:clamp(handler.z+attackDirection*.65,-12.2,12.2),
-    role:'strong-corner'
-  };
+  target.x=clamp(strongSide*4.25,-5.7,5.7);
+  target.z=clamp(handler.z+attackDirection*.65,-12.2,12.2);
+  target.role='strong-corner';
+  return target;
 }
 
 
@@ -523,22 +517,32 @@ export function findBestBlocker(defenders,shooter,ball,clock,maxShooterDistance=
  * Maintain a defensive matchup until a new attacker creates a clear advantage.
  * This avoids frame-to-frame switching when teammates cross paths.
  */
-export function chooseDefensiveMark(defender,attackers,previousMarkId=null,switchMargin=2.2) {
+export function chooseDefensiveMark(defender,attackers,previousMarkId=null,switchMargin=2.2,result=null) {
   if(!defender||![defender.x,defender.z,switchMargin].every(Number.isFinite)||
      !Array.isArray(attackers)||switchMargin<0) {
     throw new TypeError('Defensive matchup selection needs finite player positions and a non-negative switch margin');
   }
-  const candidates=attackers.filter(player=>player&&
-    Number.isFinite(player.x)&&Number.isFinite(player.z)&&player.data?.id!==undefined);
-  if(!candidates.length)return null;
-  const distanceTo=player=>Math.hypot(player.x-defender.x,player.z-defender.z);
-  const nearest=candidates.reduce((best,player)=>
-    !best||distanceTo(player)<distanceTo(best)?player:best,null);
-  const current=candidates.find(player=>player.data.id===previousMarkId);
-  if(!current)return {player:nearest,distance:distanceTo(nearest),switched:previousMarkId!==null};
-  const currentDistance=distanceTo(current),nearestDistance=distanceTo(nearest);
-  if(nearest!==current&&currentDistance-nearestDistance>switchMargin) {
-    return {player:nearest,distance:nearestDistance,switched:true};
+  let nearest=null,nearestDistance=Infinity,current=null,currentDistance=Infinity;
+  for(const player of attackers){
+    if(!player||!Number.isFinite(player.x)||!Number.isFinite(player.z)||player.data?.id===undefined)continue;
+    const dx=player.x-defender.x,dz=player.z-defender.z;
+    const distance=Math.hypot(dx,dz);
+    if(distance<nearestDistance){nearest=player;nearestDistance=distance;}
+    if(previousMarkId!==null&&player.data.id===previousMarkId){
+      current=player;
+      currentDistance=distance;
+    }
   }
-  return {player:current,distance:currentDistance,switched:false};
+  if(!nearest)return null;
+  let player=nearest,distance=nearestDistance,switched=previousMarkId!==null;
+  if(current){
+    if(nearest!==current&&currentDistance-nearestDistance>switchMargin){
+      player=nearest;distance=nearestDistance;switched=true;
+    }else{
+      player=current;distance=currentDistance;switched=false;
+    }
+  }
+  const output=result&&typeof result==='object'?result:{};
+  output.player=player;output.distance=distance;output.switched=switched;
+  return output;
 }
