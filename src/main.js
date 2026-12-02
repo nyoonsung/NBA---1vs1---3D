@@ -4378,7 +4378,7 @@ document.querySelectorAll('[data-action]').forEach((btn)=>{
       if(btn.setPointerCapture&&e.pointerId!==undefined)btn.setPointerCapture(e.pointerId);
       action(name,'down');
     });
-    ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>{
+    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>{
       action(name,'up');
       btn.blur();
     }));
@@ -4451,7 +4451,13 @@ window.addEventListener('keyup',(e)=>{
 window.addEventListener('blur',()=>{
   clearGameplayInput();
   document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
-  if(game.charging)releaseShot();if(pendingDribble)flushPendingDribble();
+  // Losing window focus is not a deliberate shot release; cancel the charge safely.
+  if(game.charging){
+    game.charging=false;
+    game.chargeValue=0;
+    $('shot-meter').classList.add('hidden');
+  }
+  if(pendingDribble)flushPendingDribble();
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
