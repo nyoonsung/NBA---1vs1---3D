@@ -103,11 +103,12 @@ export const playerMotionStyleAssignments=PLAYER_MOTION_STYLES;
 
 export function evaluateShotPose(form,progress) {
   const t=clamp(progress,0,1);
-  const lift=smooth((t-.18)/.48);
-  const snap=smooth((t-.42)/.18);
-  const guide=smooth((t-.52)/.2);
-  const recovery=smooth((t-.87)/.13);
-  const knee=smooth(t/.48);
+  const lift=smooth((t-.12)/.5);
+  const snap=smooth((t-.4)/.2);
+  const guide=smooth((t-.48)/.22);
+  const recovery=smooth((t-.88)/.12);
+  const knee=smooth(t/.5);
+  const extension=smooth((t-.08)/.58);
   return {
     upperarmR:form.setArm+(form.armLift-form.setArm)*lift-form.recovery*.35*recovery,
     lowerarmR:form.elbowStart+(form.elbowEnd-form.elbowStart)*lift-form.recovery*.18*recovery,
@@ -115,24 +116,104 @@ export function evaluateShotPose(form,progress) {
     upperarmL:form.guideStart+(form.guideEnd-form.guideStart)*guide,
     lowerarmL:form.guideElbow*(1-guide*.72),
     spine:form.torsoLean*lift+form.followLean*guide,
+    spineZ:Math.sin(t*Math.PI)*2.5,
     pelvis:form.kneeDip*(1-knee),
-    thighL:form.kneeDip*.42*(1-knee),
-    thighR:form.kneeDip*.35*(1-knee)
+    thighL:form.kneeDip*.5*(1-knee)+5*extension,
+    thighR:form.kneeDip*.42*(1-knee)+3*extension,
+    calfL:form.kneeDip*.32*(1-knee),
+    calfR:form.kneeDip*.28*(1-knee)
   };
 }
 
 export function evaluateShotGatherPose(form,progress) {
   const p=smooth(clamp(progress,0,1));
+  const dip=form.kneeDip*(.28+.82*p);
   return {
-    upperarmR:12+(form.setArm+12)*p,
-    lowerarmR:38+(form.elbowStart-38)*p,
-    handR:-5-form.wristSnap*.12*p,
-    upperarmL:10+form.guideStart*.55*p,
-    lowerarmL:20+form.guideElbow*.35*p,
-    spine:form.torsoLean*.35*p,
-    pelvis:form.kneeDip*.55*p,
-    thighL:form.kneeDip*.25*p,
-    thighR:form.kneeDip*.22*p
+    upperarmR:14+(form.setArm+18)*p,
+    lowerarmR:40+(form.elbowStart-40)*p,
+    handR:-7-form.wristSnap*.16*p,
+    upperarmL:13+form.guideStart*.62*p,
+    lowerarmL:23+form.guideElbow*.42*p,
+    spine:form.torsoLean*.52*p-5*p,
+    spineZ:-2.5*p,
+    pelvis:dip,
+    thighL:dip*.52,
+    thighR:dip*.46,
+    calfL:dip*.34,
+    calfR:dip*.3
+  };
+}
+
+/** A low, balanced base and a live ball-side hand for continuous dribbling. */
+export function evaluateDribblePose(phase,hand=1,moving=true,special=false) {
+  const side=hand>=0?1:-1;
+  const high=.5+.5*Math.cos(phase);
+  const down=1-high;
+  const dominant={
+    upperarm:30+down*14,
+    lowerarm:18+high*48,
+    hand:-8+high*18
+  };
+  const support={
+    upperarm:moving?20:16,
+    lowerarm:47,
+    hand:-7
+  };
+  return {
+    upperarmR:side>0?dominant.upperarm:support.upperarm,
+    lowerarmR:side>0?dominant.lowerarm:support.lowerarm,
+    handR:side>0?dominant.hand:support.hand,
+    upperarmL:side<0?dominant.upperarm:support.upperarm,
+    lowerarmL:side<0?dominant.lowerarm:support.lowerarm,
+    handL:side<0?dominant.hand:support.hand,
+    spine:special?-15:moving?-12:-9,
+    spineZ:side*(special?4.5:3),
+    pelvis:(special?11:8)+down*4,
+    thighL:(special?24:18)+down*5,
+    thighR:(special?22:16)+down*5,
+    calfL:(special?33:26)+down*6,
+    calfR:(special?31:24)+down*6
+  };
+}
+
+/** Type-specific rise and follow-through for jump shots, layups and dunks. */
+export function evaluateFinishPose(type,form,progress) {
+  const t=clamp(progress,0,1);
+  if(type!=='layup'&&type!=='dunk')return evaluateShotPose(form,t);
+  const base=evaluateShotPose(form,t);
+  if(type==='layup'){
+    const rise=smooth((t-.06)/.58);
+    const gather=1-smooth(t/.38);
+    return {
+      ...base,
+      upperarmR:form.setArm+18+(form.armLift+16-form.setArm-18)*rise,
+      lowerarmR:form.elbowStart+10+(form.elbowEnd+8-form.elbowStart-10)*rise,
+      handR:-form.wristSnap*.9*smooth((t-.5)/.28),
+      upperarmL:18+(form.guideEnd+34)*rise,
+      lowerarmL:form.guideElbow*(.7+rise*.22),
+      spine:-9+form.followLean*.5*rise,
+      pelvis:form.kneeDip*.95*gather,
+      thighL:32*gather+10*rise,
+      thighR:-15*gather+4*rise,
+      calfL:38*gather,
+      calfR:14*gather
+    };
+  }
+  const extension=smooth((t-.18)/.55);
+  const gather=1-smooth(t/.4);
+  return {
+    ...base,
+    upperarmR:34+(128-34)*extension,
+    lowerarmR:56-34*extension,
+    handR:-18-18*extension,
+    upperarmL:28+(116-28)*extension,
+    lowerarmL:54-30*extension,
+    spine:-11+form.followLean*.55*extension,
+    pelvis:form.kneeDip*gather*.92,
+    thighL:29*gather+15*extension,
+    thighR:-21*gather+15*extension,
+    calfL:36*gather+10*extension,
+    calfR:30*gather+10*extension
   };
 }
 

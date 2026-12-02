@@ -6,6 +6,7 @@ import { isPauseShortcut } from '../src/key-bindings.js';
 const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
 const css = await readFile(new URL('../src/style.css', import.meta.url), 'utf8');
+const behaviorSource = await readFile(new URL('../src/player-behavior.js', import.meta.url), 'utf8');
 
 test('check-ball explicitly restores a held user possession and clears stale ball state', () => {
   const start=source.indexOf('function checkBall()');

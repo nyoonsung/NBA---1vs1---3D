@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,
+  getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
   getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,
   calculateCpuDefenseTarget,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
 } from '../src/player-behavior.js';
@@ -110,4 +110,45 @@ test('jump integration rejects invalid state and frame deltas',()=>{
   assert.throws(()=>advanceJumpMotion(-1,5,.016),RangeError);
   assert.throws(()=>advanceJumpMotion(0,5,.08),RangeError);
   assert.deepEqual(advanceJumpMotion(0,0,1/60),{height:0,velocity:0,onGround:true});
+});
+
+
+test('dribble keeps a low athletic base and moves the active hand with the ball side',()=>{
+  const right=evaluateDribblePose(0,1,true,false);
+  const left=evaluateDribblePose(0,-1,true,false);
+  const special=evaluateDribblePose(Math.PI,-1,true,true);
+  assert.ok(right.lowerarmR>right.lowerarmL,'right hand is the active dribble hand');
+  assert.ok(left.lowerarmL>left.lowerarmR,'left hand is the active dribble hand');
+  assert.ok(right.thighL>=18&&right.thighR>=16);
+  assert.ok(right.calfL>=26&&right.calfR>=24);
+  assert.ok(special.spine<right.spine,'special dribbles lower the torso further');
+  assert.ok(special.thighL>right.thighL&&special.calfL>right.calfL);
+});
+
+test('shot gathering visibly loads the knees and the release extends both arms',()=>{
+  const form=getPlayerShotForm('Stephen Curry','PG',{shooting:97});
+  const ready=evaluateShotGatherPose(form,0);
+  const loaded=evaluateShotGatherPose(form,1);
+  const release=evaluateShotPose(form,.72);
+  assert.ok(loaded.upperarmR>ready.upperarmR+30);
+  assert.ok(loaded.pelvis>ready.pelvis);
+  assert.ok(loaded.thighL>ready.thighL&&loaded.calfL>ready.calfL);
+  assert.ok(release.upperarmR>ready.upperarmR+45);
+  assert.ok(release.upperarmL>ready.upperarmL);
+});
+
+test('layup and dunk have distinct elevated finish poses and remain finite',()=>{
+  const form=getPlayerShotForm('LeBron James','SF',{shooting:90});
+  const layupStart=evaluateFinishPose('layup',form,0);
+  const layupEnd=evaluateFinishPose('layup',form,.92);
+  const dunkStart=evaluateFinishPose('dunk',form,0);
+  const dunkEnd=evaluateFinishPose('dunk',form,.92);
+  assert.ok(layupEnd.upperarmR>layupStart.upperarmR+55);
+  assert.ok(layupEnd.upperarmL>layupStart.upperarmL+25);
+  assert.ok(dunkEnd.upperarmR>110&&dunkEnd.upperarmL>100);
+  assert.ok(dunkEnd.lowerarmR<dunkStart.lowerarmR);
+  for(const type of ['jump','layup','dunk'])for(const t of [0,.1,.35,.6,.85,1]){
+    const pose=evaluateFinishPose(type,form,t);
+    assert.ok(Object.values(pose).every(Number.isFinite),type+' pose at '+t);
+  }
 });

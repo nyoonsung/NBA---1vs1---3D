@@ -10,7 +10,7 @@ import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovemen
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
-  getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateRunPose,advanceJumpMotion,
+  getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
   calculateCpuDefenseTarget,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
 } from './player-behavior.js';
 import './style.css';
@@ -2481,7 +2481,8 @@ function releaseShot(type='jump') {
   game.cameraShake=Math.max(game.cameraShake,type==='dunk'?0.09:0.05);
   ballTrail.visible=false;ballTrailPrimed=false;ballTrailSampleElapsed=0;
   user.action=type;
-  user.shotPose=type==='jump'?{elapsed:0,duration:user.shotForm.duration,form:user.shotForm}:null;
+  const poseDuration=type==='dunk'?.95:type==='layup'?.78:user.shotForm.duration;
+  user.shotPose={elapsed:0,duration:poseDuration,form:user.shotForm,type};
   user.actionTime=type==='dunk'?1.05:type==='layup'?.78:user.shotForm.duration;
   user.vy=type==='dunk'?7.8:type==='layup'?6.4:5.8;user.onGround=false;
   faceToward(user,0,-6.3);
@@ -2632,7 +2633,8 @@ function launchCpuShot(type='jump',pressure=0) {
   game.lastBallY=start.y;game.releaseAt=game.clock;game.shotType='cpu';
   game.shotQuality=quality;game.shotPoints=isTwoPointShot(cpu)?2:1;ball.position.copy(start);
   const form=cpu.shotForm||getPlayerShotForm(cpu.data.name,cpu.data.position,cpu.data.stats);
-  cpu.shotPose=type==='jump'?{elapsed:0,duration:form.duration,form}:null;
+  const poseDuration=type==='dunk'?.95:type==='layup'?.78:form.duration;
+  cpu.shotPose={elapsed:0,duration:poseDuration,form,type};
   cpu.action=type==='jump'?'shoot':type;cpu.actionTime=type==='dunk'?1.05:type==='layup'?.78:form.duration;
   cpu.vy=type==='dunk'?7.5:type==='layup'?6.1:5.6;cpu.onGround=false;
   game.blockWindow=game.clock+.24;
@@ -2815,54 +2817,73 @@ const PROCEDURAL_PLAYER_ANIMATIONS={
   })
 };
 
-const dribblePoseEuler=new THREE.Euler();
-const dribblePoseDelta=new THREE.Quaternion();
+const playerPoseEuler=new THREE.Euler();
+const playerPoseDelta=new THREE.Quaternion();
 const runPoseEuler=new THREE.Euler();
 const runPoseDelta=new THREE.Quaternion();
-function applyBallHandlingPose(player,time,moving,special=false) {
-  if(!player.isRigged||!player.dribbleRest)return;
-  const side=player.dribbleHand>0?1:-1;
-  const dominant=side>0?'r':'l';
-  const support=side>0?'l':'r';
-  const phase=(time*(Math.PI*2/.56))%(Math.PI*2);
-  const high=.5+.5*Math.cos(phase);
-  const down=1-high;
-  const pose=(name,x,y,z)=>{
-    const bone=player.dribbleBones?.[name]||player.rig.getObjectByName(name);
-    const rest=player.dribbleRest[name];
+const DEFENSIVE_BLOCK_POSE=Object.freeze({
+  upperarmR:116,lowerarmR:24,upperarmL:116,lowerarmL:24,
+  spine:-8,pelvis:12,thighL:19,thighR:19,calfL:25,calfR:25
+});
+function applyPoseJoint(player,rigName,fallbackName,x=0,y=0,z=0) {
+  if(!Number.isFinite(x)||!Number.isFinite(y)||!Number.isFinite(z))return;
+  if(player.isRigged&&player.dribbleBones&&player.dribbleRest){
+    const bone=player.dribbleBones[rigName],rest=player.dribbleRest[rigName];
     if(!bone||!rest)return;
-    dribblePoseEuler.set(
+    playerPoseEuler.set(
       THREE.MathUtils.degToRad(x),
       THREE.MathUtils.degToRad(y),
       THREE.MathUtils.degToRad(z),
       'XYZ'
     );
-    dribblePoseDelta.setFromEuler(dribblePoseEuler);
-    bone.quaternion.copy(rest).multiply(dribblePoseDelta);
-  };
-  if(!special){
-    // A clear downstroke at the ball's low point, then a controlled recovery.
-    pose('upperarm_'+dominant,27+down*12,0,side*13);
-    pose('lowerarm_'+dominant,14+high*48,0,-side*4);
-    pose('hand_'+dominant,-7+high*18,0,-side*5);
-    // The free arm stays up and slightly forward to protect the dribble.
-    pose('upperarm_'+support,moving?16:12,0,-side*25);
-    pose('lowerarm_'+support,43,0,side*7);
-    pose('hand_'+support,-5,0,0);
+    playerPoseDelta.setFromEuler(playerPoseEuler);
+    bone.quaternion.copy(rest).multiply(playerPoseDelta);
+    return;
   }
-  // Special-move clips own the torso and leg poses; do not flatten their twist here.
-  if(special)return;
-  // Lower the centre of gravity and lean into the movement.
-  pose('spine_02',moving?-7:-5,0,side*2.5);
-  pose('spine_03',2,0,-side*2);
-  pose('pelvis',2+down*2,0,0);
-  if(!moving){
-    pose('thigh_l',7+down*2,0,0);
-    pose('thigh_r',5+down*2,0,0);
-    pose('calf_l',12,0,0);
-    pose('calf_r',10,0,0);
-  }
+  const bone=fallbackName?player[fallbackName]:null;
+  if(bone?.rotation)bone.rotation.set(
+    THREE.MathUtils.degToRad(x),
+    THREE.MathUtils.degToRad(y),
+    THREE.MathUtils.degToRad(z)
+  );
 }
+function applyPlayerPose(player,pose) {
+  applyPoseJoint(player,'upperarm_r','armR',pose.upperarmR,0,pose.armRZ||0);
+  applyPoseJoint(player,'lowerarm_r','elbowR',pose.lowerarmR,0,pose.elbowRZ||0);
+  applyPoseJoint(player,'hand_r','handR',pose.handR||0,0,pose.handRZ||0);
+  applyPoseJoint(player,'upperarm_l','armL',pose.upperarmL,0,pose.armLZ||0);
+  applyPoseJoint(player,'lowerarm_l','elbowL',pose.lowerarmL,0,pose.elbowLZ||0);
+  applyPoseJoint(player,'hand_l','handL',pose.handL||0,0,pose.handLZ||0);
+  applyPoseJoint(player,'spine_02','torso',pose.spine||0,0,pose.spineZ||0);
+  applyPoseJoint(player,'pelvis',null,pose.pelvis||0);
+  applyPoseJoint(player,'thigh_l','legL',pose.thighL||0);
+  applyPoseJoint(player,'thigh_r','legR',pose.thighR||0);
+  applyPoseJoint(player,'calf_l','kneeL',pose.calfL||0);
+  applyPoseJoint(player,'calf_r','kneeR',pose.calfR||0);
+}
+function applyShotGatherPose(player,progress) {
+  const form=player.shotForm||getPlayerShotForm(player.data.name,player.data.position,player.data.stats);
+  applyPlayerPose(player,evaluateShotGatherPose(form,progress));
+}
+function applyIndividualShotPose(player,progress,form,type='jump') {
+  applyPlayerPose(player,evaluateFinishPose(type,form,progress));
+}
+function applyBallHandlingPose(player,time,moving,special=false) {
+  const side=player.dribbleHand>0?1:-1;
+  const phase=(time*(Math.PI*2/.56))%(Math.PI*2);
+  const pose=evaluateDribblePose(phase,side,moving,special);
+  if(special){
+    // Keep the crossover/spin animation's arm and torso twist while lowering the base.
+    applyPoseJoint(player,'pelvis',null,pose.pelvis);
+    applyPoseJoint(player,'thigh_l','legL',pose.thighL);
+    applyPoseJoint(player,'thigh_r','legR',pose.thighR);
+    applyPoseJoint(player,'calf_l','kneeL',pose.calfL);
+    applyPoseJoint(player,'calf_r','kneeR',pose.calfR);
+    return;
+  }
+  applyPlayerPose(player,pose);
+}
+
 
 function applyPlayerRunStyle(player,time,isBallHandler=false) {
   const profile=player.motionProfile;
@@ -2945,11 +2966,12 @@ function animatePlayer(player,dt,time) {
   );
   const isSpecialDribble=['cross','legs','behind','spin','inout','reverse'].includes(desired);
   if(moving&&desired==='run')applyPlayerRunStyle(player,time,isBallHandler);
-  if(isBallHandler&&(['run','idle'].includes(desired)||isSpecialDribble))applyBallHandlingPose(player,time,moving,isSpecialDribble);
+  if(isBallHandler&&(['run','idle','drive'].includes(desired)||isSpecialDribble))applyBallHandlingPose(player,time,moving,isSpecialDribble);
+  if(desired==='block')applyPlayerPose(player,DEFENSIVE_BLOCK_POSE);
   if(player===user&&game.charging)applyShotGatherPose(player,game.chargeValue);
   else if(player.shotPose){
     player.shotPose.elapsed=Math.min(player.shotPose.duration,player.shotPose.elapsed+dt);
-    applyIndividualShotPose(player,player.shotPose.elapsed/player.shotPose.duration,player.shotPose.form);
+    applyIndividualShotPose(player,player.shotPose.elapsed/player.shotPose.duration,player.shotPose.form,player.shotPose.type);
     if(player.shotPose.elapsed>=player.shotPose.duration)player.shotPose=null;
   }
   if(Number.isFinite(player.targetYaw)){
