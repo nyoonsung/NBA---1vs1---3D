@@ -3356,6 +3356,7 @@ function startCpuDribble(name,direction=0) {
   cpu.aiMoveCooldown=game.clock+2.15;cpu.action='dribble';cpu.actionTime=duration;
   cpu.skillName=name;cpu.targetYaw=endYaw;cpu.isSprinting=false;
   cpu.aiBurst.startHand=hand;cpu.aiBurst.handSwapped=false;
+  triggerActionBurst('dribble',cpu);
   return true;
 }
 function advanceCpuBurst(dt) {
@@ -4019,6 +4020,8 @@ function handleShiftDirection(code){
 function updateCamera(dt) {
   if(!user)return;
   const ballInAir=game.started&&game.ballState==='flight';
+  const ballInPass=game.started&&game.ballState==='pass';
+  const ballInView=ballInAir||ballInPass;
   const closeFinish=game.started&&(
     (['dunk','layup','shoot','jump'].includes(user.action)&&user.actionTime>.18)||
     (['dunk','layup','shoot'].includes(cpu.action)&&cpu.actionTime>.18)
@@ -4026,25 +4029,25 @@ function updateCamera(dt) {
   const activeDribble=game.started&&user.dribbleMove&&user.dribbleMove.elapsed<user.dribbleMove.duration*.72;
   const activeDrive=game.started&&user.action==='drive'&&user.actionTime>.08;
   const wideMode=selectedMode==='3v3';
-  const cameraX=user.x*.22+(activeDribble?(user.vx||0)*.035:0)+(ballInAir?(ball.position.x-user.x)*.42:0);
-  const zoomTarget=ballInAir?1.12:closeFinish?1.28:activeDribble?.42:activeDrive?.58:0;
-  const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:activeDribble?.19:activeDrive?.22:0;
+  const cameraX=user.x*.22+(activeDribble?(user.vx||0)*.035:0)+(ballInAir?(ball.position.x-user.x)*.42:ballInPass?(ball.position.x-user.x)*.5:0);
+  const zoomTarget=ballInAir?1.12:closeFinish?1.28:activeDribble?.42:activeDrive?.58:ballInPass?.16:0;
+  const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:activeDribble?.19:activeDrive?.22:ballInPass?.08:0;
   game.cameraZoom=lerp(game.cameraZoom,zoomTarget+shotPunch,1-Math.exp(-dt*6.4));
-  const cameraDistance=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):activeDribble?(wideMode?13.55:11.55):activeDrive?(wideMode?13.65:11.65):(wideMode?14.35:12.15))-1.05-game.cameraZoom*1.02;
+  const cameraDistance=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):activeDribble?(wideMode?13.55:11.55):activeDrive?(wideMode?13.65:11.65):ballInPass?(wideMode?14.15:12.35):(wideMode?14.35:12.15))-1.05-game.cameraZoom*1.02;
   const facingYaw=user.group.rotation.y||user.targetYaw||0;
   const cameraZ=wideMode?user.z+Math.cos(facingYaw)*cameraDistance:cameraDistance;
-  const cameraY=(closeFinish?6.0:ballInAir?6.35:activeDribble?5.48:activeDrive?5.58:(wideMode?6.45:5.55))-.22-game.cameraZoom*.3;
-  const targetFov=ballInAir?34.5:closeFinish?36:activeDribble?36.8:activeDrive?37.2:wideMode?41.5:39;
+  const cameraY=(closeFinish?6.0:ballInAir?6.35:activeDribble?5.48:activeDrive?5.58:ballInPass?6.2:(wideMode?6.45:5.55))-.22-game.cameraZoom*.3;
+  const targetFov=ballInAir?34.5:closeFinish?36:activeDribble?36.8:activeDrive?37.2:ballInPass?40:wideMode?41.5:39;
   const nextFov=lerp(camera.fov,targetFov,1-Math.exp(-dt*4.6));
   if(Math.abs(nextFov-camera.fov)>.015){camera.fov=nextFov;camera.updateProjectionMatrix();}
   const cameraBlend=1-Math.exp(-dt*4.8);
   camera.position.x=lerp(camera.position.x,cameraX,cameraBlend);
   camera.position.z=lerp(camera.position.z,cameraZ,cameraBlend);
   camera.position.y=lerp(camera.position.y,cameraY,cameraBlend);
-  const lookX=ballInAir?lerp(user.x*.15,ball.position.x,.4):activeDribble||activeDrive?user.x*.24:user.x*.15;
-  const lookY=ballInAir?lerp(1.28,ball.position.y,.34):activeDribble||activeDrive?1.36:1.28;
+  const lookX=ballInAir||ballInPass?lerp(user.x*.15,ball.position.x,ballInAir?.4:.34):activeDribble||activeDrive?user.x*.24:user.x*.15;
+  const lookY=ballInAir||ballInPass?lerp(1.28,ball.position.y,ballInAir?.34:.24):activeDribble||activeDrive?1.36:1.28;
   const cameraLookZ=wideMode?user.z-Math.cos(facingYaw)*2.05:-2.05;
-  const lookZ=ballInAir?lerp(cameraLookZ,ball.position.z,.38):cameraLookZ;
+  const lookZ=ballInView?lerp(cameraLookZ,ball.position.z,ballInAir?.38:.32):cameraLookZ;
   const shake=game.cameraShake;
   game.cameraShake=lerp(game.cameraShake,0,1-Math.exp(-dt*8.5));
   camera.position.x+=Math.sin(game.elapsed*48)*shake;
