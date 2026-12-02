@@ -1896,8 +1896,8 @@ function jerseySkinWeights(position) {
     spine02=1-blend;spine03=blend;
   }
   // Shoulder fabric follows the clavicles instead of cutting across a rigid chest shell.
-  const shoulder=clamp((Math.abs(position.x)-.115)/.13,0,1)*
-    clamp((y-.025)/.19,0,1)*.60;
+  const shoulder=clamp((Math.abs(position.x)-.105)/.115,0,1)*
+    clamp((y-.005)/.17,0,1)*.88;
   const side=position.x<0?'l':'r';
   return [
     ['spine_01',spine01],
@@ -1909,7 +1909,7 @@ function jerseySkinWeights(position) {
 function shortsSkinWeights(position) {
   const side=position.x<0?'l':'r';
   // The waistband stays on the pelvis; the lower fabric follows each thigh during strides.
-  const thigh=clamp((-.015-position.y)/.20,0,.96);
+  const thigh=clamp((-.005-position.y)/.16,0,.995);
   return [['pelvis',1-thigh],['thigh_'+side,thigh]];
 }
 function createSkinnedGarmentMesh(sourceMesh,sourceGroup,bindingMesh,ownedGeometries,weightResolver) {
@@ -2056,21 +2056,21 @@ function makeRiggedPlayer(playerData,isUser) {
   // A shaped cross-section tapers at the waist, opens gently over the chest,
   // and narrows into the neck instead of creating a straight cylindrical shell.
   const jerseyProfile=[
-    new THREE.Vector3(.218,-.245,.129),
-    new THREE.Vector3(.216,-.205,.132),
-    new THREE.Vector3(.225,-.105,.140),
-    new THREE.Vector3(.242,-.005,.148),
-    new THREE.Vector3(.255,.105,.154),
-    new THREE.Vector3(.247,.170,.150),
-    new THREE.Vector3(.198,.215,.127),
-    new THREE.Vector3(.128,.245,.098)
+    new THREE.Vector3(.238,-.255,.151),
+    new THREE.Vector3(.236,-.215,.155),
+    new THREE.Vector3(.246,-.112,.165),
+    new THREE.Vector3(.264,-.005,.174),
+    new THREE.Vector3(.278,.105,.181),
+    new THREE.Vector3(.269,.178,.177),
+    new THREE.Vector3(.216,.222,.150),
+    new THREE.Vector3(.140,.252,.116)
   ];
   const jerseyGeometry=createFittedJerseyGeometry(jerseyProfile,40);
   const jerseyBody=addOwnedMesh(jerseyGroup,jerseyGeometry,jerseyMat,ownedGeometries,ownedMaterials);
   jerseyBody.position.set(0,0,0);
   const collar=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.118,.009,8,32),trimMat,ownedGeometries,ownedMaterials);
   collar.rotation.x=Math.PI/2;collar.scale.set(1,.76,1);collar.position.set(0,.243,0);
-  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.218,.007,6,36),trimMat,ownedGeometries,ownedMaterials);
+  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.236,.007,6,36),trimMat,ownedGeometries,ownedMaterials);
   hem.rotation.x=Math.PI/2;hem.scale.set(1,.59,1);hem.position.y=-.244;
   for(const side of [-1,1]){
     const strap=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.042,.19,.012),jerseyMat,ownedGeometries,ownedMaterials);
@@ -2108,24 +2108,24 @@ function makeRiggedPlayer(playerData,isUser) {
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
   for(const side of [-1,1]){
-    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.132,.145,.34,24,2,true),shortsMat,ownedGeometries,ownedMaterials);
-    shortLeg.position.set(side*.112,-.045,0);shortLeg.scale.set(1,1,.82);
-    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.012,.24,.012),accentMat,ownedGeometries,ownedMaterials);
-    shortSidePanel.position.set(side*.244,-.045,.008);
-    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.008,.25,.008),accentMat,ownedGeometries,ownedMaterials);
-    piping.position.set(side*.254,-.045,.016);
-    const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.006,.20,.008),trimMat,ownedGeometries,ownedMaterials);
-    innerPiping.position.set(side*.218,-.045,.018);
-    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.145,.006,6,28),accentMat,ownedGeometries,ownedMaterials);
-    hemRing.rotation.x=Math.PI/2;hemRing.scale.set(1,.82,1);hemRing.position.set(side*.112,-.215,0);
+    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.158,.171,.36,28,3,true),shortsMat,ownedGeometries,ownedMaterials);
+    shortLeg.position.set(side*.126,-.045,0);shortLeg.scale.set(1,1,.84);
+    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.012,.25,.012),accentMat,ownedGeometries,ownedMaterials);
+    shortSidePanel.position.set(side*.276,-.045,.008);
+    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.008,.26,.008),accentMat,ownedGeometries,ownedMaterials);
+    piping.position.set(side*.286,-.045,.016);
+    const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.006,.21,.008),trimMat,ownedGeometries,ownedMaterials);
+    innerPiping.position.set(side*.245,-.045,.018);
+    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.171,.006,6,28),accentMat,ownedGeometries,ownedMaterials);
+    hemRing.rotation.x=Math.PI/2;hemRing.scale.set(1,.84,1);hemRing.position.set(side*.126,-.225,0);
   }
   const waistMat=new THREE.MeshStandardMaterial({color:0xece9df,roughness:.68});
-  const waist=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.224,.224,.05,32),waistMat,ownedGeometries,ownedMaterials);
-  waist.position.y=.12;waist.scale.set(1,1,.58);
-  const waistbandAccent=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.224,.006,6,36),accentMat,ownedGeometries,ownedMaterials);
-  waistbandAccent.rotation.x=Math.PI/2;waistbandAccent.scale.set(1,.58,1);waistbandAccent.position.y=.145;
+  const waist=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.242,.242,.05,32),waistMat,ownedGeometries,ownedMaterials);
+  waist.position.y=.12;waist.scale.set(1,1,.60);
+  const waistbandAccent=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.242,.006,6,36),accentMat,ownedGeometries,ownedMaterials);
+  waistbandAccent.rotation.x=Math.PI/2;waistbandAccent.scale.set(1,.60,1);waistbandAccent.position.y=.145;
   const drawstring=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.07,.008,.012),trimMat,ownedGeometries,ownedMaterials);
-  drawstring.position.set(0,.15,.132);
+  drawstring.position.set(0,.15,.145);
 
   // Bind every visible uniform panel to the avatar skeleton. This removes rigid-shell
   // intersections at the waist, shoulders, and shorts hems during running and shooting.
