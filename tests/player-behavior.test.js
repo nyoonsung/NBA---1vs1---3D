@@ -4,7 +4,7 @@ import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor
 } from '../src/player-behavior.js';
 
 test('named players have meaningfully distinct shot-form profiles',()=>{
@@ -221,4 +221,21 @@ test('dribble stance keeps hip flex moderate and bends knees in the natural reco
     assert.ok(pose.calfL<0&&pose.calfR<0);
     assert.ok(Math.abs(pose.calfL)<=29&&Math.abs(pose.calfR)<=28);
   }
+});
+
+test('pass interception finds a defender only inside a reachable airborne catch window',()=>{
+  const nearest={x:.2,z:.1,data:{stats:{steal:90}},jumpHeight:0};
+  const farther={x:.5,z:0,data:{stats:{steal:110}},jumpHeight:0};
+  const receiver={x:0,z:0};
+  const found=findPassInterceptor([receiver,farther,nearest],{x:0,y:1.55,z:0},receiver);
+  assert.equal(found.player,nearest);
+  assert.ok(found.distance<.3);
+  assert.equal(findPassInterceptor([nearest],{x:0,y:3.6,z:0}),null);
+  assert.equal(findPassInterceptor([nearest],{x:3,y:1.4,z:0}),null);
+  assert.equal(findPassInterceptor([nearest],{x:0,y:.2,z:0}),null);
+});
+test('pass interception accepts a reachable jump while respecting the horizontal catch radius',()=>{
+  const jumper={x:0,z:0,jumpHeight:1.2,data:{stats:{steal:72}}};
+  assert.equal(findPassInterceptor([jumper],{x:0,y:3.0,z:.1})?.player,jumper);
+  assert.equal(findPassInterceptor([jumper],{x:.9,y:2.0,z:0}),null);
 });
