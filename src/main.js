@@ -1152,13 +1152,13 @@ function makeProceduralPlayer(playerData, isUser) {
   const soleMat=new THREE.MeshStandardMaterial({color:palette.soleColor,roughness:.88});
   const trim=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.52});
   const build={
-    compact:[.95,.99,.95],lean:[.92,1.04,.92],athletic:[1,1.02,1],
-    power:[1.08,1.03,1.04],stocky:[1.12,1,1.1],
-    'stocky-power':[1.15,1.03,1.12],'giant-power':[1.14,1.12,1.12],
-    'giant-stocky':[1.18,1.1,1.16],'long-lean':[.93,1.14,.93],
-    'long-athletic':[1,1.12,1],'long-power':[1.1,1.12,1.07],
-    'ultra-tall-lean':[.91,1.2,.92]
-  }[look.build]||[1,1,1];
+    compact:[.92,.99,.93],lean:[.90,1.04,.92],athletic:[.95,1.02,.95],
+    power:[1.02,1.03,.99],stocky:[1.04,1,1.02],
+    'stocky-power':[1.06,1.03,1.04],'giant-power':[1.08,1.12,1.05],
+    'giant-stocky':[1.10,1.10,1.08],'long-lean':[.91,1.14,.91],
+    'long-athletic':[.94,1.12,.94],'long-power':[1.02,1.12,1],
+    'ultra-tall-lean':[.89,1.2,.90]
+  }[look.build]||[.95,1,.95];
 
   const torso=new THREE.Group();
   torso.name='torso';
@@ -1702,13 +1702,13 @@ function makeRiggedPlayer(playerData,isUser) {
   const minY=bounds.min.y;
   const height=Math.max(1,size.y);
   const build={
-    compact:[.95,.99,.95],lean:[.92,1.04,.92],athletic:[1,1,1],
-    power:[1.08,1.03,1.04],stocky:[1.12,1,1.1],
-    'stocky-power':[1.15,1.03,1.12],'giant-power':[1.14,1.12,1.12],
-    'giant-stocky':[1.18,1.1,1.16],'long-lean':[.93,1.14,.93],
-    'long-athletic':[1,1.12,1],'long-power':[1.1,1.12,1.07],
-    'ultra-tall-lean':[.91,1.2,.92]
-  }[look.build]||[1,1,1];
+    compact:[.92,.99,.93],lean:[.90,1.04,.92],athletic:[.95,1,.95],
+    power:[1.02,1.03,.99],stocky:[1.04,1,1.02],
+    'stocky-power':[1.06,1.03,1.04],'giant-power':[1.08,1.12,1.05],
+    'giant-stocky':[1.10,1.10,1.08],'long-lean':[.91,1.14,.91],
+    'long-athletic':[.94,1.12,.94],'long-power':[1.02,1.12,1],
+    'ultra-tall-lean':[.89,1.2,.90]
+  }[look.build]||[.95,1,.95];
   const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
   rig.scale.set(build[0],build[1]*playerHeight,build[2]);
   rig.updateMatrixWorld(true);
