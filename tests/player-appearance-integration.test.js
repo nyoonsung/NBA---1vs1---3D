@@ -49,6 +49,10 @@ test('rigged shorts cover the outer thigh during wide leg swings', async () => {
   assert.ok(source.includes('BoxGeometry(.012,.24,.012)'));
   assert.ok(source.includes('TorusGeometry(.145,.006,6,28)'));
   assert.ok(source.includes('CylinderGeometry(.224,.224,.05,32)'));
+  assert.ok(source.includes('waist.scale.set(1,1,.58)'));
+  assert.ok(source.includes('waistbandAccent.scale.set(1,.58,1)'));
+  assert.ok(source.includes('shortLeg.scale.set(1,1,.82)'));
+  assert.ok(source.includes('hem.scale.set(1,.59,1)'));
 });
 
 test('paint shot meter widens its visual and judged release zone only inside the key', async () => {
