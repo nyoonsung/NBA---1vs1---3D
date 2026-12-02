@@ -179,7 +179,7 @@ test('movement uses velocity-based animation, longer cross-fades and body bankin
   assert.ok(source.includes('evaluateMovementArc(move.startX,move.startZ,move.dx,move.dz'));
   assert.ok(source.includes('next.fadeIn(transitionTime).play()'));
   assert.ok(source.includes('const transitionTime=isSpecialDribble?.09'));
-  assert.ok(source.includes('next.fadeOut(transitionTime)'));
+  assert.ok(source.includes('player.currentAnimationAction.fadeOut(transitionTime)'));
   assert.ok(source.includes('player.group.rotation.z=lerp'));
   assert.ok(source.includes('const PLAYER_MOVE_SPEED=4.85'));
   assert.ok(source.includes('const PLAYER_SPRINT_SPEED=8.35'));
