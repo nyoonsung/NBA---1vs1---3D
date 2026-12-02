@@ -226,10 +226,13 @@ test('blocks use a narrow ball reach and produce a rebound only in 3v3',()=>{
   const userBlock=source.slice(userStart,userEnd);
   assert.ok(userBlock.includes('isBlockInRange(user,ball.position)'));
   assert.ok(userBlock.includes('defenderDistance<1.7'));
-  const cpuStart=source.indexOf("if(game.ballState==='flight'&&game.carrier==='user'&&game.clock-game.releaseAt<.28)");
+  const cpuStart=source.indexOf("if(game.ballState==='flight'&&game.clock-game.releaseAt<.28&&!game.autoBlockAttempted)");
   const cpuEnd=source.indexOf('\n  const defensePace',cpuStart);
   const cpuBlock=source.slice(cpuStart,cpuEnd);
-  assert.ok(cpuBlock.includes('isBlockInRange(projectedCpu,ball.position)'));
+  assert.ok(cpuBlock.includes('isBlockInRange(projectedBlocker,ball.position)'));
+  assert.ok(cpuBlock.includes("const defenders=defendingTeam==='cpu'"));
+  assert.ok(cpuBlock.includes('userTeam.filter(player=>player!==user)'));
+  assert.ok(cpuBlock.includes('game.autoBlockAttempted=true'));
 });
 
 test('CPU dunks retain their finish type so poster score feedback is shown for either team',async()=>{
