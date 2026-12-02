@@ -480,3 +480,30 @@ export function calculateOffBallSupportTarget(position,handler,attackDirection,c
     role:'strong-corner'
   };
 }
+
+
+/**
+ * Find the best live help-block candidate for the current ball location.
+ * A defender must be close enough to the shooter AND within actual ball reach.
+ * Candidates are ranked by ball distance, then shooter distance.
+ */
+export function findBestBlocker(defenders,shooter,ball,clock,maxShooterDistance=1.65) {
+  if(!Array.isArray(defenders)||!shooter||
+     ![shooter.x,shooter.z,ball?.x,ball?.y,ball?.z,clock,maxShooterDistance].every(Number.isFinite)||
+     clock<0||maxShooterDistance<=0) {
+    throw new TypeError('Block selection requires defenders, finite player/ball positions and a valid game clock');
+  }
+  let best=null;
+  for(const player of defenders) {
+    if(!player||![player.x,player.z].every(Number.isFinite))continue;
+    if((player.aiBlockCooldown??0)>clock)continue;
+    const shooterDistance=Math.hypot(player.x-shooter.x,player.z-shooter.z);
+    if(shooterDistance>=maxShooterDistance)continue;
+    const projected={...player,vy:Math.max(player.vy||0,5.8)};
+    if(!isBlockInRange(projected,ball))continue;
+    const ballDistance=Math.hypot(player.x-ball.x,player.z-ball.z);
+    const score=ballDistance+shooterDistance*.035;
+    if(!best||score<best.score)best={player,shooterDistance,ballDistance,score};
+  }
+  return best;
+}
