@@ -290,3 +290,15 @@ test('3v3 team AI reuses support, matchup and off-ball target buffers instead of
   assert.ok(!mark.includes('.reduce('));
   assert.ok(!mark.includes('.find('));
 });
+
+test('starting a fresh match resets CPU shot and block cooldowns tied to the old game clock',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('async function startGame()');
+  const end=source.indexOf('function disposePlayer',start);
+  const init=source.slice(start,end);
+  assert.ok(init.includes('game.aiShotCooldown=0'));
+  assert.ok(init.includes('game.blockWindow=0'));
+  assert.ok(init.includes('game.cameraZoom=0;game.cameraShake=0'));
+  assert.ok(init.includes('game.passInterceptionAttempted=false;game.autoBlockAttempted=false'));
+  assert.ok(init.includes('game.cpuPassCooldown=2.8'));
+});
