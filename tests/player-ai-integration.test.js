@@ -178,8 +178,21 @@ test('player movement uses endurance for sprint drain and recovery and fatigue a
   const start=source.indexOf('function updateMovement(dt)');
   const end=source.indexOf('const keys=new Set()',start);
   const movement=source.slice(start,end);
-  assert.ok(movement.includes('calculateStaminaProfile(endurance,user.stamina)'));
-  assert.ok(movement.includes('staminaProfile.sprintDrainPerSecond'));
-  assert.ok(movement.includes('staminaProfile.recoveryPerSecond'));
+  assert.ok(movement.includes('advancePlayerStamina(user.stamina,endurance,dt,sprint)'));
+  assert.ok(movement.includes('const tired=stamina.speedScale'));
   assert.ok(movement.includes('*tired;'));
+});
+
+test('CPU handler and 3v3 support runners spend and recover stamina through the shared stepper',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const supportStart=source.indexOf('function moveSupportPlayer(');
+  const supportEnd=source.indexOf('function updateTeamAI(dt)',supportStart);
+  const support=source.slice(supportStart,supportEnd);
+  const cpuStart=source.indexOf('function cpuThink(dt)');
+  const cpuEnd=source.indexOf('const makeRotationTrack',cpuStart);
+  const cpu=source.slice(cpuStart,cpuEnd);
+  assert.ok(support.includes('advancePlayerStamina(player.stamina??100,endurance,dt,sprinting)'));
+  assert.ok(support.includes('stamina.speedScale'));
+  assert.ok(cpu.includes('advancePlayerStamina(cpu.stamina??100,cpu.data.stats.stamina??80,dt,sprinting)'));
+  assert.ok(cpu.includes('cpuStamina.speedScale'));
 });
