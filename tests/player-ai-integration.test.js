@@ -237,3 +237,31 @@ test('player spacing hot loop uses scalar contact math and no per-pair separatio
   assert.ok(spacing.includes('const overlap=minDistance-distance'));
   assert.ok(!spacing.includes('calculatePlayerSeparation'));
 });
+
+test('CPU movement computes target distance before deriving sprint state and stamina speed',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function cpuThink(dt)');
+  const end=source.indexOf('const makeRotationTrack',start);
+  const ai=source.slice(start,end);
+  const distanceIndex=ai.indexOf('const dx=targetX-cpu.x,dz=targetZ-cpu.z,d=Math.hypot(dx,dz)');
+  const sprintIndex=ai.indexOf('const sprinting=d>1.35');
+  const staminaIndex=ai.indexOf('advancePlayerStamina(cpu.stamina');
+  const targetVelocityIndex=ai.indexOf('const targetVX=d>.025?dx/d*max:0');
+  assert.ok(distanceIndex>=0&&sprintIndex>distanceIndex);
+  assert.ok(staminaIndex>sprintIndex);
+  assert.ok(targetVelocityIndex>staminaIndex);
+  assert.ok(!ai.includes('const sprinting=d>1.35',distanceIndex+1));
+});
+test('drive animation curve uses the player-specific burst duration instead of a fixed timer',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function startDrive()');
+  const end=source.indexOf('function performDribble',start);
+  const drive=source.slice(start,end);
+  const movementStart=source.indexOf('function updateMovement(dt)');
+  const movementEnd=source.indexOf('const keys=new Set()',movementStart);
+  const movement=source.slice(movementStart,movementEnd);
+  assert.ok(drive.includes('user.driveDuration=burstProfile.duration'));
+  assert.ok(movement.includes('const driveDuration=Math.max(.01,user.driveDuration||.32)'));
+  assert.ok(movement.includes('user.driveTimer/driveDuration'));
+  assert.ok(movement.includes('driveActive?29:22'));
+});
