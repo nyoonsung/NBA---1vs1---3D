@@ -3231,10 +3231,14 @@ function jumpForRebound(player) {
     player.action='block';player.actionTime=.5;
   }
 }
-function secureRebound(team) {
+function secureRebound(team,rebounder=null) {
   if(!game.reboundPending||selectedMode!=='3v3')return false;
-  const handler=team==='user'?user:cpu;
-  if(!handler)return false;
+  const teamPlayers=team==='user'?userTeam:cpuTeam;
+  const handler=rebounder||(team==='user'?user:cpu);
+  if(!handler||(teamPlayers.length&&!teamPlayers.includes(handler)))return false;
+  // The teammate who actually wins the rebound becomes the controlled handler.
+  if(team==='user')user=handler;
+  else cpu=handler;
   game.carrier=team;syncHoopTarget(team);game.ballState='held';game.reboundPending=false;game.reboundTime=0;
   game.pendingCheck=false;game.checkTimer=0;game.charging=false;
   game.shotClock=getShotClockLimit();game.lastTouchTeam=team;
@@ -3257,25 +3261,39 @@ function attemptReboundCollection(dt) {
   if(!game.reboundPending||selectedMode!=='3v3')return false;
   game.reboundTime+=dt;
   const candidates=[];
-  for(const [team,player] of [['user',user],['cpu',cpu]]){
-    if(!player)continue;
-    const rebound=clamp(player.data.stats.rebound||70,40,120);
-    const distance=Math.hypot(ball.position.x-player.x,ball.position.z-player.z);
-    const reachHeight=1.52+(player.jumpHeight||0)+rebound*.006;
-    const verticalGap=Math.max(0,ball.position.y-reachHeight);
-    const reachRadius=1.02+rebound*.0018;
-    if(distance<=reachRadius&&verticalGap<=.9){
-      candidates.push({team,score:distance+verticalGap*.55-rebound*.0025});
+  const teamRosters=[['user',userTeam,user],['cpu',cpuTeam,cpu]];
+  for(const entry of teamRosters){
+    const team=entry[0], players=entry[1], fallback=entry[2];
+    const rebounders=players.length?players:[fallback];
+    for(const player of rebounders){
+      if(!player)continue;
+      const rebound=clamp(player.data.stats.rebound||70,40,120);
+      const distance=Math.hypot(ball.position.x-player.x,ball.position.z-player.z);
+      const reachHeight=1.52+(player.jumpHeight||0)+rebound*.006;
+      const verticalGap=Math.max(0,ball.position.y-reachHeight);
+      const reachRadius=1.02+rebound*.0018;
+      if(distance<=reachRadius&&verticalGap<=.9){
+        candidates.push({team,player,score:distance+verticalGap*.55-rebound*.0025});
+      }
     }
   }
   if(candidates.length){
     candidates.sort((a,b)=>a.score-b.score);
-    return secureRebound(candidates[0].team);
+    return secureRebound(candidates[0].team,candidates[0].player);
   }
   if(game.reboundTime>=6){
-    const blueDistance=user?Math.hypot(ball.position.x-user.x,ball.position.z-user.z):Infinity;
-    const redDistance=cpu?Math.hypot(ball.position.x-cpu.x,ball.position.z-cpu.z):Infinity;
-    return secureRebound(blueDistance<=redDistance?'user':'cpu');
+    const nearest=[];
+    const teamRosters=[['user',userTeam,user],['cpu',cpuTeam,cpu]];
+    for(const entry of teamRosters){
+      const team=entry[0],players=entry[1],fallback=entry[2];
+      for(const player of (players.length?players:[fallback])){
+        if(player)nearest.push({
+          team,player,distance:Math.hypot(ball.position.x-player.x,ball.position.z-player.z)
+        });
+      }
+    }
+    nearest.sort((a,b)=>a.distance-b.distance);
+    return nearest.length?secureRebound(nearest[0].team,nearest[0].player):false;
   }
   return false;
 }
