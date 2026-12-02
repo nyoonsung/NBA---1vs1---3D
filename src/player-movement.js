@@ -1,6 +1,8 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-const SPECIAL_DRIBBLE_DISTANCE_SCALE = 2.0;
+const SPECIAL_DRIBBLE_DISTANCE_SCALE = 2.1;
+const SPECIAL_DRIBBLE_LATERAL_POWER = 1.2;
+const SPECIAL_DRIBBLE_DURATION_SCALE = .82;
 
 const DRIBBLE_MOVES = {
   cross:   { side: 1.72, forward: 0.96, duration: 0.58 },
@@ -27,12 +29,13 @@ export function calculateSpecialDribbleMove(name, hand, direction, yaw, handle) 
   const sideZ = -Math.sin(yaw);
   const forwardX = -Math.sin(yaw);
   const forwardZ = -Math.cos(yaw);
-  const sideAmount = move.side * (name === 'cross' ? lateralSign : sideSign);
+  const sideAmount = move.side * (name === 'cross' ? lateralSign : sideSign) * SPECIAL_DRIBBLE_LATERAL_POWER;
+  const forwardAmount = move.forward * 1.04;
   const controlScale = 0.98 + clamp(handle, 0, 120) * 0.0032;
   const burstScale = 1.12 * SPECIAL_DRIBBLE_DISTANCE_SCALE;
-  const dx = (sideX * sideAmount + forwardX * move.forward) * controlScale * burstScale;
-  const dz = (sideZ * sideAmount + forwardZ * move.forward) * controlScale * burstScale;
-  return { dx, dz, duration: move.duration, distance: Math.hypot(dx, dz) };
+  const dx = (sideX * sideAmount + forwardX * forwardAmount) * controlScale * burstScale;
+  const dz = (sideZ * sideAmount + forwardZ * forwardAmount) * controlScale * burstScale;
+  return { dx, dz, duration: move.duration * SPECIAL_DRIBBLE_DURATION_SCALE, distance: Math.hypot(dx, dz) };
 }
 
 
@@ -81,26 +84,27 @@ export function advanceMovementVelocity(currentX,currentZ,targetX,targetZ,dt,
 }
 
 /**
- * A cubic Hermite path that begins with the player's current velocity and
- * eases to a full stop at the end of a dribble burst.
+ * Explosive dribble path: a fast ease-out lunge with a small lateral snap.
+ * It preserves a trace of entry momentum and reaches zero speed at the endpoint.
  */
 export function evaluateMovementArc(startX,startZ,deltaX,deltaZ,startVX,startVZ,t,duration) {
   const values=[startX,startZ,deltaX,deltaZ,startVX,startVZ,t,duration];
   if(!values.every(Number.isFinite)||duration<=0) {
     throw new TypeError('Movement arc values must be finite and duration positive');
   }
-  const p=clamp(t,0,1),p2=p*p,p3=p2*p;
-  const h00=2*p3-3*p2+1;
-  const h10=p3-2*p2+p;
-  const h01=-2*p3+3*p2;
-  const h11=p3-p2;
-  const x=startX*h00+(startVX*duration)*h10+(startX+deltaX)*h01;
-  const z=startZ*h00+(startVZ*duration)*h10+(startZ+deltaZ)*h01;
-  const dh00=6*p2-6*p;
-  const dh10=3*p2-4*p+1;
-  const dh01=-6*p2+6*p;
-  const dh11=3*p2-2*p;
-  const vx=(startX*dh00+(startVX*duration)*dh10+(startX+deltaX)*dh01)/duration;
-  const vz=(startZ*dh00+(startVZ*duration)*dh10+(startZ+deltaZ)*dh01)/duration;
+  const p=clamp(t,0,1),remaining=1-p;
+  const travel=1-remaining*remaining;
+  const travelRate=2*remaining;
+  const momentum=p*remaining*remaining;
+  const momentumRate=remaining*(1-3*p);
+  const distance=Math.hypot(deltaX,deltaZ)||1;
+  const snapAmplitude=Math.min(.28,distance*.07);
+  const snap=Math.sin(Math.PI*p)*snapAmplitude;
+  const snapRate=Math.PI*Math.cos(Math.PI*p)*snapAmplitude;
+  const sideX=deltaZ/distance,sideZ=-deltaX/distance;
+  const x=startX+deltaX*travel+startVX*duration*momentum+sideX*snap;
+  const z=startZ+deltaZ*travel+startVZ*duration*momentum+sideZ*snap;
+  const vx=deltaX*travelRate/duration+startVX*momentumRate+sideX*snapRate/duration;
+  const vz=deltaZ*travelRate/duration+startVZ*momentumRate+sideZ*snapRate/duration;
   return {x,z,vx,vz};
 }

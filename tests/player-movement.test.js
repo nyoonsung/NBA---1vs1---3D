@@ -9,7 +9,7 @@ test('all special dribbles produce a clearly visible four-metre-plus burst', () 
   for (const name of moves) {
     const move = calculateSpecialDribbleMove(name, 1, 0, 0, 82);
     assert.ok(move.distance >= 4.4, name + ' should cover an expanded 4.4-metre burst');
-    assert.ok(move.duration >= .55 && move.duration <= .8);
+    assert.ok(move.duration >= .45 && move.duration <= .63);
   }
 });
 
@@ -149,11 +149,13 @@ test('velocity reversals are bounded by braking instead of snapping direction',(
   assert.equal(velocity.z,0);
 });
 
-test('dribble arc preserves its entry velocity and eases to zero at the end',()=>{
+test('dribble arc bursts quickly then eases to a clean stop',()=>{
   const start=evaluateMovementArc(1,2,2,-3,3,.5,0,.6);
   const middle=evaluateMovementArc(1,2,2,-3,3,.5,.5,.6);
   const end=evaluateMovementArc(1,2,2,-3,3,.5,1,.6);
-  assert.deepEqual(start,{x:1,z:2,vx:3,vz:.5});
+  assert.equal(start.x,1);
+  assert.equal(start.z,2);
+  assert.ok(Math.hypot(start.vx,start.vz)>Math.hypot(3,.5),'the first step snaps into the move');
   assert.ok(middle.x>1&&middle.z<2);
   assert.ok(Math.hypot(end.x-3,end.z+1)<1e-9);
   assert.ok(Math.hypot(end.vx,end.vz)<1e-9);
@@ -172,4 +174,12 @@ test('run animation helper exists, uses athlete-specific motion and layers with 
   const animation=source.slice(source.indexOf('function animatePlayer(player,dt,time)'),source.indexOf('function stepBallPhysics(dt)'));
   assert.ok(animation.indexOf('applyPlayerRunStyle(player,time,isBallHandler)')<animation.indexOf('applyBallHandlingPose(player,time,moving,isSpecialDribble)'));
   assert.ok(animation.includes('player.runAnimationRate=lerp'));
+});
+
+
+test('special dribble keeps its short, explosive duration and a pronounced first step',()=>{
+  const move=calculateSpecialDribbleMove('cross',1,1,0,90);
+  assert.ok(move.duration<.5);
+  const start=evaluateMovementArc(0,0,move.dx,move.dz,0,0,0,move.duration);
+  assert.ok(Math.hypot(start.vx,start.vz)>move.distance/move.duration*1.7);
 });

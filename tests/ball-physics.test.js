@@ -200,3 +200,12 @@ test('rim collision uses a swept broad phase before expensive contact sampling',
   assert.ok(source.includes('const sweptNearRim='));
   assert.ok(source.includes('if(sweptNearRim){'));
 });
+
+
+test('loose rebound ball keeps bouncing and rolling instead of freezing after first impact',()=>{
+  let current=state(vec(1,.14,0),vec(1,2,0),{state:'loose'});
+  current=advanceBallFrame(current,.04);
+  assert.equal(current.state,'loose');
+  assert.ok(current.position.x>1);
+  assert.ok(current.position.y>.12);
+});

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
   getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
 } from '../src/player-behavior.js';
 
 test('named players have meaningfully distinct shot-form profiles',()=>{
@@ -177,4 +177,13 @@ test('paint shots have a much wider perfect timing band without changing perimet
   assert.equal(isGoodShotTiming(.82,false),true);
   assert.equal(getShotTimingScore(.82,false),1);
   assert.ok(getShotTimingScore(.94,true)>getShotTimingScore(.94,false));
+});
+
+
+test('block only succeeds when the ball is within a defender reach and height window',()=>{
+  const defender={x:0,z:0,jumpHeight:0,vy:5.8};
+  assert.equal(isBlockInRange(defender,{x:1.1,y:2.6,z:.1}),true);
+  assert.equal(isBlockInRange(defender,{x:1.5,y:2.6,z:0}),false);
+  assert.equal(isBlockInRange(defender,{x:.7,y:4.2,z:0}),false);
+  assert.equal(isBlockInRange(defender,{x:0,y:1.2,z:1.34}),false);
 });

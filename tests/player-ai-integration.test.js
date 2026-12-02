@@ -31,16 +31,25 @@ test('shot gather and player-specific follow-through are applied after mixer upd
 });
 
 
-test('CPU and 3v3 support no longer chase rebound states',async()=>{
+test('3v3 misses and blocks create a live rebound while 1v1 keeps check-ball restarts',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const missed=source.slice(source.indexOf('function finishMissedShot()'),source.indexOf('function stepBallPhysics(dt)'));
   const cpuStart=source.indexOf('function cpuThink(dt)');
   const cpuEnd=source.indexOf('const makeRotationTrack',cpuStart);
   const ai=source.slice(cpuStart,cpuEnd);
   const teamStart=source.indexOf('function updateTeamAI(dt)');
   const teamEnd=source.indexOf('function getEffectiveStat',teamStart);
   const teams=source.slice(teamStart,teamEnd);
-  assert.ok(!ai.includes("game.ballState==='loose'"));
-  assert.ok(!teams.includes("game.ballState==='loose'"));
+  const update=source.slice(source.indexOf('function updateShot(dt)'),source.indexOf('function updateMovement(dt)'));
+  assert.ok(missed.includes("if(selectedMode==='3v3')"));
+  assert.ok(missed.includes("return beginReboundPlay('missed')"));
+  assert.ok(source.includes("function beginReboundPlay(reason='missed',defendingTeam=null,blocker=null)"));
+  assert.ok(ai.includes("game.ballState==='loose'&&game.reboundPending"));
+  assert.ok(teams.includes("game.ballState==='loose'&&game.reboundPending"));
+  assert.ok(update.includes("game.ballState==='loose'&&game.reboundPending"));
+  assert.ok(source.includes("if(selectedMode==='3v3')beginReboundPlay('block',defendingTeam,blocker)"));
+  assert.ok(source.includes("else resetForCheck(defendingTeam)"));
+  assert.ok(missed.includes("resetForCheck(nextTeam)"));
 });
 
 

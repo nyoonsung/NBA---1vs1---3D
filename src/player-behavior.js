@@ -269,6 +269,15 @@ export function evaluateRunPose(profile,phase,sprinting=false) {
   };
 }
 
+export function isBlockInRange(player,ball) {
+  if(!player||!ball||![player.x,player.z,ball.x,ball.y,ball.z].every(Number.isFinite))return false;
+  const horizontal=Math.hypot(ball.x-player.x,ball.z-player.z);
+  const anticipatedLift=clamp(Number.isFinite(player.jumpHeight)?player.jumpHeight:0,0,1.25)+
+    ((Number.isFinite(player.vy)&&player.vy>0)?.3:0);
+  const handHeight=1.78+anticipatedLift;
+  return horizontal<=1.32&&Math.abs(ball.y-handHeight)<=1.25;
+}
+
 export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhead=.1) {
   if(!ballhandler||![ballhandler.x,ballhandler.z].every(Number.isFinite))throw new TypeError('A valid ballhandler position is required');
   const x=ballhandler.x+(Number.isFinite(ballhandler.vx)?ballhandler.vx:0)*lookAhead;
