@@ -178,9 +178,8 @@ test('player movement uses endurance for sprint drain and recovery and fatigue a
   const start=source.indexOf('function updateMovement(dt)');
   const end=source.indexOf('const keys=new Set()',start);
   const movement=source.slice(start,end);
-  assert.ok(movement.includes('calculateStaminaProfile(endurance,user.stamina)'));
-  assert.ok(movement.includes('staminaProfile.sprintDrainPerSecond'));
-  assert.ok(movement.includes('staminaProfile.recoveryPerSecond'));
+  assert.ok(movement.includes('advancePlayerStamina(user.stamina,endurance,dt,sprint)'));
+  assert.ok(movement.includes('const tired=stamina.speedScale'));
   assert.ok(movement.includes('*tired;'));
 });
 
