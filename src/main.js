@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
-import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation, calculateStaminaProfile } from './player-movement.js';
+import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation, calculateStaminaProfile, advancePlayerStamina } from './player-movement.js';
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
@@ -3018,12 +3018,16 @@ function applyPassFlight(dt) {
 }
 function moveSupportPlayer(player,targetX,targetZ,dt) {
   const dx=targetX-player.x,dz=targetZ-player.z,distance=Math.hypot(dx,dz);
-  const maxSpeed=(player.data.stats.speed||70)/100*TEAMMATE_MOVE_SPEED*(distance>1.8?1.14:1);
+  const sprinting=distance>1.8&&player.stamina>0;
+  const endurance=player.data.stats.stamina??80;
+  const stamina=advancePlayerStamina(player.stamina??100,endurance,dt,sprinting);
+  player.stamina=stamina.stamina;
+  const maxSpeed=(player.data.stats.speed||70)/100*TEAMMATE_MOVE_SPEED*(sprinting?1.14:1)*stamina.speedScale;
   const targetVX=distance>.12?dx/distance*maxSpeed:0,targetVZ=distance>.12?dz/distance*maxSpeed:0;
   const velocity=advanceMovementVelocity(player.vx||0,player.vz||0,targetVX,targetVZ,dt,20,27);
   player.vx=velocity.x;player.vz=velocity.z;
   const speed=Math.hypot(player.vx,player.vz);
-  player.isSprinting=speed>3.85||distance>2.4;
+  player.isSprinting=sprinting&&speed>3.2;
   if(speed>.015)setPlayerPosition(player,player.x+player.vx*dt,player.z+player.vz*dt);
   player.moveX=clamp(player.vx/PLAYER_SPRINT_SPEED,-1,1);
   player.moveZ=clamp(player.vz/PLAYER_SPRINT_SPEED,-1,1);
@@ -3607,7 +3611,10 @@ function cpuThink(dt) {
   }
 
   const defensePace=userHasBall?.92:cpuHasBall?1.08:1.15;
-  const max=cpu.data.stats.speed/100*CPU_MOVE_SPEED*defensePace;
+  const sprinting=d>1.35&&cpu.stamina>0;
+  const cpuStamina=advancePlayerStamina(cpu.stamina??100,cpu.data.stats.stamina??80,dt,sprinting);
+  cpu.stamina=cpuStamina.stamina;
+  const max=cpu.data.stats.speed/100*CPU_MOVE_SPEED*defensePace*cpuStamina.speedScale;
   const dx=targetX-cpu.x,dz=targetZ-cpu.z,d=Math.hypot(dx,dz);
   const targetVX=d>.025?dx/d*max:0,targetVZ=d>.025?dz/d*max:0;
   const velocity=advanceMovementVelocity(cpu.vx||0,cpu.vz||0,targetVX,targetVZ,dt,23,29);
@@ -3616,7 +3623,7 @@ function cpuThink(dt) {
   if(currentSpeed>.015)setPlayerPosition(cpu,cpu.x+cpu.vx*dt,cpu.z+cpu.vz*dt);
   cpu.moveX=clamp(cpu.vx/PLAYER_SPRINT_SPEED,-1,1);
   cpu.moveZ=clamp(cpu.vz/PLAYER_SPRINT_SPEED,-1,1);
-  cpu.isSprinting=currentSpeed>3.9||d>1.35;
+  cpu.isSprinting=sprinting&&currentSpeed>3.2;
 }
 
 
@@ -4035,11 +4042,10 @@ function updateMovement(dt) {
   const sprint=(keys.has(keyBindings.sprint)||sprintHeld)&&d>.04&&user.stamina>0;
   user.isSprinting=sprint;
   const endurance=user.data.stats.stamina??80;
-  const staminaProfile=calculateStaminaProfile(endurance,user.stamina);
+  const stamina=advancePlayerStamina(user.stamina,endurance,dt,sprint);
+  user.stamina=stamina.stamina;
   const speed=user.data.stats.speed/100*(sprint?PLAYER_SPRINT_SPEED:PLAYER_MOVE_SPEED);
-  if(sprint)user.stamina=Math.max(0,user.stamina-dt*staminaProfile.sprintDrainPerSecond);
-  else user.stamina=Math.min(100,user.stamina+dt*staminaProfile.recoveryPerSecond);
-  const tired=calculateStaminaProfile(endurance,user.stamina).speedScale;
+  const tired=stamina.speedScale;
   let targetVX=d>.04?dx*speed*tired:0,targetVZ=d>.04?dz*speed*tired:0;
   if(user.driveTimer>0){
     const burst=clamp(user.driveTimer/.32,0,1);
