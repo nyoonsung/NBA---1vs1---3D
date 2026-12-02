@@ -398,3 +398,21 @@ export function findPassInterceptor(defenders,ballPosition,receiver=null,reachRa
   }
   return closest;
 }
+
+
+/**
+ * Pick a dribble move from a handle-tiered repertoire.
+ * The roll is injectable so move variety can be tested deterministically.
+ */
+export function chooseCpuDribbleMove(handle,roll=.5) {
+  if(!Number.isFinite(handle)||!Number.isFinite(roll)||roll<0||roll>1) {
+    throw new RangeError('Handle and move roll must be finite; roll must be between 0 and 1');
+  }
+  const repertoire=handle>=89
+    ? ['cross','legs','behind','spin','inout','reverse']
+    : handle>=72
+      ? ['cross','legs','behind','inout']
+      : ['cross','inout'];
+  const index=Math.min(repertoire.length-1,Math.floor(roll*repertoire.length));
+  return repertoire[index];
+}
