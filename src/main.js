@@ -1170,7 +1170,7 @@ function makeProceduralPlayer(playerData, isUser) {
     armHoleTrim.rotation.x=Math.PI/2;armHoleTrim.position.set(side*.31,.27,.005);armHoleTrim.scale.set(1,1,.8);torso.add(armHoleTrim);
   }
   const shortsGroup=new THREE.Group();
-  shortsGroup.position.y=.85;group.add(shortsGroup);
+  shortsGroup.position.y=.85;torso.add(shortsGroup);shortsGroup.position.y-=torso.position.y;
   const shortsMesh=new THREE.Mesh(new THREE.CylinderGeometry(.285,.32,.42,16,1,false),shorts);
   shortsMesh.castShadow=true;shortsGroup.add(shortsMesh);
   const waistBand=new THREE.Mesh(new THREE.CylinderGeometry(.292,.292,.055,16),trim);
@@ -1640,8 +1640,10 @@ function makeRiggedPlayer(playerData,isUser) {
   const jerseyColor=palette.jerseyColor;
   const trimColor=palette.trimColor;
   const jerseyGroup=new THREE.Group();jerseyGroup.name='Jersey_'+playerData.id;
-  rig.add(jerseyGroup);jerseyGroup.position.set(0,chestY,0);rig.updateMatrixWorld(true);
-  if(torsoBone)torsoBone.attach(jerseyGroup);
+  rig.add(jerseyGroup);jerseyGroup.position.set(0,chestY-height*.09,0);rig.updateMatrixWorld(true);
+  // Jersey and shorts share the pelvis anchor so torso motion cannot pull the waistband apart.
+  if(pelvisBone)pelvisBone.attach(jerseyGroup);
+  else if(torsoBone)torsoBone.attach(jerseyGroup);
   const jerseyFabric=createUniformFabricTexture(ownedTextures,'jersey');
   const jerseyMat=new THREE.MeshStandardMaterial({color:jerseyColor,map:jerseyFabric,roughness:.84,metalness:.01,side:THREE.DoubleSide});
   const trimMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.6,side:THREE.DoubleSide});
@@ -2531,9 +2533,9 @@ function performDribble(name, direction=0) {
   user.action='dribble';user.actionTime=duration;
   user.targetYaw=endYaw;
   game.lastAction=name;
-  const chance=clamp((handle-60)/110,0,.35);
+  const chance=clamp((handle-60)/100,0,.32);
   const defenderGap=Math.hypot(cpu.x-user.x,cpu.z-user.z);
-  if(defenderGap<1.1&&Math.random()<chance){cpu.action='stumble';cpu.actionTime=.42;showToast('ANKLE BREAK!','#ffbd76');}
+  if(defenderGap<1.55&&Math.random()<chance){cpu.action='stumble';cpu.actionTime=.48;showToast('ANKLE BREAK!','#ffbd76');}
 }
 function trySteal() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||user.stealCooldown>game.clock)return;
@@ -2654,12 +2656,12 @@ function cpuThink(dt) {
   let targetX=cpu.x,targetZ=cpu.z;
 
   if(userHasBall){
-    const spot=calculateCpuDefenseTarget(user,{x:0,z:-6.35},.24);
+    const spot=calculateCpuDefenseTarget(user,{x:0,z:-6.35},.1);
     targetX=spot.x;targetZ=spot.z;faceToward(cpu,user.x,user.z);
     const distance=Math.hypot(cpu.x-user.x,cpu.z-user.z);
-    if(distance<1.22&&cpu.stealCooldown<game.clock&&Math.random()<dt*.52){
-      cpu.stealCooldown=game.clock+.92;
-      const stealChance=clamp(.1+(getEffectiveStat(cpu,'steal')-getEffectiveStat(user,'handle'))/210,.045,.36);
+    if(distance<1.02&&cpu.stealCooldown<game.clock&&Math.random()<dt*.3){
+      cpu.stealCooldown=game.clock+1.25;
+      const stealChance=clamp(.065+(getEffectiveStat(cpu,'steal')-getEffectiveStat(user,'handle'))/260,.04,.24);
       if(Math.random()<stealChance){
         resetForCheck('cpu');showToast('CPU STEAL · CHECK','#ffa16f');
         setStatus('CPU STEAL · CHECK','REGAIN POSSESSION');return;
@@ -2720,7 +2722,8 @@ function cpuThink(dt) {
     }
   }
 
-  const max=cpu.data.stats.speed/100*CPU_MOVE_SPEED*(cpuHasBall?1.08:1.15);
+  const defensePace=userHasBall?.92:cpuHasBall?1.08:1.15;
+  const max=cpu.data.stats.speed/100*CPU_MOVE_SPEED*defensePace;
   const dx=targetX-cpu.x,dz=targetZ-cpu.z,d=Math.hypot(dx,dz);
   const targetVX=d>.025?dx/d*max:0,targetVZ=d>.025?dz/d*max:0;
   const velocity=advanceMovementVelocity(cpu.vx||0,cpu.vz||0,targetVX,targetVZ,dt,23,29);
@@ -2889,9 +2892,9 @@ function applyPlayerRunStyle(player,time,isBallHandler=false) {
   const profile=player.motionProfile;
   if(!profile)return;
   const speed=Math.hypot(player.vx||0,player.vz||0);
-  const intensity=clamp(.76+speed/(PLAYER_SPRINT_SPEED*2.2),.76,1.14);
+  const intensity=clamp(.78+speed/(PLAYER_SPRINT_SPEED*2.4),.78,1.18);
   const pose=evaluateRunPose(profile,time*profile.cadence,player.isSprinting);
-  const stride=1.14*intensity,arms=1.12*intensity;
+  const stride=1.2*intensity,arms=1.16*intensity;
   const setRigBone=(name,x=0,y=0,z=0)=>{
     const bone=player.dribbleBones?.[name];
     const rest=player.dribbleRest?.[name];
@@ -2976,7 +2979,7 @@ function animatePlayer(player,dt,time) {
   }
   if(Number.isFinite(player.targetYaw)){
     const yawDelta=Math.atan2(Math.sin(player.targetYaw-player.group.rotation.y),Math.cos(player.targetYaw-player.group.rotation.y));
-    const turnBlend=1-Math.exp(-dt*(moving?9.6:7.4));
+    const turnBlend=1-Math.exp(-dt*(moving?10.8:7.4));
     player.group.rotation.y+=yawDelta*turnBlend;
   }
   // A subtle whole-body lean makes acceleration and direction changes readable.
@@ -2984,8 +2987,8 @@ function animatePlayer(player,dt,time) {
   const forwardSpeed=player.vx*(-Math.sin(facing))+player.vz*(-Math.cos(facing));
   const lateralSpeed=player.vx*Math.cos(facing)+player.vz*(-Math.sin(facing));
   const leanBlend=1-Math.exp(-dt*8.5);
-  const targetLeanX=clamp(forwardSpeed*.015,-.12,.12);
-  const targetLeanZ=clamp(-lateralSpeed*.018,-.13,.13);
+  const targetLeanX=clamp(forwardSpeed*.017,-.14,.14);
+  const targetLeanZ=clamp(-lateralSpeed*.021,-.15,.15);
   player.group.rotation.x=lerp(player.group.rotation.x||0,targetLeanX,leanBlend);
   player.group.rotation.z=lerp(player.group.rotation.z||0,targetLeanZ,leanBlend);
   const jump=advanceJumpMotion(player.jumpHeight||0,player.vy||0,dt,16.5);
@@ -2993,7 +2996,7 @@ function animatePlayer(player,dt,time) {
   player.vy=jump.velocity;
   player.onGround=jump.onGround;
   const gaitRate=player.motionProfile?.cadence||11.2;
-  const gaitBob=player.onGround&&moving?Math.abs(Math.sin(time*gaitRate))*(player.motionProfile?.bounce||.03)*(player.isSprinting?1.38:1.12):0;
+  const gaitBob=player.onGround&&moving?Math.abs(Math.sin(time*gaitRate))*(player.motionProfile?.bounce||.03)*(player.isSprinting?1.52:1.28):0;
   player.group.position.y=player.jumpHeight+gaitBob;
   if(player.shadow){
     player.shadow.position.set(player.x,.025,player.z);

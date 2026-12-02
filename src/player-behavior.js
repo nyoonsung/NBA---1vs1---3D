@@ -236,8 +236,8 @@ export function evaluateRunPose(profile,phase,sprinting=false) {
   const wave=Math.sin(phase);
   const opposite=-wave;
   return {
-    thighL:wave*profile.stride*power,
-    thighR:opposite*profile.stride*power,
+    thighL:-wave*profile.stride*power,
+    thighR:-opposite*profile.stride*power,
     calfL:Math.max(0,-wave)*profile.stride*.72*power,
     calfR:Math.max(0,wave)*profile.stride*.72*power,
     upperarmL:-wave*profile.armSwing*power,
@@ -248,7 +248,7 @@ export function evaluateRunPose(profile,phase,sprinting=false) {
   };
 }
 
-export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhead=.22) {
+export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhead=.1) {
   if(!ballhandler||![ballhandler.x,ballhandler.z].every(Number.isFinite))throw new TypeError('A valid ballhandler position is required');
   const x=ballhandler.x+(Number.isFinite(ballhandler.vx)?ballhandler.vx:0)*lookAhead;
   const z=ballhandler.z+(Number.isFinite(ballhandler.vz)?ballhandler.vz:0)*lookAhead;
@@ -257,9 +257,11 @@ export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhe
   dx/=length;dz/=length;
   const sideX=dz,sideZ=-dx;
   const dominant=ballhandler.dribbleHand===-1?-1:1;
+  const approachSpace=1.5;
+  const lateralOffset=.22;
   return {
-    x:clamp(x-dx*.92+sideX*.12*dominant,-6.65,6.65),
-    z:clamp(z-dz*.92+sideZ*.12*dominant,-6.2,6.35)
+    x:clamp(x-dx*approachSpace+sideX*lateralOffset*dominant,-6.65,6.65),
+    z:clamp(z-dz*approachSpace+sideZ*lateralOffset*dominant,-6.2,6.35)
   };
 }
 

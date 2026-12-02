@@ -5,10 +5,10 @@ import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementA
 
 const moves = ['cross','legs','behind','spin','inout','reverse'];
 
-test('all special dribbles produce a clearly visible two-metre-plus burst', () => {
+test('all special dribbles produce a clearly visible four-metre-plus burst', () => {
   for (const name of moves) {
     const move = calculateSpecialDribbleMove(name, 1, 0, 0, 82);
-    assert.ok(move.distance >= 2.2, name + ' should cover an expanded 2.2-metre burst');
+    assert.ok(move.distance >= 4.4, name + ' should cover an expanded 4.4-metre burst');
     assert.ok(move.duration >= .55 && move.duration <= .8);
   }
 });

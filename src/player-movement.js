@@ -1,5 +1,7 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+const SPECIAL_DRIBBLE_DISTANCE_SCALE = 2.0;
+
 const DRIBBLE_MOVES = {
   cross:   { side: 1.72, forward: 0.96, duration: 0.58 },
   legs:    { side: -1.26, forward: 1.80, duration: 0.62 },
@@ -27,7 +29,7 @@ export function calculateSpecialDribbleMove(name, hand, direction, yaw, handle) 
   const forwardZ = -Math.cos(yaw);
   const sideAmount = move.side * (name === 'cross' ? lateralSign : sideSign);
   const controlScale = 0.98 + clamp(handle, 0, 120) * 0.0032;
-  const burstScale = 1.12;
+  const burstScale = 1.12 * SPECIAL_DRIBBLE_DISTANCE_SCALE;
   const dx = (sideX * sideAmount + forwardX * move.forward) * controlScale * burstScale;
   const dz = (sideZ * sideAmount + forwardZ * move.forward) * controlScale * burstScale;
   return { dx, dz, duration: move.duration, distance: Math.hypot(dx, dz) };

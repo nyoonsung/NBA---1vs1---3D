@@ -32,6 +32,14 @@ test('shorts are raised and procedural and rigged facial features are more legib
   assert.ok(source.includes('mouth.position.set(0,-.059,.119)'));
 });
 
+test('rigged jersey and shorts share a waist anchor to prevent separation during motion', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('if(pelvisBone)pelvisBone.attach(jerseyGroup)'));
+  assert.ok(source.includes('if(pelvisBone)pelvisBone.attach(shortsGroup)'));
+  assert.ok(source.includes('chestY-height*.09'));
+  assert.ok(source.includes('torso.add(shortsGroup)'));
+});
+
 test('rigged players no longer receive unnecessary self-shadow calculations', async () => {
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('object.castShadow=true;object.receiveShadow=false;'));

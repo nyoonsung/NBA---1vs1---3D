@@ -35,20 +35,23 @@ test('shot gather changes the hands and lowers the base before release',()=>{
   assert.ok(loaded.pelvis>ready.pelvis);
 });
 
-test('player locomotion rhythm differs by athlete and sprint exaggerates stride',()=>{
+test('player locomotion rhythm differs by athlete, swings forward, and sprint exaggerates stride',()=>{
   const curry=getPlayerMotionProfile('Stephen Curry','PG',{speed:91});
   const jokic=getPlayerMotionProfile('Nikola Jokić','C',{speed:64});
-  const normal=evaluateRunPose(curry,1,false);
-  const sprint=evaluateRunPose(curry,1,true);
+  const normal=evaluateRunPose(curry,Math.PI/2,false);
+  const sprint=evaluateRunPose(curry,Math.PI/2,true);
   assert.notEqual(curry.cadence,jokic.cadence);
+  assert.ok(normal.thighL<0&&normal.thighR>0,'the lead leg swings forward');
   assert.ok(Math.abs(sprint.thighL)>Math.abs(normal.thighL));
   assert.ok(curry.armSwing!==jokic.armSwing);
 });
 
-test('CPU defender anticipates the ballhandler movement and stays hoop-side',()=>{
-  const target=calculateCpuDefenseTarget({x:1,z:1,vx:2,vz:-1,dribbleHand:1});
+test('CPU defender leaves a readable attack gap while staying hoop-side',()=>{
+  const handler={x:1,z:1,vx:2,vz:-1,dribbleHand:1};
+  const target=calculateCpuDefenseTarget(handler);
   assert.ok(target.x<1.5);
   assert.ok(target.z<1.0);
+  assert.ok(Math.hypot(target.x-handler.x,target.z-handler.z)>1.4);
   assert.ok(target.x>=-6.65&&target.x<=6.65);
 });
 
