@@ -102,7 +102,8 @@ button{cursor:pointer}
 .meter-label{font-size:8px;letter-spacing:2px;color:#bfd3dc;font-weight:900}
 .meter-track{height:9px;background:#273e52;border-radius:99px;margin:10px 0;position:relative;overflow:hidden}
 .meter-track>div:first-child{height:100%;width:0;background:linear-gradient(90deg,#fb674f,#ffd45f,#70e3b0);border-radius:99px}
-.meter-perfect{position:absolute;left:78%;top:0;width:8%;height:100%;background:rgba(255,255,255,.45);border-left:1px solid white;border-right:1px solid white}
+.meter-perfect{position:absolute;left:78%;top:0;width:11%;height:100%;background:rgba(255,255,255,.45);border-left:1px solid white;border-right:1px solid white}
+.shot-meter.paint-shot .meter-perfect{left:66%;width:32%}
 .meter-grade{font-size:9px;font-weight:900;letter-spacing:1.4px;color:#ffd27e}
 .left-hud{position:absolute;z-index:3;left:20px;bottom:24px;width:175px;padding:13px 14px;border:1px solid rgba(255,255,255,.26);border-radius:12px;background:rgba(13,42,56,.75);backdrop-filter:blur(12px);box-shadow:0 8px 25px rgba(11,42,51,.18)}
 .hud-stat{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 11px;font-size:8px;letter-spacing:1px;color:#d2e1e6;font-weight:900}

@@ -11,6 +11,7 @@ import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './k
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
+  isInPaintArea,isGoodShotTiming,getShotTimingScore,
   calculateCpuDefenseTarget,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
 } from './player-behavior.js';
 import './style.css';
@@ -1713,16 +1714,16 @@ function makeRiggedPlayer(playerData,isUser) {
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
   for(const side of [-1,1]){
-    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.125,.15,.29,18,2,false),shortsMat,ownedGeometries,ownedMaterials);
+    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.18,.195,.38,20,2,false),shortsMat,ownedGeometries,ownedMaterials);
     shortLeg.position.set(side*.132,-.045,0);
-    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.022,.245,.12),accentMat,ownedGeometries,ownedMaterials);
-    shortSidePanel.position.set(side*.255,-.045,0);
-    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.018,.235,.018),accentMat,ownedGeometries,ownedMaterials);
-    piping.position.set(side*.272,-.045,.015);
-    const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.009,.19,.02),trimMat,ownedGeometries,ownedMaterials);
-    innerPiping.position.set(side*.246,-.045,.02);
-    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.145,.009,6,24),accentMat,ownedGeometries,ownedMaterials);
-    hemRing.rotation.x=Math.PI/2;hemRing.position.set(side*.132,-.19,0);
+    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.024,.29,.135),accentMat,ownedGeometries,ownedMaterials);
+    shortSidePanel.position.set(side*.316,-.045,0);
+    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.018,.28,.018),accentMat,ownedGeometries,ownedMaterials);
+    piping.position.set(side*.337,-.045,.015);
+    const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.009,.23,.02),trimMat,ownedGeometries,ownedMaterials);
+    innerPiping.position.set(side*.294,-.045,.02);
+    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.19,.01,6,24),accentMat,ownedGeometries,ownedMaterials);
+    hemRing.rotation.x=Math.PI/2;hemRing.position.set(side*.132,-.235,0);
   }
   const waistMat=new THREE.MeshStandardMaterial({color:0xece9df,roughness:.68});
   const waist=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.244,.25,.065,24),waistMat,ownedGeometries,ownedMaterials);
@@ -2448,7 +2449,8 @@ function releaseShot(type='jump') {
   const elapsed=performance.now()/1000-game.chargeStart;
   const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
   const power=clamp(elapsed/chargeDuration,.2,1);
-  const timing=1-Math.min(1,Math.abs(power-.82)/.82);
+  const inPaintShot=isInPaintArea(user.x,user.z);
+  const timing=getShotTimingScore(power,inPaintShot);
   const dx=cpu.x-user.x,dz=cpu.z-user.z;
   const defenderDist=Math.hypot(dx,dz);
   const contest=clamp((1.75-defenderDist)/1.75,0,1);
@@ -3305,7 +3307,10 @@ function updateFrame(now) {
           const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
           game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/chargeDuration,0,1);
           $('meter-fill').style.width=(game.chargeValue*100)+'%';
-          $('meter-grade').textContent=game.chargeValue>.78&&game.chargeValue<.89?'최적 타이밍':'누르고 있기';
+          const inPaintShot=isInPaintArea(user.x,user.z);
+          $('shot-meter').classList.toggle('paint-shot',inPaintShot);
+          $('meter-grade').textContent=isGoodShotTiming(game.chargeValue,inPaintShot)
+            ?'최적 타이밍':inPaintShot?'페인트존 · 타이밍 조절':'누르고 있기';
         });
       }
       for(const player of matchPlayers){

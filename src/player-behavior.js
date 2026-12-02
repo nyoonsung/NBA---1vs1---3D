@@ -101,6 +101,27 @@ export function getPlayerShotForm(name,position='PG',stats={}) {
 export const playerShotStyleAssignments=PLAYER_SHOT_STYLES;
 export const playerMotionStyleAssignments=PLAYER_MOTION_STYLES;
 
+/** The painted key on this court is 4.8m wide and 4.65m long, centered at z=-3.4. */
+export function isInPaintArea(x,z,hoop={x:0,z:-6.35}) {
+  if(![x,z,hoop?.x,hoop?.z].every(Number.isFinite))return false;
+  const lateral=Math.abs(x-hoop.x);
+  const hoopDepth=hoop.z-z;
+  return lateral<=2.4&&hoopDepth>=.62&&hoopDepth<=5.28;
+}
+
+export function isGoodShotTiming(power,inPaint=false) {
+  if(!Number.isFinite(power))return false;
+  return inPaint?power>=.66&&power<=.98:power>.78&&power<.89;
+}
+
+export function getShotTimingScore(power,inPaint=false) {
+  if(!Number.isFinite(power))return 0;
+  const deviation=Math.abs(power-.82);
+  if(!inPaint)return 1-Math.min(1,deviation/.82);
+  if(deviation<=.16)return 1;
+  return 1-clamp((deviation-.16)/.26,0,1)*.5;
+}
+
 export function evaluateShotPose(form,progress) {
   const t=clamp(progress,0,1);
   const lift=smooth((t-.12)/.5);
@@ -150,14 +171,14 @@ export function evaluateDribblePose(phase,hand=1,moving=true,special=false) {
   const high=.5+.5*Math.cos(phase);
   const down=1-high;
   const dominant={
-    upperarm:30+down*14,
-    lowerarm:18+high*48,
-    hand:-8+high*18
+    upperarm:34+down*16,
+    lowerarm:22+high*52,
+    hand:-9+high*20
   };
   const support={
-    upperarm:moving?20:16,
-    lowerarm:47,
-    hand:-7
+    upperarm:moving?25:20,
+    lowerarm:50,
+    hand:-8
   };
   return {
     upperarmR:side>0?dominant.upperarm:support.upperarm,
@@ -166,13 +187,13 @@ export function evaluateDribblePose(phase,hand=1,moving=true,special=false) {
     upperarmL:side<0?dominant.upperarm:support.upperarm,
     lowerarmL:side<0?dominant.lowerarm:support.lowerarm,
     handL:side<0?dominant.hand:support.hand,
-    spine:special?-15:moving?-12:-9,
-    spineZ:side*(special?4.5:3),
-    pelvis:(special?11:8)+down*4,
-    thighL:(special?24:18)+down*5,
-    thighR:(special?22:16)+down*5,
-    calfL:(special?33:26)+down*6,
-    calfR:(special?31:24)+down*6
+    spine:special?-23:moving?-19:-16,
+    spineZ:side*(special?7:5)+Math.sin(phase*.5)*2.5,
+    pelvis:(special?20:moving?17:14)+down*6,
+    thighL:(special?32:moving?28:24)+down*6,
+    thighR:(special?30:moving?26:22)+down*6,
+    calfL:(special?44:moving?40:36)+down*7,
+    calfR:(special?42:moving?38:34)+down*7
   };
 }
 

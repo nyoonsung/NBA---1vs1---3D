@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
-  getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,
+  getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,isInPaintArea,isGoodShotTiming,getShotTimingScore,
   calculateCpuDefenseTarget,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
 } from '../src/player-behavior.js';
 
@@ -122,8 +122,11 @@ test('dribble keeps a low athletic base and moves the active hand with the ball 
   const special=evaluateDribblePose(Math.PI,-1,true,true);
   assert.ok(right.lowerarmR>right.lowerarmL,'right hand is the active dribble hand');
   assert.ok(left.lowerarmL>left.lowerarmR,'left hand is the active dribble hand');
-  assert.ok(right.thighL>=18&&right.thighR>=16);
-  assert.ok(right.calfL>=26&&right.calfR>=24);
+  assert.ok(right.spine<=-19,'the regular dribble keeps the torso low');
+  assert.ok(right.pelvis>=17,'the hips stay lowered while moving');
+  assert.ok(right.thighL>=28&&right.thighR>=26);
+  assert.ok(right.calfL>=40&&right.calfR>=38);
+  assert.ok(right.spineZ!==0,'the torso shifts with the active hand');
   assert.ok(special.spine<right.spine,'special dribbles lower the torso further');
   assert.ok(special.thighL>right.thighL&&special.calfL>right.calfL);
 });
@@ -154,4 +157,24 @@ test('layup and dunk have distinct elevated finish poses and remain finite',()=>
     const pose=evaluateFinishPose(type,form,t);
     assert.ok(Object.values(pose).every(Number.isFinite),type+' pose at '+t);
   }
+});
+
+
+test('paint area follows the visible key and excludes the perimeter',()=>{
+  assert.equal(isInPaintArea(0,-3.4),true);
+  assert.equal(isInPaintArea(2.35,-5.6),true);
+  assert.equal(isInPaintArea(2.5,-3.4),false);
+  assert.equal(isInPaintArea(0,-.8),false);
+  assert.equal(isInPaintArea(0,-6.0),false);
+});
+
+test('paint shots have a much wider perfect timing band without changing perimeter timing',()=>{
+  for(const power of [.66,.72,.82,.93,.98]){
+    assert.equal(isGoodShotTiming(power,true),true,'paint timing at '+power);
+    assert.equal(getShotTimingScore(power,true),1,'paint timing score at '+power);
+  }
+  assert.equal(isGoodShotTiming(.7,false),false);
+  assert.equal(isGoodShotTiming(.82,false),true);
+  assert.equal(getShotTimingScore(.82,false),1);
+  assert.ok(getShotTimingScore(.94,true)>getShotTimingScore(.94,false));
 });

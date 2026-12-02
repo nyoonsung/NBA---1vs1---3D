@@ -40,6 +40,22 @@ test('rigged jersey and shorts share a waist anchor to prevent separation during
   assert.ok(source.includes('torso.add(shortsGroup)'));
 });
 
+test('rigged shorts cover the outer thigh during wide leg swings', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('CylinderGeometry(.18,.195,.38,20,2,false)'));
+  assert.ok(source.includes('BoxGeometry(.024,.29,.135)'));
+  assert.ok(source.includes('TorusGeometry(.19,.01,6,24)'));
+});
+
+test('paint shot meter widens its visual and judged release zone only inside the key', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const style=await readFile(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.ok(source.includes('isInPaintArea(user.x,user.z)'));
+  assert.ok(source.includes("classList.toggle('paint-shot',inPaintShot)"));
+  assert.ok(source.includes('isGoodShotTiming(game.chargeValue,inPaintShot)'));
+  assert.ok(style.includes('.shot-meter.paint-shot .meter-perfect{left:66%;width:32%}'));
+});
+
 test('rigged players no longer receive unnecessary self-shadow calculations', async () => {
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('object.castShadow=true;object.receiveShadow=false;'));
