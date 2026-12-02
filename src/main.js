@@ -807,6 +807,7 @@ const oppositeRim=oppositeHoop.getObjectByName('basket-rim');
 
 // Reusable lightweight burst particles, allocated once for the whole match.
 const SCORE_PARTICLE_COUNT=48;
+let scoreParticleOriginZ=-6.35;
 const scoreParticleGeometry=new THREE.BufferGeometry();
 const scoreParticlePositions=new Float32Array(SCORE_PARTICLE_COUNT*3);
 scoreParticleGeometry.setAttribute('position',new THREE.BufferAttribute(scoreParticlePositions,3).setUsage(THREE.DynamicDrawUsage));
@@ -2261,6 +2262,7 @@ function showToast(message,color='#fff') {
 }
 function triggerScoreEffects(by,points) {
   game.scoreFxSerial++;
+  scoreParticleOriginZ=hoopTarget.z;
   if(points<=0)return;
   game.netPulse=Math.max(game.netPulse,1.45);
   game.netPulse=Math.max(game.netPulse,2.75);
@@ -2301,7 +2303,7 @@ function triggerScoreEffects(by,points) {
     const speed=.8+Math.random()*1.8;
     positions.array[i*3]=Math.cos(angle)*(.13+Math.random()*.16);
     positions.array[i*3+1]=3.03+Math.random()*.28;
-    positions.array[i*3+2]=hoopTarget.z+Math.sin(angle)*(.13+Math.random()*.16);
+    positions.array[i*3+2]=scoreParticleOriginZ+Math.sin(angle)*(.13+Math.random()*.16);
     velocities[i*3]=Math.cos(angle)*speed;
     velocities[i*3+1]=1.5+Math.random()*2.8;
     velocities[i*3+2]=Math.sin(angle)*speed;
@@ -2331,7 +2333,7 @@ function updateScoreParticles(dt) {
   for(let i=0;i<SCORE_PARTICLE_COUNT;i++){
     positions.array[i*3]=Math.cos(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.13+velocities[i*3]*t;
     positions.array[i*3+1]=3.03+velocities[i*3+1]*t-3.2*t*t;
-    positions.array[i*3+2]=hoopTarget.z+Math.sin(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.13+velocities[i*3+2]*t;
+    positions.array[i*3+2]=scoreParticleOriginZ+Math.sin(i/SCORE_PARTICLE_COUNT*Math.PI*2)*.13+velocities[i*3+2]*t;
   }
   positions.needsUpdate=true;
   scoreParticles.material.opacity=1-t/burst.lifetime;
@@ -2884,7 +2886,6 @@ function startDrive() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held')return;
   syncHoopTarget('user');
   const dist=Math.hypot(user.x-hoopTarget.x,user.z-hoopTarget.z);
-  const attackDirection=getAttackDirection('user');
   const drive=getEffectiveStat(user,'drive');
   const toHoop=new THREE.Vector3(hoopTarget.x-user.x,0,hoopTarget.z-user.z).normalize();
   user.driveDirectionX=toHoop.x;
