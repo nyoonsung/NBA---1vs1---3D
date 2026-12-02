@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises';
 
 test('CPU tactical loop enforces pass cooldown and holds a lane briefly to avoid oscillation', async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes("intent==='pass'&&bestPass?.player&&game.clock>=game.cpuPassCooldown"));
+  assert.ok(source.includes("intent==='pass'&&bestPassPlayer&&game.clock>=game.cpuPassCooldown"));
+  assert.ok(source.includes('let bestPassPlayer=null,bestPassScore=-Infinity'));
+  assert.ok(source.includes('openPassScore:bestPassScore'));
   assert.ok(source.includes('cpu.aiLaneUntil=game.clock+1.05'));
   assert.ok(source.includes('cpu.aiLaneChoice.x'));
 });
