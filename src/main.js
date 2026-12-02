@@ -2411,12 +2411,16 @@ function faceToward(player,x,z) {
   player.targetYaw=Math.atan2(-dx,-dz);
 }
 function setPlayerPosition(player,x,z) {
-  player.x=clamp(x,-7,7);player.z=clamp(z,-6.65,6.75);
+  player.x=clamp(x,-7,7);player.z=clamp(z,selectedMode==='3v3'?-13.7:-6.65,selectedMode==='3v3'?13.7:6.75);
   player.group.position.set(player.x,player.jumpHeight||0,player.z);
   if(player.shadow)player.shadow.position.set(player.x,.025,player.z);
 }
-function resetForCheck(scorer='user') {
-  game.carrier=scorer;game.lastTouchTeam=scorer;game.ballState='held';game.reboundPending=false;game.reboundTime=0;game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;game.passTarget=null;game.passTimer=0;
+function resetForCheck(scorer='user',restart='center') {
+  game.carrier=scorer;syncHoopTarget(scorer);
+  game.lastTouchTeam=scorer;game.ballState='held';game.reboundPending=false;game.reboundTime=0;
+  game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=getShotClockLimit();
+  game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
+  game.passTarget=null;game.passTimer=0;
   matchPlayers.forEach((player)=>{
     player.vx=0;player.vz=0;player.moveX=0;player.moveZ=0;
     player.vy=0;player.jumpHeight=0;player.onGround=true;
@@ -2425,42 +2429,60 @@ function resetForCheck(scorer='user') {
     if(player===cpu){player.aiLaneChoice=null;player.aiLaneUntil=0;player.aiMoveCooldown=game.clock+.55;}
   });
   if(selectedMode==='3v3'){
-    if(scorer==='user'){
-      setPlayerPosition(user,0,0.65);setPlayerPosition(cpu,0,-0.85);
-      faceToward(user,0,-6);faceToward(cpu,0,0.65);
+    const attackDirection=getAttackDirection(scorer);
+    const ownEndZ=-attackDirection*12.7;
+    if(restart==='inbound'){
+      const inboundZ=ownEndZ+attackDirection*1.9;
+      setPlayerPosition(scorer==='user'?user:cpu,0,inboundZ);
+      setPlayerPosition(scorer==='user'?cpu:user,0,inboundZ+attackDirection*3.1);
+      faceToward(scorer==='user'?user:cpu,0,attackDirection<0?-12.7:12.7);
+      faceToward(scorer==='user'?cpu:user,0,inboundZ);
+      const attacking=sсorerTeamPlayers(scorer);
+      const defending=sсorerTeamPlayers(scorer==='user'?'cpu':'user');
+      attacking.forEach((player,index)=>{
+        if(player===(scorer==='user'?user:cpu))return;
+        setPlayerPosition(player,index===0?-4.15:4.15,inboundZ+attackDirection*1.2);
+        faceToward(player,0,attackDirection<0?-12.7:12.7);
+      });
+      defending.forEach((player,index)=>{
+        if(player===(scorer==='user'?cpu:user))return;
+        setPlayerPosition(player,index===0?-4.15:4.15,inboundZ+attackDirection*3.7);
+        faceToward(player,0,inboundZ);
+      });
+      ball.position.copy(ballAtHand(scorer==='user'?user:cpu,game.clock));
     }else{
-      setPlayerPosition(cpu,0,0.65);setPlayerPosition(user,0,-0.85);
-      faceToward(cpu,0,-6);faceToward(user,0,0.65);
+      setPlayerPosition(user,0,1.2);setPlayerPosition(cpu,0,-1.2);
+      faceToward(user,0,-12.7);faceToward(cpu,0,12.7);
+      userTeam.forEach((player,index)=>{
+        if(player===user)return;
+        setPlayerPosition(player,index===0?-4.15:4.15,3.5);
+        faceToward(player,0,-12.7);
+      });
+      cpuTeam.forEach((player,index)=>{
+        if(player===cpu)return;
+        setPlayerPosition(player,index===0?-4.15:4.15,-3.5);
+        faceToward(player,0,12.7);
+      });
+      ball.position.copy(ballAtHand(scorer==='user'?user:cpu,game.clock));
     }
-  }else if(scorer==='user'){
-    setPlayerPosition(user,-.78,.78);setPlayerPosition(cpu,.82,-.62);
-    faceToward(user,0,-6.2);faceToward(cpu,user.x,user.z);
   }else{
-    setPlayerPosition(cpu,.78,.78);setPlayerPosition(user,-.82,-.62);
-    faceToward(cpu,0,-6.2);faceToward(user,cpu.x,cpu.z);
+    if(scorer==='user'){
+      setPlayerPosition(user,-.78,.78);setPlayerPosition(cpu,.82,-.62);
+      faceToward(user,0,-6.2);faceToward(cpu,user.x,user.z);
+    }else{
+      setPlayerPosition(cpu,.78,.78);setPlayerPosition(user,-.82,-.62);
+      faceToward(cpu,0,-6.2);faceToward(user,cpu.x,cpu.z);
+    }
+    ball.position.set(0,1,0.2);
   }
-  if(selectedMode==='3v3'){
-    const blueZ=scorer==='user'?.65:-.85;
-    const redZ=scorer==='user'?-.85:.65;
-    userTeam.forEach((player,index)=>{
-      if(player===user)return;
-      const x=index===1?-4.15:4.15;
-      setPlayerPosition(player,x,blueZ);
-      faceToward(player,0,redZ);
-    });
-    cpuTeam.forEach((player,index)=>{
-      if(player===cpu)return;
-      const x=index===1?-4.15:4.15;
-      setPlayerPosition(player,x,redZ);
-      faceToward(player,0,blueZ);
-    });
-  }
-  ball.position.set(0,1,0.2);
   $('shot-meter').classList.add('hidden');
   const checkHint=$('check-hint');
   if(checkHint){checkHint.textContent=scorer==='user'?'방향키 / WASD 또는 E를 눌러 공격을 시작하세요':'상대의 체크볼을 기다리는 중입니다';checkHint.classList.remove('hidden');}
   setStatus('CHECK THE BALL',scorer==='user'?'PRESS E TO CHECK · THEN ATTACK':'DEFEND THE CHECK');
   updateScoreboard();
+}
+function scorerTeamPlayers(team){
+  return team==='user'?userTeam:cpuTeam;
 }
 let gameStartLoading=false;
 async function startGame() {
@@ -2498,19 +2520,19 @@ async function startGame() {
     matchPlayers=[...userTeam,...cpuTeam];
     user=userTeam[0];cpu=cpuTeam[0];
     game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
-    game.defensiveAssist=false;game.signatureCooldown=0;game.reboundPending=false;game.reboundTime=0;game.pendingCheck=true;game.carrier='user';game.ballState='held';game.shotClock=12;game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
+    game.defensiveAssist=false;game.signatureCooldown=0;game.reboundPending=false;game.reboundTime=0;game.pendingCheck=true;game.carrier='user';syncHoopTarget('user');game.ballState='held';game.shotClock=getShotClockLimit();game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
     game.passTarget=null;game.passTimer=0;game.cpuPassCooldown=2.8;
     userTeam.forEach((player,index)=>{
-      const positions=[[0,.65],[-4.15,1.55],[4.15,1.55]];
+      const positions=selectedMode==='3v3'?[[0,1.2],[-4.15,3.5],[4.15,3.5]]:[[0,.65],[-4.15,1.55],[4.15,1.55]];
       const point=positions[index]||[0,1.5];
       setPlayerPosition(player,point[0],point[1]);
-      faceToward(player,0,-6);
+      faceToward(player,0,selectedMode==='3v3'?-12.7:-6);
     });
     cpuTeam.forEach((player,index)=>{
-      const positions=[[0,-.85],[-4.15,-1.8],[4.15,-1.8]];
+      const positions=selectedMode==='3v3'?[[0,-1.2],[-4.15,-3.5],[4.15,-3.5]]:[[0,-.85],[-4.15,-1.8],[4.15,-1.8]];
       const point=positions[index]||[0,-1.8];
       setPlayerPosition(player,point[0],point[1]);
-      faceToward(player,0,.65);
+      faceToward(player,0,selectedMode==='3v3'?12.7:.65);
     });
     $('start-screen').classList.add('hidden');$('splash-screen').classList.add('hidden');$('pause-screen').classList.add('hidden');$('resume-btn').classList.remove('hidden');
     resetForCheck('user');
