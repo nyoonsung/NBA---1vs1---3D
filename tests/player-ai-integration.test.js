@@ -196,3 +196,15 @@ test('CPU handler and 3v3 support runners spend and recover stamina through the 
   assert.ok(cpu.includes('advancePlayerStamina(cpu.stamina??100,cpu.data.stats.stamina??80,dt,sprinting)'));
   assert.ok(cpu.includes('cpuStamina.speedScale'));
 });
+
+test('3v3 defensive AI keeps each off-ball matchup until a clear switch advantage appears',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const behavior=await readFile(new URL('../src/player-behavior.js',import.meta.url),'utf8');
+  const start=source.indexOf('const setDefensiveSpots=');
+  const end=source.indexOf('\n  if(blueHasBall)',start);
+  const defense=source.slice(start,end);
+  assert.ok(defense.includes('chooseDefensiveMark(player,unmarked,player.defensiveMarkId,2.2)'));
+  assert.ok(defense.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
+  assert.ok(behavior.includes('export function chooseDefensiveMark('));
+  assert.ok(source.includes('player.defensiveMarkId=null'));
+});
