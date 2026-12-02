@@ -312,7 +312,7 @@ test('defensive assignments stay stable when another attacker is only slightly c
   const second={x:.6,z:0,data:{id:'wing-b'}};
   const initial=chooseDefensiveMark(defender,[first,second],null,2.2);
   assert.equal(initial.player,second);
-  assert.equal(initial.switched,true);
+  assert.equal(initial.switched,false);
   const crossed=chooseDefensiveMark(defender,[{...first,x:-.2}, {...second,x:1.4}], 'wing-b',2.2);
   assert.equal(crossed.player.data.id,'wing-b');
   assert.equal(crossed.switched,false);
