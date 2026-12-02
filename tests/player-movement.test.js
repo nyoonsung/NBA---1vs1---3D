@@ -46,7 +46,7 @@ test('signature dribble clips keep their own full-body poses and exchange the ba
 
 test('rigged uniforms keep clean team-number artwork, yoke, sleeves, side panels and layered shoes', async () => {
   const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  for (const marker of ['ctx.arc(x,y,1.1','shoulderYoke','ctx.strokeText(number,256,314,360)','compressionSleeve','shortSidePanel','toeOverlay']) {
+  for (const marker of ['ctx.arc(x,y,1.1','shoulderYoke','ctx.strokeText(number,256,314,360)','createCurvedJerseyMarkGeometry','geometry.computeVertexNormals()','compressionSleeve','shortSidePanel','toeOverlay','midsoleBand']) {
     assert.ok(source.includes(marker), marker + ' should be part of the player design');
   }
   assert.ok(!source.includes('chestChevronCurve'),'the front chest should not be overloaded with decorative rings');

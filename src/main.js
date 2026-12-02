@@ -1562,7 +1562,44 @@ function createUniformFabricTexture(ownedTextures,variant='jersey') {
   ownedTextures.add(texture);
   return texture;
 }
-function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures) {
+function createCurvedJerseyMarkGeometry(profile,width=.32,height=.39,centerY=.005) {
+  const columns=16,rows=24;
+  const positions=[],uvs=[],indices=[];
+  const radiusAt=(y)=>{
+    if(y<=profile[0].y)return profile[0].x;
+    for(let i=1;i<profile.length;i++){
+      if(y<=profile[i].y){
+        const a=profile[i-1],b=profile[i];
+        const t=(y-a.y)/Math.max(1e-6,b.y-a.y);
+        return a.x+(b.x-a.x)*t;
+      }
+    }
+    return profile[profile.length-1].x;
+  };
+  for(let row=0;row<=rows;row++){
+    const v=row/rows;
+    const y=centerY+(v-.5)*height;
+    const radius=radiusAt(y);
+    for(let column=0;column<=columns;column++){
+      const u=column/columns;
+      const x=(u-.5)*width;
+      const z=Math.sqrt(Math.max(.001,radius*radius-x*x))+.003;
+      positions.push(x,y,z);uvs.push(u,v);
+    }
+  }
+  for(let row=0;row<rows;row++)for(let column=0;column<columns;column++){
+    const a=row*(columns+1)+column,b=a+columns+1;
+    indices.push(a,a+1,b,a+1,b+1,b);
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures,jerseyProfile) {
   const team=getTeamBrand(look.teamId);
   const palette=getPlayerUniformPalette(look,false,playerData.position,jerseyColors);
   const color=(hex)=>'#'+hex.toString(16).padStart(6,'0');
@@ -1605,9 +1642,10 @@ function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTe
   const frontMaterial=new THREE.MeshBasicMaterial({map:frontTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
   const backMaterial=new THREE.MeshBasicMaterial({map:backTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
   ownedMaterials.add(frontMaterial);ownedMaterials.add(backMaterial);
-  const geometry=new THREE.PlaneGeometry(.32,.39);ownedGeometries.add(geometry);
-  const front=new THREE.Mesh(geometry,frontMaterial);front.position.set(0,.02,.265);
-  const back=new THREE.Mesh(geometry,backMaterial);back.position.set(0,.02,-.265);back.rotation.y=Math.PI;
+  const geometry=createCurvedJerseyMarkGeometry(jerseyProfile,.32,.39,.005);
+  ownedGeometries.add(geometry);
+  const front=new THREE.Mesh(geometry,frontMaterial);front.position.set(0,0,0);
+  const back=new THREE.Mesh(geometry,backMaterial);back.position.set(0,0,0);back.rotation.y=Math.PI;
   // Surname is already included in the back print.
   const namePlate=new THREE.Group();namePlate.visible=false;
   return {front,back,namePlate};
@@ -1703,11 +1741,9 @@ function makeRiggedPlayer(playerData,isUser) {
   shoulderYoke.position.set(0,.235,.218);
   const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.29,.007,.016),trimMat,ownedGeometries,ownedMaterials);
   shoulderYokeEdge.position.set(0,.212,.221);
-  const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures);
+  const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures,jerseyProfile);
   jerseyMarks.front.scale.set(1,1,1);
-  jerseyMarks.front.position.set(0,.005,.265);
   jerseyMarks.back.scale.set(1,1,1);
-  jerseyMarks.back.position.set(0,.005,-.265);
   jerseyMarks.namePlate.scale.set(.86,.9,1);
   jerseyMarks.namePlate.position.set(0,.205,-.247);
   jerseyGroup.add(jerseyMarks.front,jerseyMarks.back,jerseyMarks.namePlate);
@@ -1883,8 +1919,8 @@ function makeRiggedPlayer(playerData,isUser) {
     }
     const soleAccent=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.19,.012,.22),shoeAccent,ownedGeometries,ownedMaterials);
     soleAccent.position.set(0,-.001,.055);
-    const midsoleBand=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.224,.014,.29),shoeAccent,ownedGeometries,ownedMaterials);
-    midsoleBand.position.set(0,-.014,.055);
+    const midsoleBand=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.224,.012,.29),shoeAccent,ownedGeometries,ownedMaterials);
+    midsoleBand.position.set(0,-.045,.055);
     const heelTab=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.078,.042,.018),shoeAccent,ownedGeometries,ownedMaterials);
     heelTab.position.set(0,.079,-.105);
   }
