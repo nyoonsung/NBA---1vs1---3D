@@ -172,3 +172,14 @@ test('team help defense chooses an eligible ball-reaching defender instead of on
   assert.ok(behaviorSource.includes('export function findBestBlocker('));
   assert.ok(behaviorSource.includes('isBlockInRange(projected,ball)'));
 });
+
+test('player movement uses endurance for sprint drain and recovery and fatigue also scales drives',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateMovement(dt)');
+  const end=source.indexOf('const keys=new Set()',start);
+  const movement=source.slice(start,end);
+  assert.ok(movement.includes('calculateStaminaProfile(endurance,user.stamina)'));
+  assert.ok(movement.includes('staminaProfile.sprintDrainPerSecond'));
+  assert.ok(movement.includes('staminaProfile.recoveryPerSecond'));
+  assert.ok(movement.includes('*tired;'));
+});
