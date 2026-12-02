@@ -513,16 +513,17 @@ $('upgrade-player-btn').addEventListener('click',upgradeSelectedPlayer);
 document.querySelectorAll('[data-mode]').forEach(button=>{
   button.addEventListener('click',()=>{
     selectedMode=button.dataset.mode;
+    applyCourtMode();
     document.querySelectorAll('[data-mode]').forEach(item=>{
       const active=item===button;
       item.classList.toggle('active',active);
       item.setAttribute('aria-pressed',String(active));
     });
-    $('menu-mode-tag').textContent=selectedMode==='3v3'?'3대3 팀전':'1대1 개인전';
+    $('menu-mode-tag').textContent=selectedMode==='3v3'?'풀코트 3대3 팀전':'1대1 개인전';
     $('start-btn').innerHTML=selectedMode==='3v3'
       ?'<span><small>TIP-OFF READY · 3V3</small>경기 시작 · 3대3</span><b>↗</b>'
       :'<span><small>TIP-OFF READY</small>경기 시작</span><b>↗</b>';
-    $('top-mode-label').textContent=selectedMode==='3v3'?'스트리트 리그 · 3대3':'스트리트 리그 · 1대1';
+    $('top-mode-label').textContent=selectedMode==='3v3'?'스트리트 리그 · 풀코트 3대3':'스트리트 리그 · 1대1';
   });
 });
 
@@ -2224,6 +2225,32 @@ const tmpVec=new THREE.Vector3();
 const tmpHandFrom=new THREE.Vector3();
 const tmpHandTo=new THREE.Vector3();
 const hoopTarget=new THREE.Vector3(0,3.05,-6.35);
+const ballPhysicsOptions={...BALL_PHYSICS};
+function getAttackDirection(team='user'){
+  return selectedMode==='3v3'&&team==='cpu'?1:-1;
+}
+function getShotClockLimit(){
+  return selectedMode==='3v3'?24:12;
+}
+function syncHoopTarget(team=game.carrier){
+  const direction=getAttackDirection(team);
+  hoopTarget.set(0,3.05,selectedMode==='3v3'?direction*12.7:-6.35);
+  return direction;
+}
+function applyCourtMode(){
+  const isFullCourt=selectedMode==='3v3';
+  court.visible=!isFullCourt;
+  fullCourt.visible=isFullCourt;
+  hoop.position.set(0,0,isFullCourt?-12.7:-6.35);
+  oppositeHoop.position.set(0,0,12.7);
+  oppositeHoop.visible=isFullCourt;
+  arenaSign.position.z=isFullCourt?-15.25:-13.72;
+  oppositeArenaSign.position.z=15.25;
+  oppositeArenaSign.visible=isFullCourt;
+  syncHoopTarget(game.carrier);
+  scoreRing.position.set(0,3.07,hoopTarget.z);
+  scoreLight.position.set(0,3.45,hoopTarget.z);
+}
 
 function setStatus(message, hint=message) {
   $('status-text').textContent=localizeUiText(message);
