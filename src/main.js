@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
-import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation, calculateStaminaProfile, advancePlayerStamina } from './player-movement.js';
+import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculateStaminaProfile, advancePlayerStamina } from './player-movement.js';
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
@@ -3043,24 +3043,27 @@ function moveSupportPlayer(player,targetX,targetZ,dt) {
  */
 function resolvePlayerSpacing() {
   if(!game.started||game.finished||matchPlayers.length<2)return;
-  const minDistance=.72;
+  const minDistance=.72,minDistanceSquared=minDistance*minDistance;
   for(let i=0;i<matchPlayers.length;i++){
+    const a=matchPlayers[i];
     for(let j=i+1;j<matchPlayers.length;j++){
-      const a=matchPlayers[i],b=matchPlayers[j];
-      const separation=calculatePlayerSeparation(a,b,minDistance);
-      if(separation.overlap<=0)continue;
+      const b=matchPlayers[j];
+      const dx=a.x-b.x,dz=a.z-b.z;
+      const distanceSquared=dx*dx+dz*dz;
+      if(distanceSquared>=minDistanceSquared)continue;
+      // Scalar separation avoids allocating temporary vectors/objects for every pair.
+      const distance=Math.sqrt(distanceSquared);
+      const inverseDistance=distance>1e-8?1/distance:0;
+      const nx=distance>1e-8?dx*inverseDistance:1;
+      const nz=distance>1e-8?dz*inverseDistance:0;
+      const overlap=minDistance-distance;
       const aIsHandler=a===user||a===cpu;
       const bIsHandler=b===user||b===cpu;
       const aShare=aIsHandler&&!bIsHandler?.4:bIsHandler&&!aIsHandler?.6:.5;
-      const aScale=aShare/.5,bScale=(1-aShare)/.5;
-      setPlayerPosition(a,
-        a.x+separation.a.x*aScale,
-        a.z+separation.a.z*aScale);
-      setPlayerPosition(b,
-        b.x+separation.b.x*bScale,
-        b.z+separation.b.z*bScale);
+      const aPush=overlap*aShare,bPush=overlap*(1-aShare);
+      setPlayerPosition(a,a.x+nx*aPush,a.z+nz*aPush);
+      setPlayerPosition(b,b.x-nx*bPush,b.z-nz*bPush);
 
-      const nx=separation.normal.x,nz=separation.normal.z;
       const closing=(a.vx||0)*nx+(a.vz||0)*nz-(b.vx||0)*nx-(b.vz||0)*nz;
       if(closing<0){
         const impulse=-closing*.5;
@@ -3550,18 +3553,26 @@ function cpuThink(dt) {
     const nearest=findNearestPlayer(defenders,cpu);
     const defenderDistance=nearest.distance;
     const distanceToHoop=Math.hypot(cpu.x-hoopTarget.x,cpu.z-hoopTarget.z);
-    const passOptions=selectedMode==='3v3'?cpuTeam.filter(player=>player!==cpu):[];
-    const bestPass=passOptions.map(player=>({player,score:scoreCpuPassTarget(player,defenders,{x:hoopTarget.x,z:hoopTarget.z})}))
-      .sort((a,b)=>b.score-a.score)[0];
+    let bestPassPlayer=null,bestPassScore=-Infinity;
+    if(selectedMode==='3v3'&&game.clock>=game.cpuPassCooldown){
+      for(const teammate of cpuTeam){
+        if(teammate===cpu)continue;
+        const score=scoreCpuPassTarget(teammate,defenders,{x:hoopTarget.x,z:hoopTarget.z});
+        if(score>bestPassScore){
+          bestPassScore=score;
+          bestPassPlayer=teammate;
+        }
+      }
+    }
     const intent=chooseCpuOffenseIntent({
       distanceToHoop,defenderDistance,shooting:getEffectiveStat(cpu,'shooting'),
       drive:getEffectiveStat(cpu,'drive'),handle:getEffectiveStat(cpu,'handle'),
       dunk:getEffectiveStat(cpu,'dunk'),shotClock:game.shotClock,
-      openPassScore:game.clock>=game.cpuPassCooldown?(bestPass?.score??-Infinity):-Infinity,
+      openPassScore:bestPassScore,
       threeVThree:selectedMode==='3v3',dribbleReady:cpu.aiMoveCooldown<=game.clock
     });
-    if(intent==='pass'&&bestPass?.player&&game.clock>=game.cpuPassCooldown){
-      game.cpuPassCooldown=game.clock+2.4;beginTeamPass('cpu',cpu,bestPass.player);return;
+    if(intent==='pass'&&bestPassPlayer&&game.clock>=game.cpuPassCooldown){
+      game.cpuPassCooldown=game.clock+2.4;beginTeamPass('cpu',cpu,bestPassPlayer);return;
     }
     if((intent==='shoot'||intent==='layup'||intent==='dunk')&&game.aiShotCooldown<=game.clock){
       launchCpuShot(intent==='shoot'?'jump':intent,clamp((1.6-defenderDistance)/1.6,0,1));return;
