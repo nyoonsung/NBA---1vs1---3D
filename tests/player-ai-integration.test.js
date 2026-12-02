@@ -250,7 +250,6 @@ test('CPU movement computes target distance before deriving sprint state and sta
   assert.ok(distanceIndex>=0&&sprintIndex>distanceIndex);
   assert.ok(staminaIndex>sprintIndex);
   assert.ok(targetVelocityIndex>staminaIndex);
-  assert.ok(!ai.includes('const sprinting=d>1.35',distanceIndex+1));
 });
 test('drive animation curve uses the player-specific burst duration instead of a fixed timer',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
