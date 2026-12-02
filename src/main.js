@@ -2448,12 +2448,12 @@ function resetForCheck(scorer='user',restart='center') {
       const defending=scorerTeamPlayers(scorer==='user'?'cpu':'user');
       attacking.forEach((player,index)=>{
         if(player===(scorer==='user'?user:cpu))return;
-        setPlayerPosition(player,index===0?-4.15:4.15,inboundZ+attackDirection*1.2);
+        setPlayerPosition(player,index===1?-4.15:4.15,inboundZ+attackDirection*1.2);
         faceToward(player,0,attackDirection<0?-12.7:12.7);
       });
       defending.forEach((player,index)=>{
         if(player===(scorer==='user'?cpu:user))return;
-        setPlayerPosition(player,index===0?-4.15:4.15,inboundZ+attackDirection*3.7);
+        setPlayerPosition(player,index===1?-4.15:4.15,inboundZ+attackDirection*3.7);
         faceToward(player,0,inboundZ);
       });
       ball.position.copy(ballAtHand(scorer==='user'?user:cpu,game.clock));
@@ -2462,12 +2462,12 @@ function resetForCheck(scorer='user',restart='center') {
       faceToward(user,0,-12.7);faceToward(cpu,0,12.7);
       userTeam.forEach((player,index)=>{
         if(player===user)return;
-        setPlayerPosition(player,index===0?-4.15:4.15,3.5);
+        setPlayerPosition(player,index===1?-4.15:4.15,3.5);
         faceToward(player,0,-12.7);
       });
       cpuTeam.forEach((player,index)=>{
         if(player===cpu)return;
-        setPlayerPosition(player,index===0?-4.15:4.15,-3.5);
+        setPlayerPosition(player,index===1?-4.15:4.15,-3.5);
         faceToward(player,0,12.7);
       });
       ball.position.copy(ballAtHand(scorer==='user'?user:cpu,game.clock));
