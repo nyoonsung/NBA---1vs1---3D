@@ -512,9 +512,15 @@ $('upgrade-player-btn').addEventListener('click',upgradeSelectedPlayer);
 document.querySelectorAll('[data-mode]').forEach(button=>{
   button.addEventListener('click',()=>{
     selectedMode=button.dataset.mode;
-    document.querySelectorAll('[data-mode]').forEach(item=>item.classList.toggle('active',item===button));
+    document.querySelectorAll('[data-mode]').forEach(item=>{
+      const active=item===button;
+      item.classList.toggle('active',active);
+      item.setAttribute('aria-pressed',String(active));
+    });
     $('menu-mode-tag').textContent=selectedMode==='3v3'?'3대3 팀전':'1대1 개인전';
-    $('start-btn').innerHTML=selectedMode==='3v3'?'<span>경기 시작 · 3대3</span><b>↗</b>':'<span>경기 시작</span><b>↗</b>';
+    $('start-btn').innerHTML=selectedMode==='3v3'
+      ?'<span><small>TIP-OFF READY · 3V3</small>경기 시작 · 3대3</span><b>↗</b>'
+      :'<span><small>TIP-OFF READY</small>경기 시작</span><b>↗</b>';
     $('top-mode-label').textContent=selectedMode==='3v3'?'스트리트 리그 · 3대3':'스트리트 리그 · 1대1';
   });
 });

@@ -35,3 +35,9 @@ test('lobby layout has mobile and reduced-motion fallbacks', () => {
   assert.ok(css.includes('@media(max-width:420px)'));
   assert.ok(css.includes('@media(prefers-reduced-motion:reduce)'));
 });
+
+test('mode selection synchronizes accessible pressed state and match CTA copy', () => {
+  assert.ok(main.includes("item.setAttribute('aria-pressed',String(active))"));
+  assert.ok(main.includes("TIP-OFF READY · 3V3"));
+  assert.ok(main.includes("TIP-OFF READY</small>경기 시작"));
+});
