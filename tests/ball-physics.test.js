@@ -210,3 +210,36 @@ test('loose rebound ball keeps bouncing and rolling instead of freezing after fi
   assert.ok(current.position.x>1);
   assert.ok(current.position.y>.12);
 });
+
+test('far-end full-court basket detects a clean score',()=>{
+  const farRim=vec(0,3.05,12.7);
+  let current=state(vec(0,3.11,12.7),vec(0,-3,0),{rim:farRim}),scored=false;
+  for(let i=0;i<40;i++){
+    current=stepBallPhysics(current,BALL_PHYSICS.fixedStep,{...BALL_PHYSICS,courtHalfLength:14.15});
+    if(current.events.scored){scored=true;break;}
+  }
+  assert.equal(scored,true);
+});
+
+test('mirrored far-end backboard catches and reflects a ball entering from the court',()=>{
+  const farRim=vec(0,3.05,12.7);
+  const current=stepBallPhysics(
+    state(vec(0,3.5,12.90),vec(0,0,12),{rim:farRim}),
+    .01,
+    {...BALL_PHYSICS,boardFrontZ:12.925,boardDirection:1,courtHalfLength:14.15}
+  );
+  assert.equal(current.events.backboard,true);
+  assert.ok(current.position.z<12.925);
+  assert.ok(current.velocity.z<0);
+});
+
+test('full-court end line bounds extend to both baskets without changing the default half-court limit',()=>{
+  const atFarEnd=stepBallPhysics(
+    state(vec(0,1,14.12),vec(0,0,5)),
+    .01,
+    {...BALL_PHYSICS,courtHalfLength:14.15}
+  );
+  assert.equal(atFarEnd.events.outOfBounds,true);
+  const defaultHalfCourt=stepBallPhysics(state(vec(0,1,7.05),vec(0,0,5)),.01);
+  assert.equal(defaultHalfCourt.events.outOfBounds,true);
+});
