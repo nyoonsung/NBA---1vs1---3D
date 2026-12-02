@@ -128,5 +128,6 @@ test('CPU offensive dribble intent selects from a handle-tiered move pool instea
   const ai=source.slice(start,end);
   assert.ok(ai.includes('const moveName=chooseCpuDribbleMove(getEffectiveStat(cpu,\'handle\'),Math.random())'));
   assert.ok(ai.includes('startCpuDribble(moveName,direction)'));
-  assert.ok(source.includes('export function chooseCpuDribbleMove(handle,roll=.5)'));
+  assert.ok(source.includes('chooseCpuDribbleMove'));
+  assert.ok(source.includes("from './player-behavior.js'"));
 });
