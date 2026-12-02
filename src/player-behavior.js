@@ -105,7 +105,7 @@ export const playerMotionStyleAssignments=PLAYER_MOTION_STYLES;
 export function isInPaintArea(x,z,hoop={x:0,z:-6.35}) {
   if(![x,z,hoop?.x,hoop?.z].every(Number.isFinite))return false;
   const lateral=Math.abs(x-hoop.x);
-  const hoopDepth=hoop.z-z;
+  const hoopDepth=z-hoop.z;
   return lateral<=2.4&&hoopDepth>=.62&&hoopDepth<=5.28;
 }
 
