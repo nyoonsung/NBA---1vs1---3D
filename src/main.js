@@ -2762,8 +2762,10 @@ async function startGame() {
     matchPlayers=[...userTeam,...cpuTeam];
     user=userTeam[0];cpu=cpuTeam[0];
     game.started=true;game.paused=false;game.finished=false;game.scoreYou=0;game.scoreCpu=0;game.clock=0;
+    // Timers from a previous match use the old game clock; clear them before clock restarts at zero.
+    game.aiShotCooldown=0;game.blockWindow=0;game.cameraZoom=0;game.cameraShake=0;
     game.defensiveAssist=false;game.signatureCooldown=0;game.reboundPending=false;game.reboundTime=0;game.pendingCheck=true;game.carrier='user';syncHoopTarget('user');game.ballState='held';game.shotClock=getShotClockLimit();game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
-    game.passTarget=null;game.passTimer=0;game.cpuPassCooldown=2.8;
+    game.passTarget=null;game.passTimer=0;game.passInterceptionAttempted=false;game.autoBlockAttempted=false;game.cpuPassCooldown=2.8;
     userTeam.forEach((player,index)=>{
       const positions=selectedMode==='3v3'?[[0,1.2],[-4.15,3.5],[4.15,3.5]]:[[0,.65],[-4.15,1.55],[4.15,1.55]];
       const point=positions[index]||[0,1.5];
