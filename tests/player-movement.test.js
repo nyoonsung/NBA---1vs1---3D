@@ -33,18 +33,15 @@ test('dribble movement rejects unknown moves and invalid numeric input', () => {
   assert.throws(() => calculateSpecialDribbleMove('cross', 1, 0, NaN, 82), TypeError);
 });
 
-test('special-move pose preserves its upper-body twist while lowering the dribble base', async () => {
+test('signature dribble clips keep their own full-body poses and exchange the ball mid-move', async () => {
   const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  const start=source.indexOf('function applyBallHandlingPose(player,time,moving,special=false)');
-  const end=source.indexOf('function applyPlayerRunStyle(player,time,isBallHandler=false)',start);
-  const block=source.slice(start,end);
-  const specialStart=block.indexOf('if(special){');
-  const specialEnd=block.indexOf('return;',specialStart);
-  const special=block.slice(specialStart,specialEnd);
-  assert.ok(special.includes("applyPoseJoint(player,'thigh_l','legL',clamp(pose.thighL*.78,-24,24))"));
-  assert.ok(special.includes("applyPoseJoint(player,'calf_r','kneeR',-clamp(Math.abs(pose.calfR)*.72,0,22))"));
-  assert.ok(!special.includes("applyPoseJoint(player,'spine_02'"));
-  assert.ok(source.includes('calculateSpecialDribbleMove(name,hand,direction,startYaw,handle)'));
+  const animation=source.slice(source.indexOf('function animatePlayer(player,dt,time)'),source.indexOf('function finishMissedShot()'));
+  assert.ok(animation.includes("if(isBallHandler&&['run','idle','drive'].includes(desired))applyBallHandlingPose(player,time,moving)"));
+  assert.ok(!animation.includes('applyBallHandlingPose(player,time,moving,isSpecialDribble)'));
+  assert.ok(animation.includes('next.fadeIn(transitionTime).play()'));
+  assert.ok(source.includes('user.dribbleHand=-(move.startHand||user.dribbleHand||1)'));
+  assert.ok(source.includes('evaluateSpecialDribbleBall(move.name,progress,move.startHand??side)'));
+  assert.ok(source.includes("name,startHand:hand,handSwapped:false"));
 });
 
 test('rigged uniforms add fabric, yoke, sleeves, side panels and layered shoes', async () => {
@@ -172,8 +169,9 @@ test('run animation helper exists, uses athlete-specific motion and layers with 
   assert.ok(source.includes('function applyPlayerRunStyle(player,time,isBallHandler=false)'));
   assert.ok(source.includes('evaluateRunPose(profile,time*profile.cadence,player.isSprinting)'));
   const animation=source.slice(source.indexOf('function animatePlayer(player,dt,time)'),source.indexOf('function stepBallPhysics(dt)'));
-  assert.ok(animation.indexOf('applyPlayerRunStyle(player,time,isBallHandler)')<animation.indexOf('applyBallHandlingPose(player,time,moving,isSpecialDribble)'));
+  assert.ok(animation.indexOf('applyPlayerRunStyle(player,time,isBallHandler)')<animation.indexOf('applyBallHandlingPose(player,time,moving)'));
   assert.ok(animation.includes('player.runAnimationRate=lerp'));
+  assert.ok(animation.includes('const phase=getDribbleCyclePhase(time,player.isSprinting)'));
 });
 
 
@@ -185,6 +183,16 @@ test('special dribble keeps its short, explosive duration with a controlled half
   assert.ok(Math.hypot(start.vx,start.vz)>move.distance/move.duration*1.7);
 });
 
+
+test('user and CPU shots release from a prepared hand pose, not the low dribble bounce',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const userShot=source.slice(source.indexOf('function releaseShot(type='),source.indexOf('function startDrive()',source.indexOf('function releaseShot(type=')));
+  const cpuShot=source.slice(source.indexOf('function launchCpuShot('),source.indexOf('function cpuThink(',source.indexOf('function launchCpuShot(')));
+  assert.ok(userShot.includes('const releaseProgress=.3'));
+  assert.ok(cpuShot.includes('applyShotGatherPose(cpu,.9)'));
+  assert.ok(cpuShot.includes('const start=ballReleasePoint(cpu)'));
+  assert.ok(cpuShot.includes('elapsed:poseDuration*.3'));
+});
 
 test('run animation caps excessive rear leg swing and reverses knee flex away from the toe-forward pose',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');

@@ -101,6 +101,35 @@ export function getPlayerShotForm(name,position='PG',stats={}) {
 export const playerShotStyleAssignments=PLAYER_SHOT_STYLES;
 export const playerMotionStyleAssignments=PLAYER_MOTION_STYLES;
 
+const SPECIAL_DRIBBLE_NAMES=new Set(['cross','legs','behind','spin','inout','reverse']);
+
+/** One shared clock keeps the live ball bounce and the ball-hand animation in phase. */
+export function getDribbleCyclePhase(time,sprinting=false) {
+  if(!Number.isFinite(time))throw new TypeError('Dribble time must be finite');
+  const interval=sprinting?.42:.48;
+  const raw=(time*Math.PI*2)/interval;
+  const phase=raw%(Math.PI*2);
+  return phase<0?phase+Math.PI*2:phase;
+}
+
+/** Ball exchange path for a signature dribble; low point is timed to the handoff. */
+export function evaluateSpecialDribbleBall(name,progress,startHand=1) {
+  if(!SPECIAL_DRIBBLE_NAMES.has(name))throw new RangeError('Unknown special dribble: '+name);
+  if(!Number.isFinite(progress)||!Number.isFinite(startHand))throw new TypeError('Dribble progress and hand must be finite');
+  const t=clamp(progress,0,1);
+  const hand=startHand>=0?1:-1;
+  const arc=Math.pow(Math.max(0,Math.sin(Math.PI*t)),.85);
+  const handBlend=name==='inout'?0:smooth((t-.18)/.64);
+  const depthOffset=name==='behind'?.24*arc:name==='legs'?-.14*arc:name==='reverse'?.12*arc:name==='inout'?-.11*arc:0;
+  return {
+    fromHand:hand,
+    toHand:name==='inout'?hand:-hand,
+    handBlend,
+    ballHeight:.14+(1-arc)*.44,
+    depthOffset
+  };
+}
+
 /** The painted key on this court is 4.8m wide and 4.65m long, centered at z=-3.4. */
 export function isInPaintArea(x,z,hoop={x:0,z:-6.35}) {
   if(![x,z,hoop?.x,hoop?.z].every(Number.isFinite))return false;

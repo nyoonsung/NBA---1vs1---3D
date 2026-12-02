@@ -11,6 +11,7 @@ import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './k
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
+  getDribbleCyclePhase,evaluateSpecialDribbleBall,
   isInPaintArea,isGoodShotTiming,getShotTimingScore,
   calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
 } from './player-behavior.js';
@@ -1936,6 +1937,8 @@ const game={
   lastScoreBy:'',lastAction:'',lastTouchTeam:'user',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),passEnd:new THREE.Vector3(),passArcHeight:.58,cpuPassCooldown:2
 };
 const tmpVec=new THREE.Vector3();
+const tmpHandFrom=new THREE.Vector3();
+const tmpHandTo=new THREE.Vector3();
 const hoopTarget=new THREE.Vector3(0,3.05,-6.35);
 
 function setStatus(message, hint=message) {
@@ -2280,10 +2283,25 @@ function scored(by,points) {
 function ballAtHand(player, time) {
   const side=player.dribbleHand??(player.isUser?1:-1);
   const dribble=game.ballState==='held'&&((game.carrier==='user'&&player===user)||(game.carrier==='cpu'&&player===cpu));
-  const dribbleInterval=player.isSprinting?.42:.48;
-  const phase=(time*(Math.PI*2/dribbleInterval))%(Math.PI*2);
+  const phase=getDribbleCyclePhase(time,player.isSprinting);
   const high=.5+.5*Math.cos(phase);
   const bounce=BALL_RADIUS+.018+Math.pow(high,1.12)*.57;
+  const move=dribble?(player.dribbleMove||player.aiBurst):null;
+  if(move?.name&&player.handL&&player.handR){
+    const progress=clamp(move.elapsed/Math.max(.001,move.duration),0,1);
+    const path=evaluateSpecialDribbleBall(move.name,progress,move.startHand??side);
+    const fromHand=path.fromHand>0?player.handR:player.handL;
+    const toHand=path.toHand>0?player.handR:player.handL;
+    fromHand.updateWorldMatrix(true,false);toHand.updateWorldMatrix(true,false);
+    fromHand.getWorldPosition(tmpHandFrom);toHand.getWorldPosition(tmpHandTo);
+    const yaw=player.group.rotation.y||0;
+    const baseY=player.group.position.y||0;
+    return new THREE.Vector3(
+      lerp(tmpHandFrom.x,tmpHandTo.x,path.handBlend),
+      Math.max(BALL_RADIUS+.012,path.ballHeight+baseY),
+      lerp(tmpHandFrom.z,tmpHandTo.z,path.handBlend)+Math.cos(yaw)*path.depthOffset
+    );
+  }
   const hand=side>0?player.handR:player.handL;
   if(hand){
     hand.updateWorldMatrix(true,false);
@@ -2510,8 +2528,9 @@ function releaseShot(type='jump') {
   ballTrail.visible=false;ballTrailPrimed=false;ballTrailSampleElapsed=0;
   user.action=type;
   const poseDuration=type==='dunk'?.95:type==='layup'?.78:user.shotForm.duration;
-  user.shotPose={elapsed:0,duration:poseDuration,form:user.shotForm,type};
-  user.actionTime=type==='dunk'?1.05:type==='layup'?.78:user.shotForm.duration;
+  const releaseProgress=.3;
+  user.shotPose={elapsed:poseDuration*releaseProgress,duration:poseDuration,form:user.shotForm,type};
+  user.actionTime=poseDuration*(1-releaseProgress)+.18;
   user.vy=type==='dunk'?7.8:type==='layup'?6.4:5.8;user.onGround=false;
   faceToward(user,0,-6.3);
   $('shot-meter').classList.add('hidden');
@@ -2550,15 +2569,16 @@ function performDribble(name, direction=0) {
   const yawDelta=Math.atan2(Math.sin(endYaw-startYaw),Math.cos(endYaw-startYaw));
   const duration=move.duration;
   user.dribbleMove={
+    name,startHand:hand,handSwapped:false,
     startX:user.x,startZ:user.z,dx:move.dx,dz:move.dz,
     startVX:user.vx||0,startVZ:user.vz||0,
     startYaw,yawDelta,elapsed:0,duration
   };
-  user.dribbleHand=-hand;
   user.skillName=name;user.skillTimer=duration;user.skillCooldown=game.clock+.68;
   user.action='dribble';user.actionTime=duration;
   user.targetYaw=endYaw;
   game.lastAction=name;
+  game.cameraShake=Math.max(game.cameraShake,name==='spin'?.052:.032);
   const chance=clamp((handle-60)/100,0,.32);
   const defenderGap=Math.hypot(cpu.x-user.x,cpu.z-user.z);
   if(defenderGap<1.55&&Math.random()<chance){cpu.action='stumble';cpu.actionTime=.48;showToast('ANKLE BREAK!','#ffbd76');}
@@ -2721,6 +2741,7 @@ function startCpuDribble(name,direction=0) {
   const duration=move.duration*.88,scale=.82;
   const endYaw=name==='spin'?cpu.group.rotation.y+Math.PI:Math.atan2(-(move.dx*scale),-(move.dz*scale));
   cpu.aiBurst={
+    name,startHand:hand,handSwapped:false,
     startX:cpu.x,startZ:cpu.z,dx:move.dx*scale,dz:move.dz*scale,
     startVX:cpu.vx||0,startVZ:cpu.vz||0,
     startYaw:cpu.group.rotation.y,
@@ -2751,7 +2772,10 @@ function advanceCpuBurst(dt) {
   return true;
 }
 function launchCpuShot(type='jump',pressure=0) {
-  const start=ballAtHand(cpu,game.clock),shooting=getEffectiveStat(cpu,'shooting');
+  const shooting=getEffectiveStat(cpu,'shooting');
+  applyShotGatherPose(cpu,.9);
+  cpu.group.updateWorldMatrix(true,true);
+  const start=ballReleasePoint(cpu);
   const quality=clamp(shooting/100*.72+(1-pressure)*.22+(type==='layup'?.08:0),.2,.98);
   const spread=clamp(.235-(shooting/100)*.12+pressure*.18,.045,.34);
   const target=hoopTarget.clone().add(new THREE.Vector3(rand(-spread,spread),0,rand(-spread*.5,spread*.5)));
@@ -2768,8 +2792,8 @@ function launchCpuShot(type='jump',pressure=0) {
   game.shotQuality=quality;game.shotPoints=isTwoPointShot(cpu)?2:1;ball.position.copy(start);
   const form=cpu.shotForm||getPlayerShotForm(cpu.data.name,cpu.data.position,cpu.data.stats);
   const poseDuration=type==='dunk'?.95:type==='layup'?.78:form.duration;
-  cpu.shotPose={elapsed:0,duration:poseDuration,form,type};
-  cpu.action=type==='jump'?'shoot':type;cpu.actionTime=type==='dunk'?1.05:type==='layup'?.78:form.duration;
+  cpu.shotPose={elapsed:poseDuration*.3,duration:poseDuration,form,type};
+  cpu.action=type==='jump'?'shoot':type;cpu.actionTime=poseDuration*.7+.18;
   cpu.vy=type==='dunk'?7.5:type==='layup'?6.1:5.6;cpu.onGround=false;
   game.blockWindow=game.clock+.24;
   game.aiShotCooldown=game.clock+clamp(3.1-(shooting-70)*.012+pressure*.7,2.25,4.2);
@@ -3004,8 +3028,8 @@ function applyIndividualShotPose(player,progress,form,type='jump') {
 }
 function applyBallHandlingPose(player,time,moving,special=false) {
   const side=player.dribbleHand>0?1:-1;
-  const phase=(time*(Math.PI*2/.56))%(Math.PI*2);
-  const pose=evaluateDribblePose(phase,side,moving,special);
+  const phase=getDribbleCyclePhase(time,player.isSprinting);
+  const pose=evaluateDribblePose(phase,side,moving,false);
   if(special){
     // Keep the upper-body move while limiting hip swing and bending the knees naturally backward.
     applyPoseJoint(player,'pelvis',null,pose.pelvis);
@@ -3076,21 +3100,29 @@ function animatePlayer(player,dt,time) {
     const move=player.skillName;
     desired=['cross','legs','behind','spin','inout','reverse'].includes(move)?move:'dribble';
   }
+  const specialMoves=['cross','legs','behind','spin','inout','reverse'];
+  const isSpecialDribble=specialMoves.includes(desired);
   const clipLibrary=player.animations||PROCEDURAL_PLAYER_ANIMATIONS;
   if(!clipLibrary[desired])desired=moving?'run':'idle';
+  const transitionTime=isSpecialDribble?.09:['shoot','layup','dunk'].includes(desired)?.13:.18;
   if(desired!==player.currentAnimation){
     const next=player.mixer.clipAction(clipLibrary[desired]);
     next.reset();
     if(['idle','run','dribble'].includes(desired))next.setLoop(THREE.LoopRepeat,Infinity);
     else{next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true;}
-    // Longer cross-fades keep locomotion, dribbles and shot gathers connected.
-    next.fadeIn(.2).play();
-    if(player.currentAnimationAction)player.currentAnimationAction.fadeOut(.2);
+    // Signature moves need a short blend so their planted footwork is not washed out.
+    next.fadeIn(transitionTime).play();
+    if(player.currentAnimationAction)player.currentAnimationAction.fadeOut(transitionTime);
     player.currentAnimationAction=next;
     player.currentAnimation=desired;
   }
   if(player.actionTime>0)player.actionTime=Math.max(0,player.actionTime-dt);
   else if(player.action!=='idle')player.action='idle';
+  if(player.currentAnimationAction&&isSpecialDribble){
+    const move=player.dribbleMove||player.aiBurst;
+    const clipDuration=clipLibrary[desired]?.duration||move?.duration||1;
+    if(move?.duration>0)player.currentAnimationAction.timeScale=clipDuration/move.duration;
+  }
   if(player.currentAnimationAction&&desired==='run'){
     const cadence=player.motionProfile?.cadence||11.2;
     const speed=Math.hypot(player.vx||0,player.vz||0);
@@ -3102,9 +3134,10 @@ function animatePlayer(player,dt,time) {
   const isBallHandler=game.started&&game.ballState==='held'&&(
     (game.carrier==='user'&&player===user)||(game.carrier==='cpu'&&player===cpu)
   );
-  const isSpecialDribble=['cross','legs','behind','spin','inout','reverse'].includes(desired);
   if(moving&&desired==='run')applyPlayerRunStyle(player,time,isBallHandler);
-  if(isBallHandler&&(['run','idle','drive'].includes(desired)||isSpecialDribble))applyBallHandlingPose(player,time,moving,isSpecialDribble);
+  // Do not layer the generic dribble pose over a signature clip: it erases the move's
+  // crossover, spin, behind-the-back and planted-leg animation every rendered frame.
+  if(isBallHandler&&['run','idle','drive'].includes(desired))applyBallHandlingPose(player,time,moving);
   if(desired==='block')applyPlayerPose(player,DEFENSIVE_BLOCK_POSE);
   if(player===user&&game.charging)applyShotGatherPose(player,game.chargeValue);
   else if(player.shotPose){
@@ -3226,6 +3259,10 @@ function updateMovement(dt) {
     move.elapsed=Math.min(move.duration,move.elapsed+dt);
     const t=clamp(move.elapsed/move.duration,0,1);
     const eased=1-(1-t)*(1-t);
+    if(t>=.5&&!move.handSwapped){
+      user.dribbleHand=-(move.startHand||user.dribbleHand||1);
+      move.handSwapped=true;
+    }
     const arc=evaluateMovementArc(move.startX,move.startZ,move.dx,move.dz,
       move.startVX||0,move.startVZ||0,t,move.duration);
     setPlayerPosition(user,arc.x,arc.z);
@@ -3371,22 +3408,23 @@ function updateCamera(dt) {
     (['dunk','layup','shoot','jump'].includes(user.action)&&user.actionTime>.18)||
     (['dunk','layup','shoot'].includes(cpu.action)&&cpu.actionTime>.18)
   );
+  const activeDribble=game.started&&user.dribbleMove&&user.dribbleMove.elapsed<user.dribbleMove.duration*.72;
   const wideMode=selectedMode==='3v3';
-  const cameraX=user.x*.22+(ballInAir?(ball.position.x-user.x)*.42:0);
-  const zoomTarget=ballInAir?1.12:closeFinish?1.28:0;
-  const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:0;
+  const cameraX=user.x*.22+(activeDribble?(user.vx||0)*.035:0)+(ballInAir?(ball.position.x-user.x)*.42:0);
+  const zoomTarget=ballInAir?1.12:closeFinish?1.28:activeDribble?.24:0;
+  const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:activeDribble?.12:0;
   game.cameraZoom=lerp(game.cameraZoom,zoomTarget+shotPunch,1-Math.exp(-dt*6.4));
-  const cameraZ=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):(wideMode?14.35:12.15))-1.05-game.cameraZoom*1.02;
-  const cameraY=(closeFinish?6.0:ballInAir?6.35:(wideMode?6.45:5.55))-.22-game.cameraZoom*.3;
-  const targetFov=ballInAir?34.5:closeFinish?36:wideMode?41.5:39;
+  const cameraZ=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):activeDribble?(wideMode?14.0:11.85):(wideMode?14.35:12.15))-1.05-game.cameraZoom*1.02;
+  const cameraY=(closeFinish?6.0:ballInAir?6.35:activeDribble?5.62:(wideMode?6.45:5.55))-.22-game.cameraZoom*.3;
+  const targetFov=ballInAir?34.5:closeFinish?36:activeDribble?37.5:wideMode?41.5:39;
   const nextFov=lerp(camera.fov,targetFov,1-Math.exp(-dt*4.6));
   if(Math.abs(nextFov-camera.fov)>.015){camera.fov=nextFov;camera.updateProjectionMatrix();}
   const cameraBlend=1-Math.exp(-dt*4.8);
   camera.position.x=lerp(camera.position.x,cameraX,cameraBlend);
   camera.position.z=lerp(camera.position.z,cameraZ,cameraBlend);
   camera.position.y=lerp(camera.position.y,cameraY,cameraBlend);
-  const lookX=ballInAir?lerp(user.x*.15,ball.position.x,.4):user.x*.15;
-  const lookY=ballInAir?lerp(1.28,ball.position.y,.34):1.28;
+  const lookX=ballInAir?lerp(user.x*.15,ball.position.x,.4):activeDribble?user.x*.2:user.x*.15;
+  const lookY=ballInAir?lerp(1.28,ball.position.y,.34):activeDribble?1.34:1.28;
   const lookZ=ballInAir?lerp(-2.05,ball.position.z,.38):-2.05;
   const shake=game.cameraShake;
   game.cameraShake=lerp(game.cameraShake,0,1-Math.exp(-dt*8.5));

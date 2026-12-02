@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
+  getDribbleCyclePhase,evaluateSpecialDribbleBall,
   getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,isInPaintArea,isGoodShotTiming,getShotTimingScore,
   calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
 } from '../src/player-behavior.js';
@@ -115,6 +116,30 @@ test('jump integration rejects invalid state and frame deltas',()=>{
   assert.deepEqual(advanceJumpMotion(0,0,1/60),{height:0,velocity:0,onGround:true});
 });
 
+
+test('live ball and dribble arm share the same normal and sprint cadence',()=>{
+  const normalStart=getDribbleCyclePhase(0,false);
+  const normalNext=getDribbleCyclePhase(.48,false);
+  const sprintNext=getDribbleCyclePhase(.42,true);
+  assert.equal(normalStart,0);
+  assert.ok(Math.abs(normalNext)<1e-9);
+  assert.ok(Math.abs(sprintNext)<1e-9);
+  assert.ok(getDribbleCyclePhase(.24,false)>3);
+});
+
+test('special dribble ball crosses hands at the low point with move-specific path depth',()=>{
+  const start=evaluateSpecialDribbleBall('cross',.18,1);
+  const middle=evaluateSpecialDribbleBall('cross',.5,1);
+  const end=evaluateSpecialDribbleBall('cross',.82,1);
+  assert.equal(start.handBlend,0);
+  assert.ok(Math.abs(middle.handBlend-.5)<1e-9);
+  assert.equal(end.handBlend,1);
+  assert.ok(middle.ballHeight<start.ballHeight&&middle.ballHeight<end.ballHeight);
+  assert.ok(evaluateSpecialDribbleBall('behind',.5,1).depthOffset>0);
+  assert.ok(evaluateSpecialDribbleBall('legs',.5,1).depthOffset<0);
+  assert.equal(evaluateSpecialDribbleBall('inout',.5,1).toHand,1);
+  assert.throws(()=>evaluateSpecialDribbleBall('teleport',.5,1),RangeError);
+});
 
 test('dribble keeps a low athletic base and moves the active hand with the ball side',()=>{
   const right=evaluateDribblePose(0,1,true,false);
