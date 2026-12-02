@@ -12,7 +12,10 @@ test('CPU tactical loop enforces pass cooldown and holds a lane briefly to avoid
 test('3v3 support defense assigns each available attacker once and check ball clears stale actions', async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('const unmarked=attackers.filter(p=>p!==handler)'));
-  assert.ok(source.includes('if(bestIndex>=0)unmarked.splice(bestIndex,1)'));
+  assert.ok(source.includes('const markedIndex=unmarked.indexOf(mark)'));
+  assert.ok(source.includes('if(markedIndex>=0)unmarked.splice(markedIndex,1)'));
+  assert.ok(source.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
+
   assert.ok(source.includes("player.action='idle';player.actionTime=0"));
 });
 
@@ -195,4 +198,16 @@ test('CPU handler and 3v3 support runners spend and recover stamina through the 
   assert.ok(support.includes('stamina.speedScale'));
   assert.ok(cpu.includes('advancePlayerStamina(cpu.stamina??100,cpu.data.stats.stamina??80,dt,sprinting)'));
   assert.ok(cpu.includes('cpuStamina.speedScale'));
+});
+
+test('3v3 defensive AI keeps each off-ball matchup until a clear switch advantage appears',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const behavior=await readFile(new URL('../src/player-behavior.js',import.meta.url),'utf8');
+  const start=source.indexOf('const setDefensiveSpots=');
+  const end=source.indexOf('\n  if(blueHasBall)',start);
+  const defense=source.slice(start,end);
+  assert.ok(defense.includes('chooseDefensiveMark(player,unmarked,player.defensiveMarkId,2.2)'));
+  assert.ok(defense.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
+  assert.ok(behavior.includes('export function chooseDefensiveMark('));
+  assert.ok(source.includes('player.defensiveMarkId=null'));
 });
