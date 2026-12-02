@@ -1038,24 +1038,26 @@ function playerLook(playerData){
 }
 
 function addFaceDetails(group,look,skinMat,hairMat){
+  const face=look.faceProfile||{eyeSpacing:1,browWidth:1,browTilt:0,noseWidth:1};
+  const eyeSpacing=face.eyeSpacing||1;
   const eyeWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.55});
   const eyeDark=new THREE.MeshStandardMaterial({color:0x171513,roughness:.55});
   const featureMat=new THREE.MeshStandardMaterial({color:0x3a2119,roughness:.9});
   const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.032,10,8),eyeWhite);
   const eyeR=eyeL.clone();
-  eyeL.position.set(-.078,1.995,.198);eyeR.position.set(.078,1.995,.198);
+  eyeL.position.set(-.078*eyeSpacing,1.995,.198);eyeR.position.set(.078*eyeSpacing,1.995,.198);
   group.add(eyeL,eyeR);
   for(const x of [-.078,.078]){
     const pupil=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),eyeDark);
-    pupil.position.set(x,1.993,.221);group.add(pupil);
+    pupil.position.set(x*eyeSpacing,1.993,.221);group.add(pupil);
   }
   const nose=new THREE.Mesh(new THREE.SphereGeometry(.039,10,8),skinMat);
   nose.scale.set(.72,1.08,.88);nose.position.set(0,1.945,.218);group.add(nose);
   const mouth=new THREE.Mesh(new THREE.BoxGeometry(.088,.014,.016),featureMat);
   mouth.position.set(0,1.895,.205);group.add(mouth);
   for(const x of [-.078,.078]){
-    const brow=new THREE.Mesh(new THREE.BoxGeometry(.072,.015,.016),hairMat);
-    brow.position.set(x,2.04,.202);group.add(brow);
+    const brow=new THREE.Mesh(new THREE.BoxGeometry(.072*(face.browWidth||1),.015,.016),hairMat);
+    brow.position.set(x*eyeSpacing,2.04,.202);brow.rotation.z=x<0?-(face.browTilt||0):(face.browTilt||0);group.add(brow);
     const ear=new THREE.Mesh(new THREE.SphereGeometry(.044,10,8),skinMat);
     ear.scale.set(.65,1,.65);ear.position.set(x*2.85,1.96,0);group.add(ear);
   }
@@ -1115,13 +1117,17 @@ function addHairStyle(group,look,hairMat){
   if(style==='short-curl'||style==='curly-top'||style==='short-twist'){
     const cap=new THREE.Mesh(new THREE.SphereGeometry(.238,16,10,0,Math.PI*2,0,Math.PI*.52),hairMat);
     cap.position.y=2.045;group.add(cap);
-    const count=style==='short-twist'?13:style==='curly-top'?16:11;
-    for(let i=0;i<count;i++){
-      const angle=(i/count)*Math.PI*2;
-      const radius=style==='curly-top'?.15:.18;
-      const curl=new THREE.Mesh(new THREE.SphereGeometry(style==='short-twist'?.036:.042,8,6),hairMat);
-      curl.position.set(Math.cos(angle)*radius,2.12+(i%3)*.012,Math.sin(angle)*radius);
-      group.add(curl);
+    const columns=style==='curly-top'?3:4,rows=style==='short-twist'?2:3;
+    for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+      const x=(col-(columns-1)/2)*.075;
+      const z=(row-(rows-1)/2)*.065+.01;
+      if(style==='short-twist'){
+        const twist=new THREE.Mesh(new THREE.CapsuleGeometry(.014,.055,3,5),hairMat);
+        twist.position.set(x,2.125,z);twist.rotation.z=(row+col)%2?.14:-.14;group.add(twist);
+      }else{
+        const curl=new THREE.Mesh(new THREE.SphereGeometry(style==='curly-top'?.044:.037,9,7),hairMat);
+        curl.position.set(x,2.12+(col%2)*.012,z);group.add(curl);
+      }
     }
     return;
   }
@@ -1146,12 +1152,12 @@ function makeProceduralPlayer(playerData, isUser) {
   const soleMat=new THREE.MeshStandardMaterial({color:palette.soleColor,roughness:.88});
   const trim=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.52});
   const build={
-    compact:[.94,.98,.94],lean:[.94,1.02,.93],athletic:[1,1.02,1],
-    power:[1.12,1.03,1.04],stocky:[1.12,1,1.08],
-    'stocky-power':[1.18,1.04,1.1],'giant-power':[1.2,1.12,1.12],
-    'giant-stocky':[1.23,1.1,1.17],'long-lean':[.94,1.14,.94],
-    'long-athletic':[1.02,1.11,1],'long-power':[1.12,1.12,1.05],
-    'ultra-tall-lean':[.89,1.23,.91]
+    compact:[.95,.99,.95],lean:[.92,1.04,.92],athletic:[1,1.02,1],
+    power:[1.08,1.03,1.04],stocky:[1.12,1,1.1],
+    'stocky-power':[1.15,1.03,1.12],'giant-power':[1.14,1.12,1.12],
+    'giant-stocky':[1.18,1.1,1.16],'long-lean':[.93,1.14,.93],
+    'long-athletic':[1,1.12,1],'long-power':[1.1,1.12,1.07],
+    'ultra-tall-lean':[.91,1.2,.92]
   }[look.build]||[1,1,1];
 
   const torso=new THREE.Group();
@@ -1189,7 +1195,9 @@ function makeProceduralPlayer(playerData, isUser) {
   }
 
   const head=new THREE.Mesh(new THREE.SphereGeometry(.232,20,14),skin);
-  head.scale.set(1.02,1.07,1.02);head.position.y=1.98;head.castShadow=true;group.add(head);
+  const faceProfile=look.faceProfile||{width:1,height:1,depth:1};
+  head.scale.set(1.02*(faceProfile.width||1),1.07*(faceProfile.height||1),1.02*(faceProfile.depth||1));
+  head.position.y=1.98;head.castShadow=true;group.add(head);
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.13,.2,14),skin);
   neck.position.y=1.76;group.add(neck);
   addHairStyle(group,look,hairMat);
@@ -1521,7 +1529,7 @@ function buildRiggedAnimations(rig) {
 }
 function addOwnedMesh(parent,geometry,material,ownedGeometries,ownedMaterials) {
   const mesh=new THREE.Mesh(geometry,material);
-  mesh.castShadow=true;mesh.receiveShadow=true;
+  mesh.castShadow=true;mesh.receiveShadow=false;
   parent.add(mesh);
   ownedGeometries.add(geometry);ownedMaterials.add(material);
   return mesh;
@@ -1568,17 +1576,19 @@ function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTe
   };
   const frontTexture=makeTexture((ctx)=>{
     ctx.textAlign='center';ctx.textBaseline='middle';
-    ctx.fillStyle=color(palette.trimColor);
-    ctx.font='900 43px Arial';ctx.fillText(team.city,256,54,470);
-    ctx.font='900 35px Arial';ctx.fillText(team.name,256,99,470);
-    ctx.lineWidth=14;ctx.strokeStyle='rgba(255,255,255,.96)';
-    ctx.beginPath();ctx.arc(256,258,147,0,Math.PI*2);ctx.stroke();
-    ctx.lineWidth=8;ctx.strokeStyle=color(palette.trimColor);
-    ctx.beginPath();ctx.arc(256,258,130,0,Math.PI*2);ctx.stroke();
-    ctx.fillStyle='#ffffff';ctx.font='900 105px Arial';ctx.fillText(team.abbr,256,252);
-    ctx.fillStyle=color(palette.trimColor);ctx.font='900 120px Arial';
-    ctx.lineWidth=12;ctx.strokeStyle=color(palette.jerseyColor);
-    ctx.strokeText(number,256,435);ctx.fillText(number,256,435);
+    const accent=color(palette.trimColor);
+    ctx.fillStyle=accent;ctx.font='900 31px Arial';
+    ctx.fillText(team.city,256,49,460);
+    ctx.fillStyle='rgba(255,255,255,.94)';ctx.font='900 45px Arial';
+    ctx.fillText(team.abbr,256,112,440);
+    ctx.fillStyle=accent;ctx.fillRect(115,151,282,7);
+    ctx.fillRect(145,421,222,5);
+    ctx.font='900 230px Arial';ctx.lineWidth=17;
+    ctx.lineJoin='round';ctx.strokeStyle='rgba(5,12,28,.82)';
+    ctx.strokeText(number,256,314,360);
+    ctx.fillStyle='#ffffff';ctx.fillText(number,256,314,360);
+    ctx.fillStyle=accent;ctx.font='800 25px Arial';
+    ctx.fillText(team.name,256,466,450);
   });
   const backTexture=makeTexture((ctx)=>{
     ctx.textAlign='center';ctx.textBaseline='middle';
@@ -1596,8 +1606,8 @@ function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTe
   const backMaterial=new THREE.MeshBasicMaterial({map:backTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
   ownedMaterials.add(frontMaterial);ownedMaterials.add(backMaterial);
   const geometry=new THREE.PlaneGeometry(.32,.39);ownedGeometries.add(geometry);
-  const front=new THREE.Mesh(geometry,frontMaterial);front.position.set(0,.02,.345);
-  const back=new THREE.Mesh(geometry,backMaterial);back.position.set(0,.02,-.345);back.rotation.y=Math.PI;
+  const front=new THREE.Mesh(geometry,frontMaterial);front.position.set(0,.02,.265);
+  const back=new THREE.Mesh(geometry,backMaterial);back.position.set(0,.02,-.265);back.rotation.y=Math.PI;
   // Surname is already included in the back print.
   const namePlate=new THREE.Group();namePlate.visible=false;
   return {front,back,namePlate};
@@ -1629,12 +1639,12 @@ function makeRiggedPlayer(playerData,isUser) {
   const minY=bounds.min.y;
   const height=Math.max(1,size.y);
   const build={
-    compact:[.94,.99,.96],lean:[.95,1.02,.95],athletic:[1,1,1],
-    power:[1.05,1.03,1.02],stocky:[1.08,1,1.07],
-    'stocky-power':[1.1,1.04,1.08],'giant-power':[1.08,1.12,1.07],
-    'giant-stocky':[1.12,1.1,1.1],'long-lean':[.95,1.12,.96],
-    'long-athletic':[1.01,1.1,1],'long-power':[1.06,1.12,1.04],
-    'ultra-tall-lean':[.92,1.2,.94]
+    compact:[.95,.99,.95],lean:[.92,1.04,.92],athletic:[1,1,1],
+    power:[1.08,1.03,1.04],stocky:[1.12,1,1.1],
+    'stocky-power':[1.15,1.03,1.12],'giant-power':[1.14,1.12,1.12],
+    'giant-stocky':[1.18,1.1,1.16],'long-lean':[.93,1.14,.93],
+    'long-athletic':[1,1.12,1],'long-power':[1.1,1.12,1.07],
+    'ultra-tall-lean':[.91,1.2,.92]
   }[look.build]||[1,1,1];
   const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
   rig.scale.set(build[0],build[1]*playerHeight,build[2]);
@@ -1689,24 +1699,10 @@ function makeRiggedPlayer(playerData,isUser) {
     new THREE.Vector3(0,.17,.15),new THREE.Vector3(.075,.215,.095),new THREE.Vector3(.105,.265,.018)
   ]);
   addOwnedMesh(jerseyGroup,new THREE.TubeGeometry(necklineCurve,24,.011,6,false),accentMat,ownedGeometries,ownedMaterials);
-  const chestBadge=addOwnedMesh(jerseyGroup,new THREE.CircleGeometry(.038,6),accentMat,ownedGeometries,ownedMaterials);
-  chestBadge.position.set(.16,.125,.216);
-  const chestBadgeCore=addOwnedMesh(jerseyGroup,new THREE.CircleGeometry(.015,6),trimMat,ownedGeometries,ownedMaterials);
-  chestBadgeCore.position.set(.16,.125,.219);
-  const chestBar=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.075,.012,.01),trimMat,ownedGeometries,ownedMaterials);
-  chestBar.position.set(-.145,.17,.226);
-  const shoulderYoke=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.285,.034,.018),accentMat,ownedGeometries,ownedMaterials);
+  const shoulderYoke=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.285,.026,.014),accentMat,ownedGeometries,ownedMaterials);
   shoulderYoke.position.set(0,.235,.218);
-  const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.29,.009,.02),trimMat,ownedGeometries,ownedMaterials);
-  shoulderYokeEdge.position.set(0,.211,.221);
-  const chestChevronCurve=new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-.205,.055,.19),new THREE.Vector3(-.115,.012,.231),
-    new THREE.Vector3(0,-.015,.246),new THREE.Vector3(.115,.012,.231),
-    new THREE.Vector3(.205,.055,.19)
-  ]);
-  addOwnedMesh(jerseyGroup,new THREE.TubeGeometry(chestChevronCurve,28,.009,6,false),trimMat,ownedGeometries,ownedMaterials);
-  const chestPatchRing=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.042,.006,6,20),trimMat,ownedGeometries,ownedMaterials);
-  chestPatchRing.position.set(.16,.125,.224);
+  const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.29,.007,.016),trimMat,ownedGeometries,ownedMaterials);
+  shoulderYokeEdge.position.set(0,.212,.221);
   const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures);
   jerseyMarks.front.scale.set(1,1,1);
   jerseyMarks.front.position.set(0,.005,.247);
@@ -1744,62 +1740,108 @@ function makeRiggedPlayer(playerData,isUser) {
   const hairMat=new THREE.MeshStandardMaterial({color:hairColor,roughness:.94});
   ownedMaterials.add(hairMat);
   if(headBone){
+    const face=look.faceProfile||{width:1,height:1,depth:1,jaw:1,eyeSpacing:1,browWidth:1,browTilt:0,noseWidth:1};
+    // Scale the head bone once so the skin, hair and added facial details stay aligned.
+    headBone.scale.multiply(new THREE.Vector3(face.width||1,face.height||1,face.depth||1));
+    headBone.updateMatrix();
     const hairStyle=look.hair||'short-fade';
     if(hairStyle!=='bald'){
-      const cap=addOwnedMesh(headBone,new THREE.SphereGeometry(.12,16,12,0,Math.PI*2,0,Math.PI*.58),hairMat,ownedGeometries,ownedMaterials);
-      cap.position.set(0,.075,0);
-      if(['high-curl','colored-curl','curly-top','short-twist'].includes(hairStyle)){
-        const count=hairStyle==='high-curl'?15:hairStyle==='curly-top'?13:hairStyle==='short-twist'?11:9;
-        for(let i=0;i<count;i++){
-          const a=i/count*Math.PI*2;
-          const radius=hairStyle==='high-curl'?.096:.085;
-          const curl=addOwnedMesh(headBone,new THREE.SphereGeometry(hairStyle==='short-twist'?.022:.025,8,6),hairMat,ownedGeometries,ownedMaterials);
-          curl.position.set(Math.cos(a)*radius,.12+(i%3)*.008,Math.sin(a)*.065);
+      const capRadius=hairStyle==='close'?.112:.12;
+      const cap=addOwnedMesh(headBone,new THREE.SphereGeometry(capRadius,18,12,0,Math.PI*2,0,Math.PI*.58),hairMat,ownedGeometries,ownedMaterials);
+      cap.position.set(0,hairStyle==='close'?.058:.072,0);
+      cap.scale.set(1.02,hairStyle==='close'?.72:.88,1);
+      if(hairStyle==='short-fade'){
+        for(const side of [-1,1]){
+          const fade=addOwnedMesh(headBone,new THREE.SphereGeometry(.038,10,7),hairMat,ownedGeometries,ownedMaterials);
+          fade.scale.set(.72,.46,.9);fade.position.set(side*.105,.015,.005);
+        }
+      }
+      if(['short-curl','curly-top','short-twist','high-curl','colored-curl'].includes(hairStyle)){
+        const high=hairStyle==='high-curl',colored=hairStyle==='colored-curl';
+        const columns=high?5:4,rows=high?3:2;
+        for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+          if(hairStyle==='curly-top'&&Math.abs(col-(columns-1)/2)>1)continue;
+          const x=(col-(columns-1)/2)*(high?.047:.045);
+          const z=(row-(rows-1)/2)*(high?.052:.05)+.002;
+          const y=high?.12+(1-Math.abs(x)/.13)*.015:.115+(1-Math.abs(x)/.1)*.012;
+          if(hairStyle==='short-twist'){
+            const twist=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.012,.052,3,6),hairMat,ownedGeometries,ownedMaterials);
+            twist.position.set(x,y,z);twist.rotation.z=((row+col)%2?-.16:.16);
+          }else{
+            const radius=high?.026:colored?.024:.022;
+            const curl=addOwnedMesh(headBone,new THREE.SphereGeometry(radius,9,7),hairMat,ownedGeometries,ownedMaterials);
+            curl.position.set(x,y+(colored?.008:0),z);
+          }
+        }
+        if(high){
+          const crown=addOwnedMesh(headBone,new THREE.SphereGeometry(.052,12,9),hairMat,ownedGeometries,ownedMaterials);
+          crown.scale.set(1.05,.8,1);crown.position.set(0,.145,-.005);
         }
       }else if(hairStyle==='long-wave'){
         for(const side of [-1,1]){
-          const tail=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.034,.16,4,7),hairMat,ownedGeometries,ownedMaterials);
-          tail.position.set(side*.09,-.065,-.018);
-          tail.rotation.z=side*.12;
+          const upperWave=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.026,.115,4,7),hairMat,ownedGeometries,ownedMaterials);
+          upperWave.position.set(side*.105,-.012,-.045);upperWave.rotation.z=side*.18;
+          const lowerWave=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.022,.09,4,7),hairMat,ownedGeometries,ownedMaterials);
+          lowerWave.position.set(side*.12,-.085,-.065);lowerWave.rotation.z=side*.22;
         }
       }else if(hairStyle==='short-braid'){
-        for(let row=0;row<3;row++)for(let col=0;col<3;col++){
-          const braid=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.014,.075,3,5),hairMat,ownedGeometries,ownedMaterials);
-          braid.position.set(-.075+col*.075,.055,-.03-row*.025);
+        for(let row=0;row<3;row++)for(let col=0;col<4;col++){
+          const braid=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.012,.072,3,6),hairMat,ownedGeometries,ownedMaterials);
+          braid.position.set(-.067+col*.045,.065,-.045+row*.045);
+          braid.rotation.z=(col%2===0?-.12:.12);
+        }
+        for(const side of [-1,1]){
+          const templeBraid=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.012,.09,3,6),hairMat,ownedGeometries,ownedMaterials);
+          templeBraid.position.set(side*.105,-.025,-.055);templeBraid.rotation.z=side*.16;
         }
       }else if(hairStyle==='short-blond'||hairStyle==='short-brown'){
-        const fringe=addOwnedMesh(headBone,new THREE.SphereGeometry(.075,10,7),hairMat,ownedGeometries,ownedMaterials);
-        fringe.scale.set(1,.35,.65);fringe.position.set(0,.105,.07);
+        const fringe=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.024,.065,4,7),hairMat,ownedGeometries,ownedMaterials);
+        fringe.position.set(0,.035,.105);fringe.rotation.z=-.06;
+        const sideFringe=addOwnedMesh(headBone,new THREE.SphereGeometry(.036,9,7),hairMat,ownedGeometries,ownedMaterials);
+        sideFringe.scale.set(.75,.55,.65);sideFringe.position.set(.075,.045,.075);
       }
     }
     if(look.beard&&look.beard!=='none'){
-      const beardRadius=look.beard==='long'?.105:look.beard==='full'?.095:look.beard==='goatee'?.072:.082;
-      const beard=addOwnedMesh(headBone,new THREE.SphereGeometry(beardRadius,12,8),hairMat,ownedGeometries,ownedMaterials);
-      beard.scale.set(1,look.beard==='long'?.9:look.beard==='full'?.68:.42,.68);
-      beard.position.set(0,look.beard==='long'?-.075:-.065,.075);
+      const beardShape=look.beard;
+      const beardRadius=beardShape==='long'?.095:beardShape==='full'?.09:beardShape==='goatee'?.064:.077;
+      const beard=addOwnedMesh(headBone,new THREE.SphereGeometry(beardRadius,14,10),hairMat,ownedGeometries,ownedMaterials);
+      beard.scale.set(face.jaw||1,beardShape==='long'?.92:beardShape==='full'?.66:beardShape==='goatee'?.66:.34,.68);
+      beard.position.set(0,beardShape==='long'?-.075:beardShape==='goatee'?-.069:-.063,.078);
+      if(beardShape==='full'||beardShape==='long'){
+        for(const side of [-1,1]){
+          const jawPanel=addOwnedMesh(headBone,new THREE.SphereGeometry(.052,10,8),hairMat,ownedGeometries,ownedMaterials);
+          jawPanel.scale.set(.8,.72,.68);jawPanel.position.set(side*.064,-.033,.045);
+        }
+      }
+      if(beardShape!=='stubble'){
+        for(const side of [-1,1]){
+          const moustache=addOwnedMesh(headBone,new THREE.SphereGeometry(.039,10,7),hairMat,ownedGeometries,ownedMaterials);
+          moustache.scale.set(1,.36,.42);moustache.position.set(side*.026,-.032,.116);
+        }
+      }
     }
     const faceSkin=new THREE.MeshStandardMaterial({color:look.skin,roughness:.84});
     const faceDark=new THREE.MeshStandardMaterial({color:0x211915,roughness:.9});
     const faceWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.42});
     ownedMaterials.add(faceSkin);ownedMaterials.add(faceDark);ownedMaterials.add(faceWhite);
-    const eyeY=.021,eyeZ=.117;
+    const eyeY=.021,eyeZ=.117,eyeX=.047*(face.eyeSpacing||1);
     for(const side of [-1,1]){
       const ear=addOwnedMesh(headBone,new THREE.SphereGeometry(.027,10,8),faceSkin,ownedGeometries,ownedMaterials);
       ear.position.set(side*.112,-.005,.005);
       const eye=addOwnedMesh(headBone,new THREE.SphereGeometry(.018,10,8),faceWhite,ownedGeometries,ownedMaterials);
-      eye.position.set(side*.047,eyeY,eyeZ);
+      eye.position.set(side*eyeX,eyeY,eyeZ);
       const pupil=addOwnedMesh(headBone,new THREE.SphereGeometry(.009,8,6),faceDark,ownedGeometries,ownedMaterials);
-      pupil.position.set(side*.047,eyeY,eyeZ+.011);
-      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.052,.012,.015),hairMat,ownedGeometries,ownedMaterials);
-      brow.position.set(side*.047,.046,.105);
-      brow.rotation.z=side*.055;
+      pupil.position.set(side*eyeX,eyeY,eyeZ+.011);
+      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.052*(face.browWidth||1),.012,.015),hairMat,ownedGeometries,ownedMaterials);
+      brow.position.set(side*eyeX,.046,.105);
+      brow.rotation.z=side*(face.browTilt||0)+side*.018;
     }
-    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.02,10,8),faceSkin,ownedGeometries,ownedMaterials);
+    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.02*(face.noseWidth||1),10,8),faceSkin,ownedGeometries,ownedMaterials);
     nose.scale.set(.72,1,.86);nose.position.set(0,-.024,.132);
     const mouth=addOwnedMesh(headBone,new THREE.BoxGeometry(.046,.006,.008),faceDark,ownedGeometries,ownedMaterials);
     mouth.position.set(0,-.059,.119);
     if(look.unibrow){
-      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.102,.012,.014),hairMat,ownedGeometries,ownedMaterials);
+      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.102,.012,.015),hairMat,ownedGeometries,ownedMaterials);
       brow.position.set(0,.047,.105);
     }
     if(look.headband){
