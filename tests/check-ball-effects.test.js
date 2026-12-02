@@ -229,7 +229,8 @@ test('blocks use a narrow ball reach and produce a rebound only in 3v3',()=>{
   const cpuStart=source.indexOf("if(game.ballState==='flight'&&game.clock-game.releaseAt<.28&&!game.autoBlockAttempted)");
   const cpuEnd=source.indexOf('\n  const defensePace',cpuStart);
   const cpuBlock=source.slice(cpuStart,cpuEnd);
-  assert.ok(cpuBlock.includes('isBlockInRange(projectedBlocker,ball.position)'));
+  assert.ok(cpuBlock.includes('findBestBlocker(defenders,shooter,ball.position,game.clock,1.65)'));
+  assert.ok(cpuBlock.includes('const blocker=candidate?.player'));
   assert.ok(cpuBlock.includes("const defenders=defendingTeam==='cpu'"));
   assert.ok(cpuBlock.includes('userTeam.filter(player=>player!==user)'));
   assert.ok(cpuBlock.includes('game.autoBlockAttempted=true'));
