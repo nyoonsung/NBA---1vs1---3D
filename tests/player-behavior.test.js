@@ -266,7 +266,7 @@ test('3v3 bigs move through screen, roll and short-roll positions toward either 
 test('3v3 guards space opposite corners while wings can cut to the rim',()=>{
   const handler={x:2,z:0};
   const weak=calculateOffBallSupportTarget('SG',handler,-1,.5,0);
-  const cut=calculateOffBallSupportTarget('SF',handler,-1,.5,1);
+  const cut=calculateOffBallSupportTarget('SF',handler,-1,3.8,1);
   const strong=calculateOffBallSupportTarget('SF',handler,-1,3,1);
   const outlet=calculateOffBallSupportTarget('PG',handler,-1,1,2);
   assert.equal(weak.role,'weak-corner');
