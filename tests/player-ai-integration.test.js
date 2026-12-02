@@ -105,7 +105,9 @@ test('player spacing resolves body overlap after team AI and before skeletal ani
   const end=source.indexOf('function pauseGame()',start);
   const frame=source.slice(start,end);
   assert.ok(source.includes('function resolvePlayerSpacing()'));
-  assert.ok(source.includes('calculatePlayerSeparation(a,b,minDistance)'));
+  assert.ok(!source.includes('calculatePlayerSeparation(a,b,minDistance)'));
+  assert.ok(source.includes('const distanceSquared=dx*dx+dz*dz'));
+  assert.ok(!source.includes('const separation=calculatePlayerSeparation(a,b,minDistance)'));
   assert.ok(frame.indexOf("runFrameStage('player-spacing',resolvePlayerSpacing)")<
             frame.indexOf("for(const player of matchPlayers)"));
 });
@@ -210,4 +212,26 @@ test('3v3 defensive AI keeps each off-ball matchup until a clear switch advantag
   assert.ok(defense.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
   assert.ok(behavior.includes('export function chooseDefensiveMark('));
   assert.ok(source.includes('player.defensiveMarkId=null'));
+});
+
+test('CPU 3v3 pass selection scans teammates without per-frame filter/map/sort allocations',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf("}else if(cpuHasBall){",source.indexOf('function cpuThink(dt)'));
+  const end=source.indexOf("  }else if(game.ballState==='flight'",start);
+  const offense=source.slice(start,end);
+  assert.ok(offense.includes('let bestPassPlayer=null,bestPassScore=-Infinity'));
+  assert.ok(offense.includes('for(const teammate of cpuTeam)'));
+  assert.ok(offense.includes('scoreCpuPassTarget(teammate,defenders'));
+  assert.ok(!offense.includes('.filter('));
+  assert.ok(!offense.includes('.map('));
+  assert.ok(!offense.includes('.sort('));
+});
+test('player spacing hot loop uses scalar contact math and no per-pair separation objects',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function resolvePlayerSpacing()');
+  const end=source.indexOf('function updateTeamAI(dt)',start);
+  const spacing=source.slice(start,end);
+  assert.ok(spacing.includes('const distanceSquared=dx*dx+dz*dz'));
+  assert.ok(spacing.includes('const overlap=minDistance-distance'));
+  assert.ok(!spacing.includes('calculatePlayerSeparation'));
 });
