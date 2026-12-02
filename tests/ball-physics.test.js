@@ -177,7 +177,8 @@ test('rigged player uniform has fabric, trim, split shorts and detailed sneakers
   const fs=await import('node:fs');
   const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('createUniformFabricTexture'));
-  assert.ok(source.includes('chestBadgeCore'));
+  assert.ok(source.includes('ctx.fillText(team.abbr,256,112,440)'));
+  assert.ok(source.includes('ctx.strokeText(number,256,314,360)'));
   assert.ok(source.includes('hemRing'));
   assert.ok(source.includes('laceBar'));
   assert.ok(source.includes('wristBand'));

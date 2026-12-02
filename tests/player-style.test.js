@@ -53,7 +53,8 @@ test('every roster player receives a distinct, valid face-shape profile',()=>{
     assert.ok(['oval','angular','round','square','long','broad'].includes(face.shape),name);
     for(const key of ['width','height','depth','jaw','eyeSpacing','browWidth','browTilt','noseWidth']){
       assert.ok(Number.isFinite(face[key]),name+' '+key);
-      assert.ok(face[key]>.8&&face[key]<1.2,name+' '+key+' should stay in safe proportions');
+      if(key==='browTilt')assert.ok(Math.abs(face[key])<.08,name+' eyebrow angle should stay subtle');
+      else assert.ok(face[key]>.8&&face[key]<1.2,name+' '+key+' should stay in safe proportions');
     }
     shapes.add(face.shape);
   }

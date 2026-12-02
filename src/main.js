@@ -1705,9 +1705,9 @@ function makeRiggedPlayer(playerData,isUser) {
   shoulderYokeEdge.position.set(0,.212,.221);
   const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures);
   jerseyMarks.front.scale.set(1,1,1);
-  jerseyMarks.front.position.set(0,.005,.247);
+  jerseyMarks.front.position.set(0,.005,.265);
   jerseyMarks.back.scale.set(1,1,1);
-  jerseyMarks.back.position.set(0,.005,-.247);
+  jerseyMarks.back.position.set(0,.005,-.265);
   jerseyMarks.namePlate.scale.set(.86,.9,1);
   jerseyMarks.namePlate.position.set(0,.205,-.247);
   jerseyGroup.add(jerseyMarks.front,jerseyMarks.back,jerseyMarks.namePlate);
@@ -1883,6 +1883,10 @@ function makeRiggedPlayer(playerData,isUser) {
     }
     const soleAccent=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.19,.012,.22),shoeAccent,ownedGeometries,ownedMaterials);
     soleAccent.position.set(0,-.001,.055);
+    const midsoleBand=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.224,.014,.29),shoeAccent,ownedGeometries,ownedMaterials);
+    midsoleBand.position.set(0,-.014,.055);
+    const heelTab=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.078,.042,.018),shoeAccent,ownedGeometries,ownedMaterials);
+    heelTab.position.set(0,.079,-.105);
   }
   const wristSides=look.wristbands==='both'?['l','r']:look.wristbands==='left'?['l']:look.wristbands==='right'?['r']:[];
   for(const side of wristSides){

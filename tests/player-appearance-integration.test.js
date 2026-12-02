@@ -70,5 +70,6 @@ test('rigged uniform set is lifted together and uses a clean front jersey mark',
   assert.ok(source.includes('waistY-.20+uniformLift'));
   assert.ok(source.includes('torso.position.set(0,1.34,0)'));
   assert.ok(source.includes('ctx.fillText(team.abbr,256,112,440)'));
-  assert.ok(source.includes('front.position.set(0,.005,.247)'));
+  assert.ok(source.includes('front.position.set(0,.005,.265)'));
+  assert.ok(source.includes('back.position.set(0,.005,-.265)'));
 });
