@@ -184,3 +184,12 @@ test('special dribble keeps its short, explosive duration with a controlled half
   const start=evaluateMovementArc(0,0,move.dx,move.dz,0,0,0,move.duration);
   assert.ok(Math.hypot(start.vx,start.vz)>move.distance/move.duration*1.7);
 });
+
+
+test('run animation caps excessive rear leg swing and reverses knee flex away from the toe-forward pose',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('const stride=.78*intensity,arms=1.22*intensity'));
+  assert.ok(source.includes('const kneeL=clamp(Math.abs(pose.calfL)*stride*.48,0,22)'));
+  assert.ok(source.includes("setRigBone('calf_l',-kneeL)"));
+  assert.ok(source.includes("player.kneeL.rotation.x=rad(-kneeL)"));
+});

@@ -190,10 +190,10 @@ export function evaluateDribblePose(phase,hand=1,moving=true,special=false) {
     spine:special?-23:moving?-19:-16,
     spineZ:side*(special?7:5)+Math.sin(phase*.5)*2.5,
     pelvis:(special?20:moving?17:14)+down*6,
-    thighL:(special?32:moving?28:24)+down*6,
-    thighR:(special?30:moving?26:22)+down*6,
-    calfL:(special?44:moving?40:36)+down*7,
-    calfR:(special?42:moving?38:34)+down*7
+    thighL:(special?22:moving?18:15)+down*4,
+    thighR:(special?21:moving?17:14)+down*4,
+    calfL:-(special?25:moving?21:16)-down*4,
+    calfR:-(special?24:moving?20:15)-down*4
   };
 }
 

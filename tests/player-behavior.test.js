@@ -187,3 +187,13 @@ test('block only succeeds when the ball is within a defender reach and height wi
   assert.equal(isBlockInRange(defender,{x:.7,y:4.2,z:0}),false);
   assert.equal(isBlockInRange(defender,{x:0,y:1.2,z:1.34}),false);
 });
+
+
+test('dribble stance keeps hip flex moderate and bends knees in the natural recovery direction',()=>{
+  for(const special of [false,true]){
+    const pose=evaluateDribblePose(0,1,true,special);
+    assert.ok(pose.thighL<=24&&pose.thighR<=24);
+    assert.ok(pose.calfL<0&&pose.calfR<0);
+    assert.ok(Math.abs(pose.calfL)<=29&&Math.abs(pose.calfR)<=28);
+  }
+});

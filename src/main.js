@@ -1149,7 +1149,7 @@ function makeProceduralPlayer(playerData, isUser) {
 
   const torso=new THREE.Group();
   torso.name='torso';
-  torso.position.set(0,1.42,0);
+  torso.position.set(0,1.34,0);
   group.add(torso);
   const torsoShell=new THREE.Mesh(new THREE.CapsuleGeometry(.345,.54,8,18),jersey);
   torsoShell.scale.set(1,.98,.82);
@@ -1640,8 +1640,9 @@ function makeRiggedPlayer(playerData,isUser) {
   const palette=getPlayerUniformPalette(look,isUser,playerData.position,jerseyColors);
   const jerseyColor=palette.jerseyColor;
   const trimColor=palette.trimColor;
+  const uniformLift=height*.11;
   const jerseyGroup=new THREE.Group();jerseyGroup.name='Jersey_'+playerData.id;
-  rig.add(jerseyGroup);jerseyGroup.position.set(0,chestY-height*.09,0);rig.updateMatrixWorld(true);
+  rig.add(jerseyGroup);jerseyGroup.position.set(0,chestY-height*.09+uniformLift,0);rig.updateMatrixWorld(true);
   // Jersey and shorts share the pelvis anchor so torso motion cannot pull the waistband apart.
   if(pelvisBone)pelvisBone.attach(jerseyGroup);
   else if(torsoBone)torsoBone.attach(jerseyGroup);
@@ -1709,7 +1710,7 @@ function makeRiggedPlayer(playerData,isUser) {
   jerseyGroup.add(jerseyMarks.front,jerseyMarks.back,jerseyMarks.namePlate);
 
   const shortsGroup=new THREE.Group();shortsGroup.name='Shorts_'+playerData.id;
-  rig.add(shortsGroup);shortsGroup.position.set(0,waistY-.20,0);rig.updateMatrixWorld(true);
+  rig.add(shortsGroup);shortsGroup.position.set(0,waistY-.20+uniformLift,0);rig.updateMatrixWorld(true);
   if(pelvisBone)pelvisBone.attach(shortsGroup);
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
@@ -3000,12 +3001,12 @@ function applyBallHandlingPose(player,time,moving,special=false) {
   const phase=(time*(Math.PI*2/.56))%(Math.PI*2);
   const pose=evaluateDribblePose(phase,side,moving,special);
   if(special){
-    // Keep the crossover/spin animation's arm and torso twist while lowering the base.
+    // Keep the upper-body move while limiting hip swing and bending the knees naturally backward.
     applyPoseJoint(player,'pelvis',null,pose.pelvis);
-    applyPoseJoint(player,'thigh_l','legL',pose.thighL);
-    applyPoseJoint(player,'thigh_r','legR',pose.thighR);
-    applyPoseJoint(player,'calf_l','kneeL',pose.calfL);
-    applyPoseJoint(player,'calf_r','kneeR',pose.calfR);
+    applyPoseJoint(player,'thigh_l','legL',clamp(pose.thighL*.78,-24,24));
+    applyPoseJoint(player,'thigh_r','legR',clamp(pose.thighR*.78,-24,24));
+    applyPoseJoint(player,'calf_l','kneeL',-clamp(Math.abs(pose.calfL)*.72,0,22));
+    applyPoseJoint(player,'calf_r','kneeR',-clamp(Math.abs(pose.calfR)*.72,0,22));
     return;
   }
   applyPlayerPose(player,pose);
@@ -3018,7 +3019,11 @@ function applyPlayerRunStyle(player,time,isBallHandler=false) {
   const speed=Math.hypot(player.vx||0,player.vz||0);
   const intensity=clamp(.78+speed/(PLAYER_SPRINT_SPEED*2.4),.78,1.18);
   const pose=evaluateRunPose(profile,time*profile.cadence,player.isSprinting);
-  const stride=1.2*intensity,arms=1.16*intensity;
+  const stride=.78*intensity,arms=1.22*intensity;
+  const hipL=clamp(pose.thighL*stride,-32,32);
+  const hipR=clamp(pose.thighR*stride,-32,32);
+  const kneeL=clamp(Math.abs(pose.calfL)*stride*.48,0,22);
+  const kneeR=clamp(Math.abs(pose.calfR)*stride*.48,0,22);
   const setRigBone=(name,x=0,y=0,z=0)=>{
     const bone=player.dribbleBones?.[name];
     const rest=player.dribbleRest?.[name];
@@ -3028,12 +3033,12 @@ function applyPlayerRunStyle(player,time,isBallHandler=false) {
     bone.quaternion.copy(rest).multiply(runPoseDelta);
   };
   if(player.isRigged){
-    setRigBone('thigh_l',pose.thighL*stride);
-    setRigBone('thigh_r',pose.thighR*stride);
-    setRigBone('calf_l',pose.calfL*stride);
-    setRigBone('calf_r',pose.calfR*stride);
-    setRigBone('foot_l',-pose.calfL*.22*stride);
-    setRigBone('foot_r',-pose.calfR*.22*stride);
+    setRigBone('thigh_l',hipL);
+    setRigBone('thigh_r',hipR);
+    setRigBone('calf_l',-kneeL);
+    setRigBone('calf_r',-kneeR);
+    setRigBone('foot_l',kneeL*.34);
+    setRigBone('foot_r',kneeR*.34);
     if(!isBallHandler){
       setRigBone('upperarm_l',pose.upperarmL*arms,0,-profile.armSwing*.1);
       setRigBone('upperarm_r',pose.upperarmR*arms,0,profile.armSwing*.1);
@@ -3046,10 +3051,10 @@ function applyPlayerRunStyle(player,time,isBallHandler=false) {
     return;
   }
   const rad=THREE.MathUtils.degToRad;
-  if(player.legL)player.legL.rotation.x=rad(pose.thighL*stride);
-  if(player.legR)player.legR.rotation.x=rad(pose.thighR*stride);
-  if(player.kneeL)player.kneeL.rotation.x=rad(pose.calfL*stride);
-  if(player.kneeR)player.kneeR.rotation.x=rad(pose.calfR*stride);
+  if(player.legL)player.legL.rotation.x=rad(hipL);
+  if(player.legR)player.legR.rotation.x=rad(hipR);
+  if(player.kneeL)player.kneeL.rotation.x=rad(-kneeL);
+  if(player.kneeR)player.kneeR.rotation.x=rad(-kneeR);
   if(!isBallHandler){
     if(player.armL)player.armL.rotation.x=rad(pose.upperarmL*arms);
     if(player.armR)player.armR.rotation.x=rad(pose.upperarmR*arms);

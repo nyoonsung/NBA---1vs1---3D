@@ -60,3 +60,12 @@ test('rigged players no longer receive unnecessary self-shadow calculations', as
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('object.castShadow=true;object.receiveShadow=false;'));
 });
+
+
+test('rigged uniform set is lifted together to cover the shoulder line',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('const uniformLift=height*.11'));
+  assert.ok(source.includes('chestY-height*.09+uniformLift'));
+  assert.ok(source.includes('waistY-.20+uniformLift'));
+  assert.ok(source.includes('torso.position.set(0,1.34,0)'));
+});
