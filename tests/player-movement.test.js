@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc } from '../src/player-movement.js';
+import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile } from '../src/player-movement.js';
 
 const moves = ['cross','legs','behind','spin','inout','reverse'];
 
@@ -201,4 +201,15 @@ test('run animation caps excessive rear leg swing and reverses knee flex away fr
   assert.ok(source.includes('const kneeL=clamp(Math.abs(pose.calfL)*stride*.48,0,22)'));
   assert.ok(source.includes("setRigBone('calf_l',-kneeL)"));
   assert.ok(source.includes("player.kneeL.rotation.x=rad(-kneeL)"));
+});
+
+test('drive stat increases first-step burst speed and gives a slightly longer controlled window', () => {
+  const low=calculateDriveBurstProfile(45);
+  const average=calculateDriveBurstProfile(80);
+  const elite=calculateDriveBurstProfile(110);
+  assert.ok(low.speedScale<average.speedScale&&average.speedScale<elite.speedScale);
+  assert.ok(low.duration<average.duration&&average.duration<elite.duration);
+  assert.ok(low.speedScale>=.92&&elite.speedScale<=1.12);
+  assert.ok(low.duration>=.25&&elite.duration<=.35);
+  assert.throws(()=>calculateDriveBurstProfile(NaN),TypeError);
 });

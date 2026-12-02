@@ -46,7 +46,7 @@ test('shot camera zoom transitions toward the hoop and baseline camera is closer
   const start=source.indexOf('function updateCamera(dt)');
   const end=source.indexOf('\nlet lastFrame',start);
   const camera=source.slice(start,end);
-  assert.ok(camera.includes('const zoomTarget=ballInAir?1.12:closeFinish?1.28:activeDribble?.24:0'));
+  assert.ok(camera.includes('const zoomTarget=ballInAir?1.12:closeFinish?1.28:activeDribble?.42:activeDrive?.58:ballInPass?.16:0'));
   assert.ok(camera.includes('const activeDribble=game.started&&user.dribbleMove'));
   assert.ok(camera.includes('game.cameraZoom=lerp'));
   assert.ok(camera.includes('wideMode?14.35:12.15'));
@@ -73,7 +73,7 @@ test('rim net strands deform over time using reusable typed arrays and the rim k
   assert.ok(courtEffects.includes('p[8]='));
   assert.ok(!courtEffects.includes('attr.array.set([...p1,...p2,...p3])'));
   assert.ok(source.includes('activeRim.rotation.z=Math.sin(game.netAge*20)*game.rimPulse*.035'));
-  assert.ok(source.includes('game.netPulse=Math.max(game.netPulse,1.45)'));
+  assert.ok(source.includes('game.netPulse=Math.max(game.netPulse,posterFinish?3.25:greenRelease?3.0:2.75)'));
 });
 
 test('court effects continue updating even when game simulation is paused', () => {
@@ -89,7 +89,7 @@ test('shot framing uses a stronger zoom, tighter ball tracking and impact shake'
   const start=source.indexOf('function updateCamera(dt)');
   const end=source.indexOf('\nfunction updateFrame',start);
   const camera=source.slice(start,end);
-  assert.ok(camera.includes('const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:activeDribble?.12:0'));
+  assert.ok(camera.includes('const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:activeDribble?.19:activeDrive?.22:ballInPass?.08:0'));
   assert.ok(camera.includes('camera.updateProjectionMatrix()'));
   assert.ok(camera.includes('camera.position.x+=Math.sin(game.elapsed*48)*shake'));
   assert.ok(source.includes('updateBallTrail(dt)'));
@@ -98,7 +98,7 @@ test('shot framing uses a stronger zoom, tighter ball tracking and impact shake'
 test('score impacts create a reusable expanding hoop shockwave and stronger net response', () => {
   assert.ok(source.includes('const scoreRing = new THREE.Mesh'));
   assert.ok(source.includes('scoreRing.scale.setScalar(.28+eased*2.7)'));
-  assert.ok(source.includes('game.netPulse=Math.max(game.netPulse,2.75)'));
+  assert.ok(source.includes('game.netPulse=Math.max(game.netPulse,posterFinish?3.25:greenRelease?3.0:2.75)'));
   assert.ok(source.includes('game.cameraShake=Math.max(game.cameraShake'));
   assert.ok(source.includes('const SCORE_PARTICLE_COUNT=48'));
   assert.ok(css.includes('@keyframes scoreHalo'));
@@ -230,4 +230,37 @@ test('blocks use a narrow ball reach and produce a rebound only in 3v3',()=>{
   const cpuEnd=source.indexOf('\n  const defensePace',cpuStart);
   const cpuBlock=source.slice(cpuStart,cpuEnd);
   assert.ok(cpuBlock.includes('isBlockInRange(projectedCpu,ball.position)'));
+});
+
+test('CPU dunks retain their finish type so poster score feedback is shown for either team',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const cpuShot=source.slice(source.indexOf('function launchCpuShot('),source.indexOf('function cpuThink(',source.indexOf('function launchCpuShot(')));
+  assert.ok(cpuShot.includes('game.shotType=type'));
+  assert.ok(!cpuShot.includes("game.shotType='cpu'"));
+  assert.ok(source.includes("const posterFinish=game.shotType==='dunk'"));
+});
+test('action feedback uses pooled particles and a reusable footwork shock ring',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('const ACTION_PARTICLE_COUNT=22'));
+  assert.ok(source.includes('function triggerActionBurst(kind,player)'));
+  assert.ok(source.includes('function updateActionBurst(dt)'));
+  assert.ok(source.includes("triggerActionBurst('drive',user)"));
+  assert.ok(source.includes("triggerActionBurst('ankle',cpu)"));
+  assert.ok(source.includes("triggerActionBurst('block',blocker)"));
+  assert.ok(source.includes("runFrameStage('action-burst',()=>updateActionBurst(dt))"));
+});
+test('green releases receive distinct ball-trail and cinematic feedback',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes("showToast('PERFECT RELEASE','#9cf0c6')"));
+  assert.ok(source.includes('const trailColor=game.shotType===\'dunk\'?0xffa261:greenRelease?0x9cf0c6'));
+  assert.ok(source.includes("const headline=posterFinish?'POSTER!':greenRelease?'GREEN!'"));
+});
+test('camera reframes close drives without disturbing the wider three-on-three baseline',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateCamera(dt)');
+  const end=source.indexOf('function clearGameplayInput()',start);
+  const camera=source.slice(start,end);
+  assert.ok(camera.includes("const activeDrive=game.started&&user.action==='drive'"));
+  assert.ok(camera.includes('activeDrive?'));
+  assert.ok(camera.includes('wideMode?13.65:11.65'));
 });

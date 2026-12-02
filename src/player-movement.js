@@ -37,6 +37,18 @@ export function calculateSpecialDribbleMove(name, hand, direction, yaw, handle) 
   return { dx, dz, duration: move.duration * SPECIAL_DRIBBLE_DURATION_SCALE, distance: Math.hypot(dx, dz) };
 }
 
+/** Convert a player's drive attribute into a readable, balanced first-step burst. */
+export function calculateDriveBurstProfile(driveStat) {
+  if (!Number.isFinite(driveStat)) {
+    throw new TypeError('Drive stat must be a finite number');
+  }
+  const drive = clamp(driveStat, 35, 120);
+  const normalized = (drive - 35) / 85;
+  return {
+    speedScale: 0.92 + normalized * 0.20,
+    duration: 0.25 + normalized * 0.10
+  };
+}
 
 /** Resolve WASD, arrows and the mobile stick into one clamped movement vector. */
 export function resolvePlayerMovementInput(keys, mobileMove = {}) {

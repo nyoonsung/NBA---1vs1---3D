@@ -71,3 +71,14 @@ test('ball-handling and finish poses are applied after the skeletal mixer for ev
   const finish=source.indexOf('applyIndividualShotPose(player,player.shotPose.elapsed/player.shotPose.duration,player.shotPose.form,player.shotPose.type)',mixer);
   assert.ok(dribble>mixer&&gather>mixer&&finish>mixer);
 });
+
+test('user pass receiver selection scores openness against every defender in 3v3',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function passBall()');
+  const end=source.indexOf('function applyPassFlight(dt)',start);
+  const pass=source.slice(start,end);
+  assert.ok(pass.includes('const defenders=cpuTeam.length?cpuTeam:[cpu]'));
+  assert.ok(pass.includes('score:scoreCpuPassTarget(player,defenders'));
+  assert.ok(pass.includes('.sort((a,b)=>b.score-a.score)[0]?.player'));
+  assert.ok(pass.includes("triggerActionBurst('pass',user)"));
+});
