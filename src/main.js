@@ -1149,7 +1149,7 @@ function makeProceduralPlayer(playerData, isUser) {
 
   const torso=new THREE.Group();
   torso.name='torso';
-  torso.position.set(0,1.34,0);
+  torso.position.set(0,1.42,0);
   group.add(torso);
   const torsoShell=new THREE.Mesh(new THREE.CapsuleGeometry(.345,.54,8,18),jersey);
   torsoShell.scale.set(1,.98,.82);

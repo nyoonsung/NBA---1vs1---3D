@@ -1,6 +1,6 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
-const SPECIAL_DRIBBLE_DISTANCE_SCALE = 2.1;
+const SPECIAL_DRIBBLE_DISTANCE_SCALE = 1.05;
 const SPECIAL_DRIBBLE_LATERAL_POWER = 1.2;
 const SPECIAL_DRIBBLE_DURATION_SCALE = .82;
 
@@ -14,8 +14,7 @@ const DRIBBLE_MOVES = {
 };
 
 /**
- * Court-space burst distances are deliberately large enough to read clearly
- * from the broadcast camera. The game still clamps each player to court limits.
+ * Special-move burst distance is intentionally restrained for tighter ball control.
  */
 export function calculateSpecialDribbleMove(name, hand, direction, yaw, handle) {
   const move = DRIBBLE_MOVES[name];

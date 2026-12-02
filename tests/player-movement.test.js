@@ -5,10 +5,10 @@ import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementA
 
 const moves = ['cross','legs','behind','spin','inout','reverse'];
 
-test('all special dribbles produce a clearly visible four-metre-plus burst', () => {
+test('all special dribbles use a controlled burst at roughly half the previous distance', () => {
   for (const name of moves) {
     const move = calculateSpecialDribbleMove(name, 1, 0, 0, 82);
-    assert.ok(move.distance >= 4.4, name + ' should cover an expanded 4.4-metre burst');
+    assert.ok(move.distance >= 2.2 && move.distance <= 3.1, name + ' should stay within the reduced burst range');
     assert.ok(move.duration >= .45 && move.duration <= .63);
   }
 });
@@ -177,8 +177,9 @@ test('run animation helper exists, uses athlete-specific motion and layers with 
 });
 
 
-test('special dribble keeps its short, explosive duration and a pronounced first step',()=>{
+test('special dribble keeps its short, explosive duration with a controlled half-length burst',()=>{
   const move=calculateSpecialDribbleMove('cross',1,1,0,90);
+  assert.ok(move.distance>=2.2&&move.distance<=3.1);
   assert.ok(move.duration<.5);
   const start=evaluateMovementArc(0,0,move.dx,move.dz,0,0,0,move.duration);
   assert.ok(Math.hypot(start.vx,start.vz)>move.distance/move.duration*1.7);
