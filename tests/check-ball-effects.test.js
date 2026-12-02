@@ -264,3 +264,13 @@ test('camera reframes close drives without disturbing the wider three-on-three b
   assert.ok(camera.includes('activeDrive?'));
   assert.ok(camera.includes('wideMode?13.65:11.65'));
 });
+
+test('passing ball uses a separate lightweight cyan trail instead of disabling the flight trail',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateBallTrail(dt)');
+  const end=source.indexOf('function triggerActionBurst',start);
+  const trail=source.slice(start,end);
+  assert.ok(trail.includes("game.ballState!=='flight'&&game.ballState!=='pass'"));
+  assert.ok(trail.includes("game.ballState==='pass'?0x83dfff"));
+  assert.ok(trail.includes("game.ballState==='pass'?.48"));
+});
