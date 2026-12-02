@@ -2437,8 +2437,8 @@ function resetForCheck(scorer='user',restart='center') {
       setPlayerPosition(scorer==='user'?cpu:user,0,inboundZ+attackDirection*3.1);
       faceToward(scorer==='user'?user:cpu,0,attackDirection<0?-12.7:12.7);
       faceToward(scorer==='user'?cpu:user,0,inboundZ);
-      const attacking=sсorerTeamPlayers(scorer);
-      const defending=sсorerTeamPlayers(scorer==='user'?'cpu':'user');
+      const attacking=scorerTeamPlayers(scorer);
+      const defending=scorerTeamPlayers(scorer==='user'?'cpu':'user');
       attacking.forEach((player,index)=>{
         if(player===(scorer==='user'?user:cpu))return;
         setPlayerPosition(player,index===0?-4.15:4.15,inboundZ+attackDirection*1.2);
