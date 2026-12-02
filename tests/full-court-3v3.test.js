@@ -21,3 +21,19 @@ test('CPU defender positions itself between the ballhandler and either basket',(
   assert.ok(guardsUser.z<-9);
   assert.ok(guardsCpu.z>9);
 });
+
+test('3v3 rebound pickup checks every teammate and makes the actual rebounder the new handler',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const secureStart=source.indexOf('function secureRebound(');
+  const collectStart=source.indexOf('function attemptReboundCollection(',secureStart);
+  const blockEnd=source.indexOf('function tryBlock(',collectStart);
+  const secure=source.slice(secureStart,collectStart);
+  const collect=source.slice(collectStart,blockEnd);
+  assert.ok(secure.includes('function secureRebound(team,rebounder=null)'));
+  assert.ok(secure.includes("if(team==='user')user=handler"));
+  assert.ok(secure.includes('else cpu=handler'));
+  assert.ok(collect.includes("['user',userTeam,user],['cpu',cpuTeam,cpu]"));
+  assert.ok(collect.includes('for(const player of rebounders)'));
+  assert.ok(collect.includes('secureRebound(candidates[0].team,candidates[0].player)'));
+  assert.ok(collect.includes('secureRebound(nearest[0].team,nearest[0].player)'));
+});
