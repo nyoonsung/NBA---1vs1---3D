@@ -82,3 +82,27 @@ test('user pass receiver selection scores openness against every defender in 3v3
   assert.ok(pass.includes('.sort((a,b)=>b.score-a.score)[0]?.player'));
   assert.ok(pass.includes("triggerActionBurst('pass',user)"));
 });
+
+test('3v3 passes can be intercepted once per pass and transfer the controlled handler',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const passStart=source.indexOf('function beginTeamPass(');
+  const applyStart=source.indexOf('function applyPassFlight(dt)',passStart);
+  const spacingStart=source.indexOf('function resolvePlayerSpacing()');
+  const pass=source.slice(passStart,spacingStart);
+  assert.ok(pass.includes('game.passInterceptionAttempted=false'));
+  assert.ok(pass.includes('findPassInterceptor(defenders,ball.position,target)'));
+  assert.ok(pass.includes('function resolvePassInterception(interception)'));
+  assert.ok(pass.includes("if(defendingTeam==='user')user=interceptor"));
+  assert.ok(pass.includes('else cpu=interceptor'));
+  assert.ok(pass.includes("game.ballState='held'"));
+});
+test('player spacing resolves body overlap after team AI and before skeletal animation',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateFrame(now)');
+  const end=source.indexOf('function pauseGame()',start);
+  const frame=source.slice(start,end);
+  assert.ok(source.includes('function resolvePlayerSpacing()'));
+  assert.ok(source.includes('calculatePlayerSeparation(a,b,minDistance)'));
+  assert.ok(frame.indexOf("runFrameStage('player-spacing',resolvePlayerSpacing)")<
+            frame.indexOf("for(const player of matchPlayers)"));
+});

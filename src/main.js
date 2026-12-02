@@ -6,14 +6,14 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
-import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile } from './player-movement.js';
+import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation } from './player-movement.js';
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor
 } from './player-behavior.js';
 import './style.css';
 
@@ -2370,7 +2370,7 @@ const game={
   defensiveAssist:false,blockWindow:0,toastTimer:0,aiShotCooldown:0,reboundPending:false,reboundTime:0,
   startAt:0,elapsed:0,signatureCooldown:0,moveDir:new THREE.Vector3(),netPulse:0,rimPulse:0,netAge:0,
   cameraZoom:0,cameraShake:0,scoreFxSerial:0,rimCollisionUntil:0,previousBallZ:0,
-  lastScoreBy:'',lastAction:'',lastTouchTeam:'user',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),passEnd:new THREE.Vector3(),passArcHeight:.58,cpuPassCooldown:2
+  lastScoreBy:'',lastAction:'',lastTouchTeam:'user',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),passEnd:new THREE.Vector3(),passArcHeight:.58,passInterceptionAttempted:false,cpuPassCooldown:2
 };
 const tmpVec=new THREE.Vector3();
 const tmpHandFrom=new THREE.Vector3();
@@ -2491,7 +2491,7 @@ function updateScoreParticles(dt) {
 }
 
 function updateBallTrail(dt) {
-  if(game.ballState!=='flight'){
+  if(game.ballState!=='flight'&&game.ballState!=='pass'){
     ballTrail.visible=false;
     ballTrailSampleElapsed=0;
     ballTrailPrimed=false;
@@ -2520,9 +2520,9 @@ function updateBallTrail(dt) {
     ballTrailGeometry.attributes.position.needsUpdate=true;
   }
   const greenRelease=(game.shotQuality||0)>.92;
-  const trailColor=game.shotType==='dunk'?0xffa261:greenRelease?0x9cf0c6:(game.carrier==='user'?0xffd18b:0x9bd7ff);
+  const trailColor=game.ballState==='pass'?0x83dfff:game.shotType==='dunk'?0xffa261:greenRelease?0x9cf0c6:(game.carrier==='user'?0xffd18b:0x9bd7ff);
   ballTrailMaterial.color.setHex(trailColor);
-  ballTrailMaterial.opacity=game.shotType==='dunk'?.82:greenRelease?.78:.58;
+  ballTrailMaterial.opacity=game.ballState==='pass'?.48:game.shotType==='dunk'?.82:greenRelease?.78:.58;
   ballTrail.visible=true;
 }
 
@@ -2648,7 +2648,7 @@ function resetForCheck(scorer='user',restart='center') {
   game.lastTouchTeam=scorer;game.ballState='held';game.reboundPending=false;game.reboundTime=0;
   game.pendingCheck=true;game.checkTimer=0;game.charging=false;game.shotClock=getShotClockLimit();
   game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);game.floorBounces=0;game.goalCrossed=false;
-  game.passTarget=null;game.passTimer=0;
+  game.passTarget=null;game.passTimer=0;game.passInterceptionAttempted=false;
   matchPlayers.forEach((player)=>{
     player.vx=0;player.vz=0;player.moveX=0;player.moveZ=0;
     player.vy=0;player.jumpHeight=0;player.onGround=true;
@@ -2887,6 +2887,7 @@ function beginTeamPass(teamName, passer, target) {
   game.passTeam=teamName;
   game.lastTouchTeam=teamName;
   game.passTimer=0;
+  game.passInterceptionAttempted=false;
   game.passEnd.set(target.x,1.18,target.z);
   const passFlight=calculatePassFlight(game.passStart,game.passEnd);
   game.passDuration=passFlight.duration;
@@ -2916,6 +2917,51 @@ function passBall() {
     showToast('FIND THE OPEN MAN!','#8de6ff');
   }
 }
+
+function resolvePassInterception(interception) {
+  if(!interception?.player||game.ballState!=='pass'||!game.passTarget)return false;
+  const interceptor=interception.player;
+  const passingTeam=game.passTeam;
+  const defendingTeam=passingTeam==='user'?'cpu':'user';
+  const passer=passingTeam==='user'?user:cpu;
+  const receiver=game.passTarget;
+  const steal=getEffectiveStat(interceptor,'steal');
+  const receiverHandle=receiver?.data?.stats?.handle??70;
+  const interceptChance=clamp(.38+(steal-receiverHandle)/180,.18,.68);
+  // One clean contest per pass: a failed reach cannot be farmed every animation frame.
+  game.passInterceptionAttempted=true;
+  if(Math.random()>=interceptChance)return false;
+
+  if(defendingTeam==='user')user=interceptor;
+  else cpu=interceptor;
+  game.carrier=defendingTeam;
+  syncHoopTarget(defendingTeam);
+  game.lastTouchTeam=defendingTeam;
+  game.ballState='held';
+  game.passTarget=null;
+  game.passTimer=0;
+  game.passInterceptionAttempted=false;
+  game.ballVelocity.set(0,0,0);
+  game.ballAngularVelocity.set(0,0,0);
+  game.passStart.set(0,0,0);
+  game.passEnd.set(0,0,0);
+  interceptor.action='dribble';
+  interceptor.actionTime=.32;
+  interceptor.stealCooldown=game.clock+.72;
+  if(passer&&passer!==interceptor){
+    passer.action='stumble';
+    passer.actionTime=.28;
+  }
+  ball.position.copy(ballAtHand(interceptor,game.clock));
+  triggerActionBurst('steal',interceptor);
+  game.cameraShake=Math.max(game.cameraShake,.13);
+  updateScoreboard();
+  showToast(defendingTeam==='user'?'PASS INTERCEPTED!':'CPU INTERCEPTION',
+    defendingTeam==='user'?'#8de6ff':'#ffad89');
+  setStatus(defendingTeam==='user'?'INTERCEPTION · YOUR BALL':'CPU INTERCEPTION · DEFEND',
+    defendingTeam==='user'?'STEAL THE PASS · ATTACK':'TURNOVER · GET BACK ON DEFENSE');
+  return true;
+}
 function applyPassFlight(dt) {
   const target=game.passTarget;
   if(!target){
@@ -2938,6 +2984,11 @@ function applyPassFlight(dt) {
   ball.rotation.x+=game.ballAngularVelocity.x*dt;
   ball.rotation.y+=game.ballAngularVelocity.y*dt;
   ball.rotation.z+=game.ballAngularVelocity.z*dt;
+  if(!game.passInterceptionAttempted){
+    const defenders=game.passTeam==='user'?(cpuTeam.length?cpuTeam:[cpu]):(userTeam.length?userTeam:[user]);
+    const interception=findPassInterceptor(defenders,ball.position,target);
+    if(interception&&resolvePassInterception(interception))return;
+  }
   if(t>=1){
     if(game.passTeam==='user')user=target;else cpu=target;
     game.carrier=game.passTeam;
@@ -2945,6 +2996,7 @@ function applyPassFlight(dt) {
     game.ballState='held';
     game.passTarget=null;
     game.passTimer=0;
+    game.passInterceptionAttempted=false;
     game.ballVelocity.set(0,0,0);
     game.ballAngularVelocity.set(0,0,0);
     updateScoreboard();
@@ -2966,6 +3018,42 @@ function moveSupportPlayer(player,targetX,targetZ,dt) {
   const focus=game.carrier==='user'?user:cpu;
   if(speed>.22)faceToward(player,player.x+player.vx,player.z+player.vz);
   else if(focus)faceToward(player,focus.x,focus.z);
+}
+
+/**
+ * Resolve light player-to-player body contact after each movement/AI update.
+ * The active ball handler keeps most of their intended route; other players yield.
+ */
+function resolvePlayerSpacing() {
+  if(!game.started||game.finished||matchPlayers.length<2)return;
+  const minDistance=.72;
+  for(let i=0;i<matchPlayers.length;i++){
+    for(let j=i+1;j<matchPlayers.length;j++){
+      const a=matchPlayers[i],b=matchPlayers[j];
+      const separation=calculatePlayerSeparation(a,b,minDistance);
+      if(separation.overlap<=0)continue;
+      const aIsHandler=a===user||a===cpu;
+      const bIsHandler=b===user||b===cpu;
+      const aShare=aIsHandler&&!bIsHandler?.4:bIsHandler&&!aIsHandler?.6:.5;
+      const aScale=aShare/.5,bScale=(1-aShare)/.5;
+      setPlayerPosition(a,
+        a.x+separation.a.x*aScale,
+        a.z+separation.a.z*aScale);
+      setPlayerPosition(b,
+        b.x+separation.b.x*bScale,
+        b.z+separation.b.z*bScale);
+
+      const nx=separation.normal.x,nz=separation.normal.z;
+      const closing=(a.vx||0)*nx+(a.vz||0)*nz-(b.vx||0)*nx-(b.vz||0)*nz;
+      if(closing<0){
+        const impulse=-closing*.5;
+        a.vx=(a.vx||0)+nx*impulse;
+        a.vz=(a.vz||0)+nz*impulse;
+        b.vx=(b.vx||0)-nx*impulse;
+        b.vz=(b.vz||0)-nz*impulse;
+      }
+    }
+  }
 }
 function updateTeamAI(dt) {
   if(selectedMode!=='3v3'||!game.started||game.paused||game.finished||game.ballState==='pass')return;
@@ -3248,7 +3336,7 @@ function secureRebound(team,rebounder=null) {
   game.pendingCheck=false;game.checkTimer=0;game.charging=false;
   game.shotClock=getShotClockLimit();game.lastTouchTeam=team;
   game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
-  game.passTarget=null;game.passTimer=0;game.goalCrossed=false;game.floorBounces=0;
+  game.passTarget=null;game.passTimer=0;game.passInterceptionAttempted=false;game.goalCrossed=false;game.floorBounces=0;
   for(const player of matchPlayers){
     player.dribbleMove=null;player.aiBurst=null;
     if(player.action==='block'){player.action='idle';player.actionTime=0;}
@@ -4113,6 +4201,7 @@ function updateFrame(now) {
       runFrameStage('user-movement',()=>updateMovement(dt));
       runFrameStage('cpu-ai',()=>cpuThink(dt));
       runFrameStage('team-ai',()=>updateTeamAI(dt));
+      runFrameStage('player-spacing',resolvePlayerSpacing);
       if(game.charging){
         runFrameStage('shot-meter',()=>{
           const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);

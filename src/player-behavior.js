@@ -372,3 +372,29 @@ export function advanceJumpMotion(height,velocity,dt,gravity=16.5) {
   if(nextHeight<=0&&nextVelocity<=0)return {height:0,velocity:0,onGround:true};
   return {height:Math.max(0,nextHeight),velocity:nextVelocity,onGround:false};
 }
+
+
+/**
+ * Find the closest defender who can physically reach a pass at its current point.
+ * A receiver is excluded so a teammate cannot intercept their own pass.
+ */
+export function findPassInterceptor(defenders,ballPosition,receiver=null,reachRadius=.68) {
+  if(!Array.isArray(defenders)||!ballPosition||
+     ![ballPosition.x,ballPosition.y,ballPosition.z,reachRadius].every(Number.isFinite)||
+     reachRadius<=0) {
+    throw new TypeError('Pass interception requires defenders, a finite ball position and positive reach');
+  }
+  if(ballPosition.y<.48)return null;
+  let closest=null;
+  for(const player of defenders) {
+    if(!player||player===receiver||![player.x,player.z].every(Number.isFinite))continue;
+    const steal=clamp(player.data?.stats?.steal??70,40,120);
+    const jump=clamp(player.jumpHeight??0,0,1.35);
+    const reachHeight=2.02+jump+steal*.004;
+    if(ballPosition.y>reachHeight+.18)continue;
+    const distance=Math.hypot(ballPosition.x-player.x,ballPosition.z-player.z);
+    if(distance>reachRadius)continue;
+    if(!closest||distance<closest.distance)closest={player,distance,reachHeight};
+  }
+  return closest;
+}

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile } from '../src/player-movement.js';
+import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation } from '../src/player-movement.js';
 
 const moves = ['cross','legs','behind','spin','inout','reverse'];
 
@@ -212,4 +212,22 @@ test('drive stat increases first-step burst speed and gives a slightly longer co
   assert.ok(low.speedScale>=.92&&elite.speedScale<=1.12);
   assert.ok(low.duration>=.25&&elite.duration<=.35);
   assert.throws(()=>calculateDriveBurstProfile(NaN),TypeError);
+});
+
+test('player body separation returns equal safe corrections and never moves players already apart',()=>{
+  const overlapping=calculatePlayerSeparation({x:0,z:0},{x:.4,z:0},.8);
+  assert.ok(overlapping.overlap>.39&&overlapping.overlap<.41);
+  assert.ok(Math.abs(overlapping.a.x+overlapping.b.x)<1e-12);
+  assert.ok(Math.abs(overlapping.a.z+overlapping.b.z)<1e-12);
+  assert.ok(overlapping.a.x<0&&overlapping.b.x>0);
+  const separated=calculatePlayerSeparation({x:0,z:0},{x:2,z:0},.8);
+  assert.equal(separated.overlap,0);
+  assert.deepEqual(separated.a,{x:0,z:0});
+  assert.throws(()=>calculatePlayerSeparation({x:0,z:0},{x:1,z:1},0),TypeError);
+});
+test('coincident player positions receive a deterministic non-zero separation normal',()=>{
+  const result=calculatePlayerSeparation({x:1,z:1},{x:1,z:1},.72);
+  assert.equal(result.overlap,.72);
+  assert.equal(result.normal.x,1);
+  assert.equal(result.normal.z,0);
 });

@@ -120,3 +120,32 @@ export function evaluateMovementArc(startX,startZ,deltaX,deltaZ,startVX,startVZ,
   const vz=deltaZ*travelRate/duration+startVZ*momentumRate+sideZ*snapRate/duration;
   return {x,z,vx,vz};
 }
+
+
+/**
+ * Return a small symmetric correction for two players whose body volumes overlap.
+ * The normal is deterministic for coincident points so identical positions are safe.
+ */
+export function calculatePlayerSeparation(a,b,minDistance=.72) {
+  const values=[a?.x,a?.z,b?.x,b?.z,minDistance];
+  if(!values.every(Number.isFinite)||minDistance<=0) {
+    throw new TypeError('Player positions and minimum separation must be finite; distance must be positive');
+  }
+  const dx=a.x-b.x,dz=a.z-b.z;
+  const distance=Math.hypot(dx,dz);
+  if(distance>=minDistance) {
+    return {
+      a:{x:0,z:0},b:{x:0,z:0},
+      normal:{x:0,z:0},overlap:0
+    };
+  }
+  const normalX=distance>1e-8?dx/distance:1;
+  const normalZ=distance>1e-8?dz/distance:0;
+  const overlap=minDistance-distance;
+  return {
+    a:{x:normalX*overlap*.5,z:normalZ*overlap*.5},
+    b:{x:-normalX*overlap*.5,z:-normalZ*overlap*.5},
+    normal:{x:normalX,z:normalZ},
+    overlap
+  };
+}
