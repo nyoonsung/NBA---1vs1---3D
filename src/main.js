@@ -1563,6 +1563,12 @@ function addBoneJoint(rig,boneName,material,ownedGeometries,ownedMaterials,radiu
   return joint;
 }
 function createSegmentedRigBody(rig,skinMaterial,ownedGeometries,ownedMaterials) {
+  // Build the hidden core in overlapping sections so small torso rotations do not split it.
+  addBoneSegment(rig,'pelvis','spine_01',skinMaterial,ownedGeometries,ownedMaterials,.125,.135);
+  addBoneSegment(rig,'spine_01','spine_02',skinMaterial,ownedGeometries,ownedMaterials,.135,.15);
+  addBoneSegment(rig,'spine_02','spine_03',skinMaterial,ownedGeometries,ownedMaterials,.15,.13);
+  addBoneJoint(rig,'pelvis',skinMaterial,ownedGeometries,ownedMaterials,.125,.9);
+
   // Neck and head remain attached to their own joints, so head motion never drags the torso.
   addBoneSegment(rig,'neck_01','Head',skinMaterial,ownedGeometries,ownedMaterials,.045,.052);
   addBoneJoint(rig,'neck_01',skinMaterial,ownedGeometries,ownedMaterials,.047,.9);
