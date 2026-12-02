@@ -13,7 +13,7 @@ import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove
 } from './player-behavior.js';
 import './style.css';
 
@@ -3551,7 +3551,8 @@ function cpuThink(dt) {
     }
     if(intent==='dribble'&&cpu.aiMoveCooldown<=game.clock){
       const direction=cpu.x>=nearest.player.x?1:-1;
-      if(startCpuDribble('cross',direction))return;
+      const moveName=chooseCpuDribbleMove(getEffectiveStat(cpu,'handle'),Math.random());
+      if(startCpuDribble(moveName,direction))return;
     }
     if(!cpu.aiLaneChoice||game.clock>=cpu.aiLaneUntil){
       cpu.aiLaneChoice=chooseAttackLane(cpu,defenders,hoopTarget);
