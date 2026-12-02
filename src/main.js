@@ -13,7 +13,7 @@ import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget,findBestBlocker
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget,findBestBlocker,chooseDefensiveMark
 } from './player-behavior.js';
 import './style.css';
 
@@ -2666,6 +2666,7 @@ function resetForCheck(scorer='user',restart='center') {
     player.vy=0;player.jumpHeight=0;player.onGround=true;
     player.dribbleMove=null;player.aiBurst=null;player.shotPose=null;
     player.action='idle';player.actionTime=0;player.isSprinting=false;
+    player.defensiveMarkId=null;
     if(player===cpu){player.aiLaneChoice=null;player.aiLaneUntil=0;player.aiMoveCooldown=game.clock+.55;}
   });
   if(selectedMode==='3v3'){
@@ -3108,12 +3109,11 @@ function updateTeamAI(dt) {
     const unmarked=attackers.filter(p=>p!==handler);
     defenders.forEach(player=>{
       player.offBallRole='defense';
-      let mark=handler,bestIndex=-1,bestDistance=Infinity;
-      unmarked.forEach((candidate,index)=>{
-        const distance=Math.hypot(candidate.x-player.x,candidate.z-player.z);
-        if(distance<bestDistance){bestDistance=distance;bestIndex=index;mark=candidate;}
-      });
-      if(bestIndex>=0)unmarked.splice(bestIndex,1);
+      const matchup=chooseDefensiveMark(player,unmarked,player.defensiveMarkId,2.2);
+      const mark=matchup?.player||handler;
+      const markedIndex=unmarked.indexOf(mark);
+      if(markedIndex>=0)unmarked.splice(markedIndex,1);
+      player.defensiveMarkId=mark===handler?null:mark.data.id;
       const dx=mark.x-hoopTarget.x,dz=mark.z-hoopTarget.z,length=Math.hypot(dx,dz)||1;
       moveSupportPlayer(player,mark.x-dx/length*.82,mark.z-dz/length*.82,dt);
     });
