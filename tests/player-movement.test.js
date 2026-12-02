@@ -261,3 +261,19 @@ test('stamina profile clamps normal values and rejects non-finite inputs',()=>{
   assert.throws(()=>calculateStaminaProfile(NaN,100),TypeError);
   assert.throws(()=>calculateStaminaProfile(80,Infinity),TypeError);
 });
+
+test('stamina advance drains on sprint and recovers when not sprinting',()=>{
+  const sprint=advancePlayerStamina(100,80,.05,true);
+  const recovery=advancePlayerStamina(50,80,.05,false);
+  assert.ok(sprint.stamina<100);
+  assert.ok(recovery.stamina>50);
+  assert.equal(sprint.sprintDrainPerSecond,21);
+  assert.equal(recovery.recoveryPerSecond,10);
+});
+test('CPU and teammates use the same endurance model as the player',()=>{
+  const lowEndurance=advancePlayerStamina(60,50,.05,true);
+  const highEndurance=advancePlayerStamina(60,110,.05,true);
+  assert.ok(highEndurance.stamina>lowEndurance.stamina);
+  assert.ok(highEndurance.speedScale>=lowEndurance.speedScale);
+  assert.throws(()=>advancePlayerStamina(50,80,.1,true),TypeError);
+});
