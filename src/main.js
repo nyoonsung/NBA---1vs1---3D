@@ -1043,7 +1043,7 @@ function addFaceDetails(group,look,skinMat,hairMat){
   const eyeWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.55});
   const eyeDark=new THREE.MeshStandardMaterial({color:0x171513,roughness:.55});
   const featureMat=new THREE.MeshStandardMaterial({color:0x3a2119,roughness:.9});
-  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.032,10,8),eyeWhite);
+  const eyeL=new THREE.Mesh(new THREE.SphereGeometry(.024,12,10),eyeWhite);
   const eyeR=eyeL.clone();
   eyeL.position.set(-.078*eyeSpacing,1.995,.198);eyeR.position.set(.078*eyeSpacing,1.995,.198);
   group.add(eyeL,eyeR);
@@ -1051,12 +1051,12 @@ function addFaceDetails(group,look,skinMat,hairMat){
     const pupil=new THREE.Mesh(new THREE.SphereGeometry(.014,8,6),eyeDark);
     pupil.position.set(x*eyeSpacing,1.993,.221);group.add(pupil);
   }
-  const nose=new THREE.Mesh(new THREE.SphereGeometry(.039,10,8),skinMat);
+  const nose=new THREE.Mesh(new THREE.SphereGeometry(.026,12,10),skinMat);
   nose.scale.set(.72,1.08,.88);nose.position.set(0,1.945,.218);group.add(nose);
-  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.088,.014,.016),featureMat);
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.072,.01,.012),featureMat);
   mouth.position.set(0,1.895,.205);group.add(mouth);
   for(const x of [-.078,.078]){
-    const brow=new THREE.Mesh(new THREE.BoxGeometry(.072*(face.browWidth||1),.015,.016),hairMat);
+    const brow=new THREE.Mesh(new THREE.BoxGeometry(.06*(face.browWidth||1),.011,.012),hairMat);
     brow.position.set(x*eyeSpacing,2.04,.202);brow.rotation.z=x<0?-(face.browTilt||0):(face.browTilt||0);group.add(brow);
     const ear=new THREE.Mesh(new THREE.SphereGeometry(.044,10,8),skinMat);
     ear.scale.set(.65,1,.65);ear.position.set(x*2.85,1.96,0);group.add(ear);
@@ -1164,19 +1164,19 @@ function makeProceduralPlayer(playerData, isUser) {
   torso.name='torso';
   torso.position.set(0,1.34,0);
   group.add(torso);
-  const torsoShell=new THREE.Mesh(new THREE.CapsuleGeometry(.345,.54,8,18),jersey);
+  const torsoShell=new THREE.Mesh(new THREE.CapsuleGeometry(.315,.54,8,18),jersey);
   torsoShell.scale.set(1,.98,.82);
   torsoShell.castShadow=true;
   torso.add(torsoShell);
-  const chestPanel=new THREE.Mesh(new THREE.BoxGeometry(.43,.23,.018),new THREE.MeshStandardMaterial({color:isUser?0x1e5d94:0x202b3d,roughness:.78}));
+  const chestPanel=new THREE.Mesh(new THREE.BoxGeometry(.39,.21,.014),new THREE.MeshStandardMaterial({color:isUser?0x1e5d94:0x202b3d,roughness:.78}));
   chestPanel.position.set(0,.13,.292);torso.add(chestPanel);
-  const hem=new THREE.Mesh(new THREE.BoxGeometry(.56,.045,.19),trim);
+  const hem=new THREE.Mesh(new THREE.BoxGeometry(.50,.035,.16),trim);
   hem.position.set(0,-.42,.005);torso.add(hem);
-  const collar=new THREE.Mesh(new THREE.TorusGeometry(.112,.018,8,28),trim);
+  const collar=new THREE.Mesh(new THREE.TorusGeometry(.102,.014,8,28),trim);
   collar.rotation.x=Math.PI/2;collar.position.set(0,.55,0);torso.add(collar);
   const shoulderAccent=new THREE.MeshStandardMaterial({color:palette.trimColor,roughness:.55});
   for(const side of [-1,1]){
-    const shoulderPad=new THREE.Mesh(new THREE.SphereGeometry(.19,14,10),jersey);
+    const shoulderPad=new THREE.Mesh(new THREE.SphereGeometry(.16,14,10),jersey);
     shoulderPad.scale.set(1,.68,.8);shoulderPad.position.set(side*.285,.25,0);torso.add(shoulderPad);
     const sideStripe=new THREE.Mesh(new THREE.BoxGeometry(.035,.66,.19),shoulderAccent);
     sideStripe.position.set(side*.315,-.01,.015);torso.add(sideStripe);
@@ -1185,9 +1185,9 @@ function makeProceduralPlayer(playerData, isUser) {
   }
   const shortsGroup=new THREE.Group();
   shortsGroup.position.y=.85;torso.add(shortsGroup);shortsGroup.position.y-=torso.position.y;
-  const shortsMesh=new THREE.Mesh(new THREE.CylinderGeometry(.285,.32,.42,16,1,false),shorts);
+  const shortsMesh=new THREE.Mesh(new THREE.CylinderGeometry(.245,.27,.38,20,2,false),shorts);
   shortsMesh.castShadow=true;shortsGroup.add(shortsMesh);
-  const waistBand=new THREE.Mesh(new THREE.CylinderGeometry(.292,.292,.055,16),trim);
+  const waistBand=new THREE.Mesh(new THREE.CylinderGeometry(.252,.252,.05,20),trim);
   waistBand.position.y=.2;shortsGroup.add(waistBand);
   for(const side of [-1,1]){
     const shortStripe=new THREE.Mesh(new THREE.BoxGeometry(.035,.34,.27),shoulderAccent);
@@ -1196,7 +1196,7 @@ function makeProceduralPlayer(playerData, isUser) {
 
   const head=new THREE.Mesh(new THREE.SphereGeometry(.232,20,14),skin);
   const faceProfile=look.faceProfile||{width:1,height:1,depth:1};
-  head.scale.set(1.02*(faceProfile.width||1),1.07*(faceProfile.height||1),1.02*(faceProfile.depth||1));
+  head.scale.set(.96*(faceProfile.width||1),1.02*(faceProfile.height||1),.94*(faceProfile.depth||1));
   head.position.y=1.98;head.castShadow=true;group.add(head);
   const neck=new THREE.Mesh(new THREE.CylinderGeometry(.105,.13,.2,14),skin);
   neck.position.y=1.76;group.add(neck);
@@ -1534,6 +1534,31 @@ function addOwnedMesh(parent,geometry,material,ownedGeometries,ownedMaterials) {
   ownedGeometries.add(geometry);ownedMaterials.add(material);
   return mesh;
 }
+function createFittedJerseyGeometry(profile,radialSegments=40) {
+  const positions=[],uvs=[],indices=[];
+  for(let ring=0;ring<profile.length;ring++){
+    const section=profile[ring];
+    for(let segment=0;segment<=radialSegments;segment++){
+      const u=segment/radialSegments;
+      const angle=u*Math.PI*2;
+      positions.push(Math.cos(angle)*section.x,section.y,Math.sin(angle)*section.z);
+      uvs.push(u,ring/(profile.length-1));
+    }
+  }
+  for(let ring=0;ring<profile.length-1;ring++){
+    for(let segment=0;segment<radialSegments;segment++){
+      const a=ring*(radialSegments+1)+segment;
+      const b=a+radialSegments+1;
+      indices.push(a,b,a+1,a+1,b,b+1);
+    }
+  }
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
 function createUniformFabricTexture(ownedTextures,variant='jersey') {
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
   const ctx=canvas.getContext('2d');
@@ -1562,28 +1587,28 @@ function createUniformFabricTexture(ownedTextures,variant='jersey') {
   ownedTextures.add(texture);
   return texture;
 }
-function createCurvedJerseyMarkGeometry(profile,width=.32,height=.39,centerY=.005) {
-  const columns=16,rows=24;
+function createCurvedJerseyMarkGeometry(profile,width=.29,height=.34,centerY=.005) {
+  const columns=18,rows=26;
   const positions=[],uvs=[],indices=[];
-  const radiusAt=(y)=>{
-    if(y<=profile[0].y)return profile[0].x;
+  const sectionAt=(y)=>{
+    if(y<=profile[0].y)return profile[0];
     for(let i=1;i<profile.length;i++){
       if(y<=profile[i].y){
         const a=profile[i-1],b=profile[i];
         const t=(y-a.y)/Math.max(1e-6,b.y-a.y);
-        return a.x+(b.x-a.x)*t;
+        return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t};
       }
     }
-    return profile[profile.length-1].x;
+    return profile[profile.length-1];
   };
   for(let row=0;row<=rows;row++){
     const v=row/rows;
     const y=centerY+(v-.5)*height;
-    const radius=radiusAt(y);
+    const section=sectionAt(y);
     for(let column=0;column<=columns;column++){
       const u=column/columns;
       const x=(u-.5)*width;
-      const z=Math.sqrt(Math.max(.001,radius*radius-x*x))+.003;
+      const z=section.z*Math.sqrt(Math.max(.001,1-(x*x)/(section.x*section.x)))+.004;
       positions.push(x,y,z);uvs.push(u,v);
     }
   }
@@ -1642,7 +1667,7 @@ function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTe
   const frontMaterial=new THREE.MeshBasicMaterial({map:frontTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
   const backMaterial=new THREE.MeshBasicMaterial({map:backTexture,transparent:true,depthWrite:false,side:THREE.DoubleSide});
   ownedMaterials.add(frontMaterial);ownedMaterials.add(backMaterial);
-  const geometry=createCurvedJerseyMarkGeometry(jerseyProfile,.32,.39,.005);
+  const geometry=createCurvedJerseyMarkGeometry(jerseyProfile,.29,.34,.005);
   ownedGeometries.add(geometry);
   const front=new THREE.Mesh(geometry,frontMaterial);front.position.set(0,0,0);
   const back=new THREE.Mesh(geometry,backMaterial);back.position.set(0,0,0);back.rotation.y=Math.PI;
@@ -1699,53 +1724,59 @@ function makeRiggedPlayer(playerData,isUser) {
   const jerseyGroup=new THREE.Group();jerseyGroup.name='Jersey_'+playerData.id;
   rig.add(jerseyGroup);jerseyGroup.position.set(0,chestY-height*.09+uniformLift,0);rig.updateMatrixWorld(true);
   // Jersey and shorts share the pelvis anchor so torso motion cannot pull the waistband apart.
-  if(pelvisBone)pelvisBone.attach(jerseyGroup);
-  else if(torsoBone)torsoBone.attach(jerseyGroup);
+  if(torsoBone)torsoBone.attach(jerseyGroup);
+  else if(pelvisBone)pelvisBone.attach(jerseyGroup);
   const jerseyFabric=createUniformFabricTexture(ownedTextures,'jersey');
   const jerseyMat=new THREE.MeshStandardMaterial({color:jerseyColor,map:jerseyFabric,roughness:.84,metalness:.01,side:THREE.DoubleSide});
   const trimMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.6,side:THREE.DoubleSide});
   const accentMat=new THREE.MeshStandardMaterial({color:trimColor,roughness:.58,side:THREE.DoubleSide});
+  // A shaped cross-section tapers at the waist, opens gently over the chest,
+  // and narrows into the neck instead of creating a straight cylindrical shell.
   const jerseyProfile=[
-    new THREE.Vector2(.245,-.285),new THREE.Vector2(.238,-.22),
-    new THREE.Vector2(.232,-.08),new THREE.Vector2(.255,.055),
-    new THREE.Vector2(.282,.17),new THREE.Vector2(.27,.225),
-    new THREE.Vector2(.205,.255),new THREE.Vector2(.132,.265)
+    new THREE.Vector3(.218,-.245,.129),
+    new THREE.Vector3(.216,-.205,.132),
+    new THREE.Vector3(.225,-.105,.140),
+    new THREE.Vector3(.242,-.005,.148),
+    new THREE.Vector3(.255,.105,.154),
+    new THREE.Vector3(.247,.170,.150),
+    new THREE.Vector3(.198,.215,.127),
+    new THREE.Vector3(.128,.245,.098)
   ];
-  const jerseyGeometry=new THREE.LatheGeometry(jerseyProfile,32);
+  const jerseyGeometry=createFittedJerseyGeometry(jerseyProfile,40);
   const jerseyBody=addOwnedMesh(jerseyGroup,jerseyGeometry,jerseyMat,ownedGeometries,ownedMaterials);
   jerseyBody.position.set(0,0,0);
-  const collar=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.132,.012,8,28),trimMat,ownedGeometries,ownedMaterials);
-  collar.rotation.x=Math.PI/2;collar.position.set(0,.262,0);
-  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.246,.009,6,32),trimMat,ownedGeometries,ownedMaterials);
-  hem.rotation.x=Math.PI/2;hem.position.y=-.282;
+  const collar=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.118,.009,8,32),trimMat,ownedGeometries,ownedMaterials);
+  collar.rotation.x=Math.PI/2;collar.position.set(0,.243,0);
+  const hem=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.218,.007,6,36),trimMat,ownedGeometries,ownedMaterials);
+  hem.rotation.x=Math.PI/2;hem.position.y=-.244;
   for(const side of [-1,1]){
-    const strap=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.07,.205,.055),jerseyMat,ownedGeometries,ownedMaterials);
-    strap.position.set(side*.145,.17,0);
-    const strapEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.012,.19,.062),accentMat,ownedGeometries,ownedMaterials);
-    strapEdge.position.set(side*.176,.17,.004);
-    const armHole=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.105,.009,6,24),trimMat,ownedGeometries,ownedMaterials);
-    armHole.rotation.y=Math.PI/2;armHole.position.set(side*.245,.115,0);
-    const stripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.024,.46,.018),accentMat,ownedGeometries,ownedMaterials);
-    stripe.position.set(side*.239,-.025,.018);
-    const insetStripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.009,.39,.02),trimMat,ownedGeometries,ownedMaterials);
-    insetStripe.position.set(side*.205,-.025,.02);
-    const shoulderLine=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.022,.16,.022),accentMat,ownedGeometries,ownedMaterials);
-    shoulderLine.position.set(side*.154,.19,.07);
+    const strap=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.042,.19,.012),jerseyMat,ownedGeometries,ownedMaterials);
+    strap.position.set(side*.15,.17,.132);
+    const strapEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.007,.18,.014),accentMat,ownedGeometries,ownedMaterials);
+    strapEdge.position.set(side*.17,.17,.133);
+    const armHole=addOwnedMesh(jerseyGroup,new THREE.TorusGeometry(.092,.007,6,24),trimMat,ownedGeometries,ownedMaterials);
+    armHole.rotation.y=Math.PI/2;armHole.position.set(side*.226,.115,0);
+    const stripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.012,.43,.01),accentMat,ownedGeometries,ownedMaterials);
+    stripe.position.set(side*.235,-.025,.045);
+    const insetStripe=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.006,.36,.008),trimMat,ownedGeometries,ownedMaterials);
+    insetStripe.position.set(side*.208,-.025,.078);
+    const shoulderLine=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.014,.14,.01),accentMat,ownedGeometries,ownedMaterials);
+    shoulderLine.position.set(side*.15,.18,.139);
   }
   const necklineCurve=new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-.105,.265,.018),new THREE.Vector3(-.075,.215,.095),
-    new THREE.Vector3(0,.17,.15),new THREE.Vector3(.075,.215,.095),new THREE.Vector3(.105,.265,.018)
+    new THREE.Vector3(-.095,.245,.02),new THREE.Vector3(-.068,.205,.082),
+    new THREE.Vector3(0,.17,.125),new THREE.Vector3(.068,.205,.082),new THREE.Vector3(.095,.245,.02)
   ]);
   addOwnedMesh(jerseyGroup,new THREE.TubeGeometry(necklineCurve,24,.011,6,false),accentMat,ownedGeometries,ownedMaterials);
-  const shoulderYoke=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.285,.026,.014),accentMat,ownedGeometries,ownedMaterials);
-  shoulderYoke.position.set(0,.235,.218);
-  const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.29,.007,.016),trimMat,ownedGeometries,ownedMaterials);
-  shoulderYokeEdge.position.set(0,.212,.221);
+  const shoulderYoke=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.22,.016,.008),accentMat,ownedGeometries,ownedMaterials);
+  shoulderYoke.position.set(0,.221,.12);
+  const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.225,.006,.008),trimMat,ownedGeometries,ownedMaterials);
+  shoulderYokeEdge.position.set(0,.205,.124);
   const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures,jerseyProfile);
   jerseyMarks.front.scale.set(1,1,1);
   jerseyMarks.back.scale.set(1,1,1);
   jerseyMarks.namePlate.scale.set(.86,.9,1);
-  jerseyMarks.namePlate.position.set(0,.205,-.247);
+  jerseyMarks.namePlate.position.set(0,.205,-.15);
   jerseyGroup.add(jerseyMarks.front,jerseyMarks.back,jerseyMarks.namePlate);
 
   const shortsGroup=new THREE.Group();shortsGroup.name='Shorts_'+playerData.id;
@@ -1754,31 +1785,31 @@ function makeRiggedPlayer(playerData,isUser) {
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
   for(const side of [-1,1]){
-    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.18,.195,.38,20,2,false),shortsMat,ownedGeometries,ownedMaterials);
-    shortLeg.position.set(side*.132,-.045,0);
-    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.024,.29,.135),accentMat,ownedGeometries,ownedMaterials);
-    shortSidePanel.position.set(side*.316,-.045,0);
-    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.018,.28,.018),accentMat,ownedGeometries,ownedMaterials);
-    piping.position.set(side*.337,-.045,.015);
-    const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.009,.23,.02),trimMat,ownedGeometries,ownedMaterials);
-    innerPiping.position.set(side*.294,-.045,.02);
-    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.19,.01,6,24),accentMat,ownedGeometries,ownedMaterials);
-    hemRing.rotation.x=Math.PI/2;hemRing.position.set(side*.132,-.235,0);
+    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.132,.145,.34,24,2,true),shortsMat,ownedGeometries,ownedMaterials);
+    shortLeg.position.set(side*.112,-.045,0);
+    const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.012,.24,.012),accentMat,ownedGeometries,ownedMaterials);
+    shortSidePanel.position.set(side*.244,-.045,.008);
+    const piping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.008,.25,.008),accentMat,ownedGeometries,ownedMaterials);
+    piping.position.set(side*.254,-.045,.016);
+    const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.006,.20,.008),trimMat,ownedGeometries,ownedMaterials);
+    innerPiping.position.set(side*.218,-.045,.018);
+    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.145,.006,6,28),accentMat,ownedGeometries,ownedMaterials);
+    hemRing.rotation.x=Math.PI/2;hemRing.position.set(side*.112,-.215,0);
   }
   const waistMat=new THREE.MeshStandardMaterial({color:0xece9df,roughness:.68});
-  const waist=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.244,.25,.065,24),waistMat,ownedGeometries,ownedMaterials);
-  waist.position.y=.115;
-  const waistbandAccent=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.246,.008,6,32),accentMat,ownedGeometries,ownedMaterials);
+  const waist=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.224,.224,.05,32),waistMat,ownedGeometries,ownedMaterials);
+  waist.position.y=.12;
+  const waistbandAccent=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.224,.006,6,36),accentMat,ownedGeometries,ownedMaterials);
   waistbandAccent.rotation.x=Math.PI/2;waistbandAccent.position.y=.145;
-  const drawstring=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.09,.012,.018),trimMat,ownedGeometries,ownedMaterials);
-  drawstring.position.set(0,.15,.242);
+  const drawstring=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.07,.008,.012),trimMat,ownedGeometries,ownedMaterials);
+  drawstring.position.set(0,.15,.219);
   const hairColor=look.hairColor||(look.hair==='short-blond'?0xb58a4c:look.hair==='short-brown'?0x5a3b29:0x211a17);
   const hairMat=new THREE.MeshStandardMaterial({color:hairColor,roughness:.94});
   ownedMaterials.add(hairMat);
   if(headBone){
     const face=look.faceProfile||{width:1,height:1,depth:1,jaw:1,eyeSpacing:1,browWidth:1,browTilt:0,noseWidth:1};
     // Scale the head bone once so the skin, hair and added facial details stay aligned.
-    headBone.scale.multiply(new THREE.Vector3(face.width||1,face.height||1,face.depth||1));
+    headBone.scale.multiply(new THREE.Vector3((face.width||1)*.97,(face.height||1)*.99,(face.depth||1)*.96));
     headBone.updateMatrix();
     const hairStyle=look.hair||'short-fade';
     if(hairStyle!=='bald'){
@@ -1860,22 +1891,22 @@ function makeRiggedPlayer(playerData,isUser) {
     const faceDark=new THREE.MeshStandardMaterial({color:0x211915,roughness:.9});
     const faceWhite=new THREE.MeshStandardMaterial({color:0xf4eee6,roughness:.42});
     ownedMaterials.add(faceSkin);ownedMaterials.add(faceDark);ownedMaterials.add(faceWhite);
-    const eyeY=.021,eyeZ=.117,eyeX=.047*(face.eyeSpacing||1);
+    const eyeY=.022,eyeZ=.119,eyeX=.047*(face.eyeSpacing||1);
     for(const side of [-1,1]){
-      const ear=addOwnedMesh(headBone,new THREE.SphereGeometry(.027,10,8),faceSkin,ownedGeometries,ownedMaterials);
+      const ear=addOwnedMesh(headBone,new THREE.SphereGeometry(.023,12,10),faceSkin,ownedGeometries,ownedMaterials);
       ear.position.set(side*.112,-.005,.005);
-      const eye=addOwnedMesh(headBone,new THREE.SphereGeometry(.018,10,8),faceWhite,ownedGeometries,ownedMaterials);
+      const eye=addOwnedMesh(headBone,new THREE.SphereGeometry(.014,12,10),faceWhite,ownedGeometries,ownedMaterials);
       eye.position.set(side*eyeX,eyeY,eyeZ);
-      const pupil=addOwnedMesh(headBone,new THREE.SphereGeometry(.009,8,6),faceDark,ownedGeometries,ownedMaterials);
+      const pupil=addOwnedMesh(headBone,new THREE.SphereGeometry(.007,10,8),faceDark,ownedGeometries,ownedMaterials);
       pupil.position.set(side*eyeX,eyeY,eyeZ+.011);
-      const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.052*(face.browWidth||1),.012,.015),hairMat,ownedGeometries,ownedMaterials);
-      brow.position.set(side*eyeX,.046,.105);
+      const brow=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.005,.033,3,7),hairMat,ownedGeometries,ownedMaterials);
+      brow.position.set(side*eyeX,.046,.106);
       brow.rotation.z=side*(face.browTilt||0)+side*.018;
     }
-    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.02*(face.noseWidth||1),10,8),faceSkin,ownedGeometries,ownedMaterials);
-    nose.scale.set(.72,1,.86);nose.position.set(0,-.024,.132);
-    const mouth=addOwnedMesh(headBone,new THREE.BoxGeometry(.046,.006,.008),faceDark,ownedGeometries,ownedMaterials);
-    mouth.position.set(0,-.059,.119);
+    const nose=addOwnedMesh(headBone,new THREE.SphereGeometry(.016*(face.noseWidth||1),12,10),faceSkin,ownedGeometries,ownedMaterials);
+    nose.scale.set(.68,.92,.78);nose.position.set(0,-.024,.13);
+    const mouth=addOwnedMesh(headBone,new THREE.CapsuleGeometry(.0035,.022,3,7),faceDark,ownedGeometries,ownedMaterials);
+    mouth.rotation.z=Math.PI/2;mouth.position.set(0,-.059,.12);
     if(look.unibrow){
       const brow=addOwnedMesh(headBone,new THREE.BoxGeometry(.102,.012,.015),hairMat,ownedGeometries,ownedMaterials);
       brow.position.set(0,.047,.105);
