@@ -41,3 +41,10 @@ test('mode selection synchronizes accessible pressed state and match CTA copy', 
   assert.ok(main.includes("TIP-OFF READY · 3V3"));
   assert.ok(main.includes("TIP-OFF READY</small>경기 시작"));
 });
+
+test('mobile HUD and shot meter no longer overlap the virtual joystick hit area',async()=>{
+  const css=await readFile(new URL('../src/style.css',import.meta.url),'utf8');
+  assert.ok(css.includes('.left-hud{left:10px;bottom:110px;width:128px;padding:9px}'));
+  assert.ok(css.includes('.shot-meter{bottom:220px;width:min(250px,calc(100% - 34px))}'));
+  assert.ok(css.includes('.mobile-stick{width:96px;height:96px;flex:0 0 96px}'));
+});

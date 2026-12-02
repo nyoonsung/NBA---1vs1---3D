@@ -337,3 +337,12 @@ test('defensive matchup selection reassigns missing marks and handles empty atta
   assert.equal(chooseDefensiveMark(defender,[],'removed',2.2),null);
   assert.throws(()=>chooseDefensiveMark(defender,candidates,'new-mark',-1),TypeError);
 });
+
+test('CPU pass scoring picks nearest-defender spacing and ignores invalid defenders without mapped arrays',()=>{
+  const open=scoreCpuPassTarget({x:0,z:-4},[{x:3,z:-4},{x:-4,z:-4}],{x:0,z:-12.7});
+  const crowded=scoreCpuPassTarget({x:0,z:-4},[{x:.4,z:-4},{x:-1,z:-4}],{x:0,z:-12.7});
+  assert.ok(open>crowded);
+  const noValidDefenders=scoreCpuPassTarget({x:0,z:-4},[null,{x:NaN,z:0}],{x:0,z:-12.7});
+  const emptyDefense=scoreCpuPassTarget({x:0,z:-4},[],{x:0,z:-12.7});
+  assert.equal(noValidDefenders,emptyDefense);
+});

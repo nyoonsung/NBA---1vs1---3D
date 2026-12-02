@@ -881,3 +881,12 @@ button{cursor:pointer}
   .splash-enter,.mode-option,.primary-btn,.meta-menu-button{transition:none!important}
   .splash-enter::before{display:none}
 }
+
+/* Final mobile gameplay layout overrides: separate the left HUD, shot meter and virtual controls. */
+@media(max-width:760px){
+  .left-hud{left:10px;bottom:110px;width:128px;padding:9px}
+  .shot-meter{bottom:220px;width:min(250px,calc(100% - 34px))}
+  .mobile-controls{bottom:13px;align-items:flex-end}
+  .mobile-stick{width:96px;height:96px;flex:0 0 96px}
+  .mobile-actions{grid-template-columns:repeat(2,58px);gap:7px}
+}

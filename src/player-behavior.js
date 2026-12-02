@@ -339,8 +339,18 @@ export function chooseAttackLane(ball,defenders=[],hoop={x:0,z:-6.35}) {
 }
 
 export function scoreCpuPassTarget(target,defenders=[],hoop={x:0,z:-6.35}) {
-  if(!target||![target.x,target.z].every(Number.isFinite))return -Infinity;
-  const nearest=defenders.length?Math.min(...defenders.map(d=>Math.hypot(target.x-d.x,target.z-d.z))):3;
+  if(!target||![target.x,target.z,hoop?.x,hoop?.z].every(Number.isFinite))return -Infinity;
+  // This helper runs during the CPU decision loop; avoid map/spread allocations.
+  let nearest=3;
+  if(defenders.length){
+    nearest=Infinity;
+    for(const defender of defenders){
+      if(!defender||![defender.x,defender.z].every(Number.isFinite))continue;
+      const distance=Math.hypot(target.x-defender.x,target.z-defender.z);
+      if(distance<nearest)nearest=distance;
+    }
+    if(!Number.isFinite(nearest))nearest=3;
+  }
   const hoopDistance=Math.hypot(target.x-hoop.x,target.z-hoop.z);
   return nearest*1.25-hoopDistance*.08;
 }
