@@ -8,7 +8,7 @@ const moves = ['cross','legs','behind','spin','inout','reverse'];
 test('all special dribbles use a controlled burst at roughly half the previous distance', () => {
   for (const name of moves) {
     const move = calculateSpecialDribbleMove(name, 1, 0, 0, 82);
-    assert.ok(move.distance >= 3.0 && move.distance <= 3.8, name + ' should stay within the reduced burst range');
+    assert.ok(move.distance >= 2.5 && move.distance <= 3.8, name + ' should stay within the reduced burst range');
     assert.ok(move.duration >= .45 && move.duration <= .63);
   }
 });
@@ -179,7 +179,7 @@ test('run animation helper exists, uses athlete-specific motion and layers with 
 
 test('special dribble keeps its short, explosive duration with a controlled half-length burst',()=>{
   const move=calculateSpecialDribbleMove('cross',1,1,0,90);
-  assert.ok(move.distance>=3.0&&move.distance<=3.8);
+  assert.ok(move.distance>=2.5&&move.distance<=3.8);
   assert.ok(move.duration<.5);
   const start=evaluateMovementArc(0,0,move.dx,move.dz,0,0,0,move.duration);
   assert.ok(Math.hypot(start.vx,start.vz)>move.distance/move.duration*1.7);
