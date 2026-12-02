@@ -33,9 +33,17 @@ test('dribble movement rejects unknown moves and invalid numeric input', () => {
   assert.throws(() => calculateSpecialDribbleMove('cross', 1, 0, NaN, 82), TypeError);
 });
 
-test('special-move pose keeps its torso twist instead of being overwritten by the idle dribble pose', async () => {
+test('special-move pose preserves its upper-body twist while lowering the dribble base', async () => {
   const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.ok(source.includes('if(special)return;'));
+  const start=source.indexOf('function applyBallHandlingPose(player,time,moving,special=false)');
+  const end=source.indexOf('function applyPlayerRunStyle(player,time,isBallHandler=false)',start);
+  const block=source.slice(start,end);
+  const specialStart=block.indexOf('if(special){');
+  const specialEnd=block.indexOf('return;',specialStart);
+  const special=block.slice(specialStart,specialEnd);
+  assert.ok(special.includes("applyPoseJoint(player,'thigh_l','legL',pose.thighL)"));
+  assert.ok(special.includes("applyPoseJoint(player,'calf_r','kneeR',pose.calfR)"));
+  assert.ok(!special.includes("applyPoseJoint(player,'spine_02'"));
   assert.ok(source.includes('calculateSpecialDribbleMove(name,hand,direction,startYaw,handle)'));
 });
 
