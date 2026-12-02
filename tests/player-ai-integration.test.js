@@ -183,3 +183,17 @@ test('player movement uses endurance for sprint drain and recovery and fatigue a
   assert.ok(movement.includes('staminaProfile.recoveryPerSecond'));
   assert.ok(movement.includes('*tired;'));
 });
+
+test('CPU handler and 3v3 support runners spend and recover stamina through the shared stepper',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const supportStart=source.indexOf('function moveSupportPlayer(');
+  const supportEnd=source.indexOf('function updateTeamAI(dt)',supportStart);
+  const support=source.slice(supportStart,supportEnd);
+  const cpuStart=source.indexOf('function cpuThink(dt)');
+  const cpuEnd=source.indexOf('const makeRotationTrack',cpuStart);
+  const cpu=source.slice(cpuStart,cpuEnd);
+  assert.ok(support.includes('advancePlayerStamina(player.stamina??100,endurance,dt,sprinting)'));
+  assert.ok(support.includes('stamina.speedScale'));
+  assert.ok(cpu.includes('advancePlayerStamina(cpu.stamina??100,cpu.data.stats.stamina??80,dt,sprinting)'));
+  assert.ok(cpu.includes('cpuStamina.speedScale'));
+});
