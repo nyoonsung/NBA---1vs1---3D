@@ -37,3 +37,17 @@ export function normalizeKeyBindings(saved) {
   normalized.pause = 'KeyL';
   return normalized;
 }
+const PAUSE_FOCUS_BLOCKER = 'button,a,input,select,textarea,[role="button"],[contenteditable]:not([contenteditable="false"])';
+
+/**
+ * Only treat an unmodified physical L press on the game surface as a pause
+ * shortcut. Keys sent while a UI control is focused must not activate pause.
+ */
+export function isPauseShortcut(event) {
+  if (!event || event.code !== 'KeyL' || event.repeat) return false;
+  if (event.ctrlKey || event.altKey || event.metaKey) return false;
+  const target = event.target;
+  if (target?.isContentEditable) return false;
+  if (typeof target?.closest === 'function' && target.closest(PAUSE_FOCUS_BLOCKER)) return false;
+  return true;
+}

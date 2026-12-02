@@ -7,7 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
 import { calculateSpecialDribbleMove, resolvePlayerMovementInput } from './player-movement.js';
-import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings } from './key-bindings.js';
+import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateRunPose,
@@ -3185,6 +3185,7 @@ function clearGameplayInput(){
   if(knob)knob.style.transform='translate(0,0)';
   document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
 }
+let lastFrameRecoveryToastAt=0;
 function updateFrame(now) {
   // Schedule first so one simulation error cannot permanently stop rendering.
   requestAnimationFrame(updateFrame);
@@ -3212,14 +3213,19 @@ function updateFrame(now) {
     updateCourtEffects(dt);updateBallTrail(dt);updateScoreParticles(dt);
     composer.render();
   }catch(error){
-    console.error('[COURTSIDE] Frame recovered after gameplay error:',error);
-    if(game.started&&!game.finished){
-      game.paused=true;game.charging=false;
+    // A transient frame error must never force the player into the pause menu.
+    // Keep the match state live, clear only a possibly-stuck shot charge, and
+    // let the next animation frame recover normally.
+    console.error('[COURTSIDE] Frame recovered after gameplay error; continuing match:',error);
+    if(game.started&&!game.finished&&game.charging){
+      game.charging=false;
+      game.chargeValue=0;
       $('shot-meter').classList.add('hidden');
-      $('pause-screen').classList.remove('hidden');
-      $('pause-screen').querySelector('h2').textContent='GAME RECOVERED';
-      $('resume-btn').classList.remove('hidden');
-      showToast('PLAY PAUSED · PRESS RESUME','#ffd27e');
+    }
+    const now=performance.now();
+    if(game.started&&!game.finished&&now-lastFrameRecoveryToastAt>3500){
+      lastFrameRecoveryToastAt=now;
+      try{showToast('일부 동작을 복구하며 경기를 계속합니다.','#ffd27e');}catch{}
     }
     try{renderer.render(scene,camera);}catch(renderError){console.error('[COURTSIDE] Fallback render failed:',renderError);}
   }
@@ -3244,7 +3250,7 @@ $('enter-game-btn').addEventListener('click',()=>{
   $('start-screen').classList.remove('hidden');
 });
 $('start-btn').addEventListener('click',startGame);
-$('pause-btn').addEventListener('click',pauseGame);
+$('pause-btn').addEventListener('click',()=>{pauseGame();$('pause-btn').blur();});
 $('menu-btn').addEventListener('click',()=>{
   game.paused=true;
   $('pause-screen').classList.add('hidden');
@@ -3255,6 +3261,7 @@ $('resume-btn').addEventListener('click',()=>{
   clearGameplayInput();
   game.paused=false;
   $('pause-screen').classList.add('hidden');
+  $('resume-btn').blur();
 });
 $('restart-btn').addEventListener('click',()=>{
   clearGameplayInput();
@@ -3282,16 +3289,33 @@ function action(name,phase='tap') {
   if(name==='pass')passBall();
   if(name==='check')checkBall();
 }
+function blurFocusedControl(){
+  const active=document.activeElement;
+  if(active&&active!==document.body&&active!==document.documentElement&&typeof active.blur==='function')active.blur();
+}
 document.querySelectorAll('[data-action]').forEach((btn)=>{
   const name=btn.dataset.action;
   if(name==='shoot'){
-    btn.addEventListener('pointerdown',(e)=>{e.preventDefault();if(btn.setPointerCapture&&e.pointerId!==undefined)btn.setPointerCapture(e.pointerId);action(name,'down');});
-    ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>action(name,'up')));
-  }else btn.addEventListener('click',()=>action(name));
+    btn.addEventListener('pointerdown',(e)=>{
+      e.preventDefault();
+      // Prevent a previously focused pause/menu button from keeping keyboard activation.
+      blurFocusedControl();
+      if(btn.setPointerCapture&&e.pointerId!==undefined)btn.setPointerCapture(e.pointerId);
+      action(name,'down');
+    });
+    ['pointerup','pointercancel','pointerleave','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>{
+      action(name,'up');
+      btn.blur();
+    }));
+  }else btn.addEventListener('click',()=>{
+    action(name);
+    btn.blur();
+  });
 });
 document.querySelectorAll('[data-sprint]').forEach((button)=>{
   const start=(event)=>{
     event.preventDefault();
+    blurFocusedControl();
     sprintHeld=true;
     button.classList.add('is-running');
     if(button.setPointerCapture&&event.pointerId!==undefined)button.setPointerCapture(event.pointerId);
@@ -3338,7 +3362,11 @@ window.addEventListener('keydown',(e)=>{
   if(e.code==='KeyX')performDribble('inout');
   if(e.code==='KeyC')performDribble('reverse');
   // Pause is deliberately fixed to L. Ignore obsolete/localStorage pause bindings.
-  if(e.code==='KeyL'){pauseGame();return;}
+  if(isPauseShortcut(e)){
+    e.preventDefault();
+    pauseGame();
+    return;
+  }
 });
 window.addEventListener('keyup',(e)=>{
   keys.delete(e.code);
