@@ -4,7 +4,7 @@ import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget
 } from '../src/player-behavior.js';
 
 test('named players have meaningfully distinct shot-form profiles',()=>{
@@ -248,4 +248,36 @@ test('CPU handle rating unlocks a wider dribble repertoire with deterministic mo
   assert.equal(chooseCpuDribbleMove(80,.99),'inout');
   assert.equal(chooseCpuDribbleMove(100,.99),'reverse');
   assert.throws(()=>chooseCpuDribbleMove(80,1.2),RangeError);
+});
+
+test('3v3 bigs move through screen, roll and short-roll positions toward either basket',()=>{
+  const handler={x:2,z:0};
+  const screen=calculateOffBallSupportTarget('C',handler,-1,.5,0);
+  const roll=calculateOffBallSupportTarget('PF',handler,-1,2.8,0);
+  const shortRoll=calculateOffBallSupportTarget('C',handler,-1,5.2,0);
+  assert.equal(screen.role,'screen');
+  assert.equal(roll.role,'roll');
+  assert.equal(shortRoll.role,'short-roll');
+  assert.ok(screen.x<handler.x&&screen.z<handler.z);
+  assert.ok(roll.z<screen.z);
+  const farScreen=calculateOffBallSupportTarget('PF',handler,1,.5,0);
+  assert.ok(farScreen.z>handler.z);
+});
+test('3v3 guards space opposite corners while wings can cut to the rim',()=>{
+  const handler={x:2,z:0};
+  const weak=calculateOffBallSupportTarget('SG',handler,-1,.5,0);
+  const cut=calculateOffBallSupportTarget('SF',handler,-1,.5,1);
+  const strong=calculateOffBallSupportTarget('SF',handler,-1,3,1);
+  const outlet=calculateOffBallSupportTarget('PG',handler,-1,1,2);
+  assert.equal(weak.role,'weak-corner');
+  assert.equal(cut.role,'baseline-cut');
+  assert.equal(strong.role,'strong-corner');
+  assert.equal(outlet.role,'top-outlet');
+  assert.ok(weak.x<0&&strong.x>0);
+  assert.ok(cut.z<handler.z);
+  assert.ok(Math.abs(outlet.x)<3.2);
+});
+test('off-ball target rejects invalid player roles and attack directions',()=>{
+  assert.throws(()=>calculateOffBallSupportTarget('G',{x:0,z:0},-1,0),TypeError);
+  assert.throws(()=>calculateOffBallSupportTarget('C',{x:0,z:0},0,0),TypeError);
 });
