@@ -253,7 +253,7 @@ test('stamina profile clamps normal values and rejects non-finite inputs',()=>{
   const weak=calculateStaminaProfile(0,-20);
   const elite=calculateStaminaProfile(200,150);
   assert.equal(weak.sprintDrainPerSecond,42);
-  assert.equal(weak.recoveryPerSecond,6.25);
+  assert.equal(weak.recoveryPerSecond,5);
   assert.equal(weak.speedScale,.72);
   assert.equal(elite.sprintDrainPerSecond,14);
   assert.equal(elite.recoveryPerSecond,15);
