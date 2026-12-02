@@ -159,3 +159,16 @@ test('big teammates play an actual screening stance when they reach their off-ba
   assert.ok(animation.includes("atScreenSpot?'screen':'idle'"));
   assert.ok(animation.includes("['idle','run','dribble','screen'].includes(desired)"));
 });
+
+test('team help defense chooses an eligible ball-reaching defender instead of only the nearest player',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const behaviorSource=await readFile(new URL('../src/player-behavior.js',import.meta.url),'utf8');
+  const start=source.indexOf("if(game.ballState==='flight'&&game.clock-game.releaseAt<.28&&!game.autoBlockAttempted)");
+  const end=source.indexOf('const defensePace',start);
+  const block=source.slice(start,end);
+  assert.ok(block.includes('findBestBlocker(defenders,shooter,ball.position,game.clock,1.65)'));
+  assert.ok(block.includes('const blocker=candidate?.player'));
+  assert.ok(block.includes('game.autoBlockAttempted=true'));
+  assert.ok(behaviorSource.includes('export function findBestBlocker('));
+  assert.ok(behaviorSource.includes('isBlockInRange(projected,ball)'));
+});

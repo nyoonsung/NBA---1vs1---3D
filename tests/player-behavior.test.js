@@ -4,7 +4,7 @@ import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget,findBestBlocker
 } from '../src/player-behavior.js';
 
 test('named players have meaningfully distinct shot-form profiles',()=>{
@@ -280,4 +280,28 @@ test('3v3 guards space opposite corners while wings can cut to the rim',()=>{
 test('off-ball target rejects invalid player roles and attack directions',()=>{
   assert.throws(()=>calculateOffBallSupportTarget('G',{x:0,z:0},-1,0),TypeError);
   assert.throws(()=>calculateOffBallSupportTarget('C',{x:0,z:0},0,0),TypeError);
+});
+
+test('help-block selection chooses the closest defender who can actually reach the current ball',()=>{
+  const shooter={x:0,z:0};
+  const ball={x:1.2,y:2.1,z:0};
+  const closestToShooter={x:.1,z:0,aiBlockCooldown:0};
+  const closerToBall={x:1.1,z:0,aiBlockCooldown:0};
+  const selected=findBestBlocker([closestToShooter,closerToBall],shooter,ball,1);
+  assert.equal(selected.player,closerToBall);
+  assert.ok(selected.ballDistance<.11);
+  assert.ok(selected.shooterDistance<1.2);
+});
+test('help-block selection ignores defenders outside shooter reach, ball reach, or cooldown',()=>{
+  const shooter={x:0,z:0};
+  const ball={x:.9,y:2.1,z:0};
+  const cooled={x:.8,z:0,aiBlockCooldown:4};
+  const tooFarFromBall={x:-1.5,z:0,aiBlockCooldown:0};
+  const tooFarFromShooter={x:2,z:0,aiBlockCooldown:0};
+  assert.equal(findBestBlocker([cooled,tooFarFromBall,tooFarFromShooter],shooter,ball,2),null);
+  assert.equal(findBestBlocker([{x:.2,z:0}],shooter,{x:0,y:3.7,z:0},1),null);
+});
+test('help-block selector rejects invalid clocks and distances',()=>{
+  assert.throws(()=>findBestBlocker([],{x:0,z:0},{x:0,y:2,z:0},NaN),TypeError);
+  assert.throws(()=>findBestBlocker([],{x:0,z:0},{x:0,y:2,z:0},1,0),TypeError);
 });

@@ -13,7 +13,7 @@ import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget,findBestBlocker
 } from './player-behavior.js';
 import './style.css';
 
@@ -3591,19 +3591,17 @@ function cpuThink(dt) {
       ? (cpuTeam.length?cpuTeam:[cpu])
       : userTeam.filter(player=>player!==user);
     const shooter=shootingTeam==='user'?user:cpu;
-    const nearestBlocker=findNearestPlayer(defenders,shooter);
-    const blocker=nearestBlocker.player;
-    if(blocker&&nearestBlocker.distance<1.65){
-      const projectedBlocker={...blocker,vy:5.8};
-      if(isBlockInRange(projectedBlocker,ball.position)&&blocker.aiBlockCooldown<game.clock){
-        game.autoBlockAttempted=true;
-        blocker.aiBlockCooldown=game.clock+1.38;
-        const blockRead=clamp(.14+(getEffectiveStat(blocker,'block')-getEffectiveStat(shooter,'shooting'))/300,.08,.32);
-        blocker.action='block';blocker.actionTime=.52;blocker.vy=5.8;blocker.onGround=false;
-        if(Math.random()<blockRead){
-          registerSuccessfulBlock(defendingTeam,blocker);
-          return;
-        }
+    const candidate=findBestBlocker(defenders,shooter,ball.position,game.clock,1.65);
+    const blocker=candidate?.player;
+    if(blocker){
+      // Mark the shot as challenged only after a defender can physically reach the ball.
+      game.autoBlockAttempted=true;
+      blocker.aiBlockCooldown=game.clock+1.38;
+      const blockRead=clamp(.14+(getEffectiveStat(blocker,'block')-getEffectiveStat(shooter,'shooting'))/300,.08,.32);
+      blocker.action='block';blocker.actionTime=.52;blocker.vy=5.8;blocker.onGround=false;
+      if(Math.random()<blockRead){
+        registerSuccessfulBlock(defendingTeam,blocker);
+        return;
       }
     }
   }
