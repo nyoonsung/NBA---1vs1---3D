@@ -4,7 +4,7 @@ import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
   getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,isInPaintArea,isGoodShotTiming,getShotTimingScore,
-  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget,findBestBlocker
+  calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget,findBestBlocker,chooseDefensiveMark
 } from '../src/player-behavior.js';
 
 test('named players have meaningfully distinct shot-form profiles',()=>{
@@ -304,4 +304,35 @@ test('help-block selection ignores defenders outside shooter reach, ball reach, 
 test('help-block selector rejects invalid clocks and distances',()=>{
   assert.throws(()=>findBestBlocker([],{x:0,z:0},{x:0,y:2,z:0},NaN),TypeError);
   assert.throws(()=>findBestBlocker([],{x:0,z:0},{x:0,y:2,z:0},1,0),TypeError);
+});
+
+test('defensive assignments stay stable when another attacker is only slightly closer',()=>{
+  const defender={x:0,z:0};
+  const first={x:-1.5,z:0,data:{id:'wing-a'}};
+  const second={x:.6,z:0,data:{id:'wing-b'}};
+  const initial=chooseDefensiveMark(defender,[first,second],null,2.2);
+  assert.equal(initial.player,second);
+  assert.equal(initial.switched,true);
+  const crossed=chooseDefensiveMark(defender,[{...first,x:-.2}, {...second,x:1.4}], 'wing-b',2.2);
+  assert.equal(crossed.player.data.id,'wing-b');
+  assert.equal(crossed.switched,false);
+});
+test('defensive assignments switch only when a new attacker is clearly closer',()=>{
+  const defender={x:0,z:0};
+  const current={x:-3,z:0,data:{id:'current'}};
+  const challenger={x:.4,z:0,data:{id:'challenger'}};
+  const stay=chooseDefensiveMark(defender,[current,challenger],'current',2.2);
+  assert.equal(stay.player,current);
+  const switchNow=chooseDefensiveMark(defender,[current,{...challenger,x:.3}],'current',2.2);
+  assert.equal(switchNow.player.data.id,'challenger');
+  assert.equal(switchNow.switched,true);
+});
+test('defensive matchup selection reassigns missing marks and handles empty attackers',()=>{
+  const defender={x:0,z:0};
+  const candidates=[{x:1,z:0,data:{id:'new-mark'}}];
+  const reassigned=chooseDefensiveMark(defender,candidates,'removed',2.2);
+  assert.equal(reassigned.player,candidates[0]);
+  assert.equal(reassigned.switched,true);
+  assert.equal(chooseDefensiveMark(defender,[],'removed',2.2),null);
+  assert.throws(()=>chooseDefensiveMark(defender,candidates,'new-mark',-1),TypeError);
 });
