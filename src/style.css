@@ -152,6 +152,12 @@ button{cursor:pointer}
   .controls-hud{width:172px;right:12px}.action-btn{height:70px}.bottom-hint{left:205px;gap:10px}
 }
 @media(max-width:760px){
+  /* Keep the stamina/shot-clock panel between the central shot meter and touch controls. */
+  .left-hud{left:10px;bottom:110px;width:128px;padding:9px}
+  .shot-meter{bottom:220px;width:min(250px,calc(100% - 34px))}
+  .mobile-controls{bottom:13px;align-items:flex-end}
+  .mobile-stick{width:96px;height:96px;flex:0 0 96px}
+  .mobile-actions{grid-template-columns:repeat(2,58px);gap:7px}
   .topbar{height:52px;padding:0 13px}.top-center{font-size:7px;letter-spacing:1px}.brand{font-size:13px;letter-spacing:1.4px}.brand-mark{width:27px;height:27px}
   .scoreboard{top:63px;left:10px;width:min(340px,calc(100% - 20px));padding:9px 10px;grid-template-columns:1fr 78px 1fr}
   .score-name{font-size:13px}.score-numbers{font-size:29px}.score-sub{font-size:6px}.team-label{font-size:7px}.status-pill{top:137px;font-size:7px}
