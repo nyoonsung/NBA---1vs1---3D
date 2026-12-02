@@ -23,10 +23,10 @@ test('check-ball movement starts automatically and rebound movement is available
 });
 
 test('render quality is bounded and uses lower-cost shadow and bloom settings',()=>{
-  assert.ok(main.includes('innerWidth < 760 ? 1.0 : 1.35'));
+  assert.ok(main.includes('innerWidth < 760 ? 1.0 : 1.2'));
   assert.ok(main.includes('THREE.PCFShadowMap'));
   assert.ok(main.includes('innerWidth >= 1000'));
-  assert.ok(main.includes('innerWidth < 760 ? 512 : 1024'));
+  assert.ok(main.includes('innerWidth < 760 ? 512 : 768'));
 });
 
 test('net animation updates typed arrays without per-frame temporary position arrays',()=>{
