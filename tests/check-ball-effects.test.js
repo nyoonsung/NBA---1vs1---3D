@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { isPauseShortcut } from '../src/key-bindings.js';
 
 const source = await readFile(new URL('../src/main.js', import.meta.url), 'utf8');
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
@@ -30,7 +31,9 @@ test('animation loop schedules its next frame before simulation and has a recove
   const frame=source.slice(start,end);
   assert.ok(frame.indexOf('requestAnimationFrame(updateFrame);') < frame.indexOf('try{'));
   assert.ok(frame.includes('catch(error)'));
-  assert.ok(frame.includes("textContent='GAME RECOVERED'"));
+  assert.ok(frame.includes('Frame recovered after gameplay error; continuing match'));
+  assert.ok(!frame.includes('game.paused=true'));
+  assert.ok(!frame.includes("$('pause-screen').classList.remove('hidden')"));
   assert.ok(frame.includes('renderer.render(scene,camera)'));
 });
 
@@ -126,11 +129,17 @@ test('blank-page fallback and arena atmosphere are no longer bright cyan', () =>
 });
 
 
-test('pause hotkey is fixed to L and does not depend on a stale saved binding',()=>{
-  assert.ok(source.includes("if(e.code==='KeyL'){pauseGame();return;}"));
+test('pause hotkey is fixed to L and ignores keys sent while UI controls are focused',()=>{
+  assert.ok(source.includes('isPauseShortcut(e)'));
+  assert.ok(!source.includes("if(e.code==='KeyL'){pauseGame();return;}"));
   assert.ok(!source.includes('if(e.code===keyBindings.pause)pauseGame()'));
   assert.ok(source.includes("pause:'KeyL'" )===false,'pause binding is sourced from validated key module');
   assert.ok(source.includes('normalizeKeyBindings(saved)'));
+  const base={code:'KeyL',repeat:false,ctrlKey:false,altKey:false,metaKey:false};
+  assert.equal(isPauseShortcut({...base,target:{isContentEditable:false,closest:()=>null}}),true);
+  assert.equal(isPauseShortcut({...base,target:{isContentEditable:false,closest:()=>({})}}),false);
+  assert.equal(isPauseShortcut({...base,target:{isContentEditable:true,closest:()=>null}}),false);
+  assert.equal(isPauseShortcut({...base,code:'KeyW',target:{isContentEditable:false,closest:()=>null}}),false);
 });
 
 test('pausing clears held keyboard, touch and shoot-charge state',()=>{
