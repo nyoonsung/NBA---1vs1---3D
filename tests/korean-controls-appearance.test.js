@@ -16,10 +16,10 @@ test('menus, HUD and controls are Korean-first',()=>{
   assert.ok(main.includes('localizeUiText(message)'));
 });
 
-test('check-ball movement starts automatically and the player can move during a shot or pass',()=>{
+test('check-ball movement starts automatically and the player can move during shots, passes or 3v3 rebounds',()=>{
   assert.ok(main.includes("game.carrier==='user'&&game.ballState==='held'&&input.magnitude>.04)checkBall()"));
-  assert.ok(main.includes("game.ballState==='flight'||game.ballState==='pass'"));
-  assert.ok(!main.includes("game.ballState==='loose'"));
+  assert.ok(main.includes("game.ballState==='flight'||game.ballState==='pass'||game.ballState==='loose'"));
+  assert.ok(main.includes("game.ballState==='loose'&&game.reboundPending"));
   assert.ok(html.includes('id="check-hint"'));
 });
 

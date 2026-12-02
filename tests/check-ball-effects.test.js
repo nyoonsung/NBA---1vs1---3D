@@ -197,29 +197,34 @@ test('idle court effects skip geometry updates and scoreboard DOM refresh is thr
 });
 
 
-test('missed shots hand possession to the opponent without a rebound phase',()=>{
-  assert.ok(source.includes('function finishMissedShot(){'));
-  assert.ok(source.includes("const nextTeam=game.carrier==='user'?'cpu':'user'"));
-  assert.ok(source.includes('resetForCheck(nextTeam)'));
+test('3v3 missed shots remain live for rebounds while 1v1 still awards check-ball',()=>{
+  const finishStart=source.indexOf('function finishMissedShot()');
+  const finishEnd=source.indexOf('function stepBallPhysics(dt)',finishStart);
+  const finish=source.slice(finishStart,finishEnd);
+  assert.ok(finish.includes("if(selectedMode==='3v3')"));
+  assert.ok(finish.includes("return beginReboundPlay('missed')"));
+  assert.ok(finish.includes("resetForCheck(nextTeam)"));
+  assert.ok(source.includes("game.ballState='loose'"));
   const shotStart=source.indexOf('function updateShot(dt)');
   const shotEnd=source.indexOf('function updateMovement(dt)',shotStart);
   const shot=source.slice(shotStart,shotEnd);
-  assert.ok(!shot.includes('closestPlayerInTeam'));
-  assert.ok(!shot.includes('TEAM REBOUND'));
-  assert.ok(shot.includes('finishMissedShot()'));
-  assert.ok(!source.includes("game.ballState='loose'"));
-  assert.ok(!source.includes("game.ballState==='loose'"));
+  assert.ok(shot.includes("game.ballState==='flight'||game.ballState==='loose'"));
+  assert.ok(shot.includes('attemptReboundCollection(dt)'));
 });
 
-test('successful user blocks award possession to the defending side directly',()=>{
-  const start=source.indexOf('function tryBlock()');
-  const end=source.indexOf('function checkBall()',start);
-  const block=source.slice(start,end);
-  assert.ok(block.includes("resetForCheck('user')"));
-  assert.ok(!block.includes("game.ballState='loose'"));
-  const cpuStart=source.indexOf("if(game.ballState==='flight'&&game.carrier==='user'&&game.clock-game.releaseAt<.2)");
-  const cpuEnd=source.indexOf('\n  const max=cpu.data.stats.speed',cpuStart);
+test('blocks use a narrow ball reach and produce a rebound only in 3v3',()=>{
+  const reboundStart=source.indexOf('function registerSuccessfulBlock(');
+  const reboundEnd=source.indexOf('function jumpForRebound',reboundStart);
+  const block=source.slice(reboundStart,reboundEnd);
+  assert.ok(block.includes("if(selectedMode==='3v3')beginReboundPlay('block',defendingTeam,blocker)"));
+  assert.ok(block.includes('else resetForCheck(defendingTeam)'));
+  const userStart=source.indexOf('function tryBlock()');
+  const userEnd=source.indexOf('function checkBall()',userStart);
+  const userBlock=source.slice(userStart,userEnd);
+  assert.ok(userBlock.includes('isBlockInRange(user,ball.position)'));
+  assert.ok(userBlock.includes('defenderDistance<1.7'));
+  const cpuStart=source.indexOf("if(game.ballState==='flight'&&game.carrier==='user'&&game.clock-game.releaseAt<.28)");
+  const cpuEnd=source.indexOf('\n  const defensePace',cpuStart);
   const cpuBlock=source.slice(cpuStart,cpuEnd);
-  assert.ok(cpuBlock.includes("resetForCheck('cpu')"));
-  assert.ok(!cpuBlock.includes("game.ballState='loose'"));
+  assert.ok(cpuBlock.includes('isBlockInRange(projectedCpu,ball.position)'));
 });

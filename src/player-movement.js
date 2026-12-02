@@ -99,8 +99,9 @@ export function evaluateMovementArc(startX,startZ,deltaX,deltaZ,startVX,startVZ,
   const momentumRate=remaining*(1-3*p);
   const distance=Math.hypot(deltaX,deltaZ)||1;
   const snapAmplitude=Math.min(.28,distance*.07);
-  const snap=Math.sin(Math.PI*p)*snapAmplitude;
-  const snapRate=Math.PI*Math.cos(Math.PI*p)*snapAmplitude;
+  const snapWave=Math.sin(Math.PI*p);
+  const snap=snapWave*snapWave*snapAmplitude;
+  const snapRate=2*Math.PI*snapWave*Math.cos(Math.PI*p)*snapAmplitude;
   const sideX=deltaZ/distance,sideZ=-deltaX/distance;
   const x=startX+deltaX*travel+startVX*duration*momentum+sideX*snap;
   const z=startZ+deltaZ*travel+startVZ*duration*momentum+sideZ*snap;
