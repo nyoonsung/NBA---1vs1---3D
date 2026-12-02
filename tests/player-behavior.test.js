@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   getPlayerShotForm,evaluateShotPose,evaluateShotGatherPose,
-  getPlayerMotionProfile,evaluateRunPose,
+  getPlayerMotionProfile,evaluateRunPose,advanceJumpMotion,
   calculateCpuDefenseTarget,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent
 } from '../src/player-behavior.js';
 
@@ -89,4 +89,25 @@ test('per-player shot forms stay finite throughout the entire release animation'
       assert.ok(Object.values(pose).every(Number.isFinite),name+' at '+t);
     }
   }
+});
+
+
+test('jump takeoff, apex and landing are integrated smoothly with no position pop',()=>{
+  let jump=advanceJumpMotion(0,5.8,1/60);
+  assert.ok(jump.height>0&&jump.height<.11);
+  assert.equal(jump.onGround,false);
+  let peak=jump.height,frames=0;
+  while(!jump.onGround&&frames<120){
+    jump=advanceJumpMotion(jump.height,jump.velocity,1/60);
+    peak=Math.max(peak,jump.height);frames++;
+  }
+  assert.ok(peak>.8&&peak<1.2);
+  assert.ok(frames>35&&frames<90);
+  assert.deepEqual(jump,{height:0,velocity:0,onGround:true});
+});
+
+test('jump integration rejects invalid state and frame deltas',()=>{
+  assert.throws(()=>advanceJumpMotion(-1,5,.016),RangeError);
+  assert.throws(()=>advanceJumpMotion(0,5,.08),RangeError);
+  assert.deepEqual(advanceJumpMotion(0,0,1/60),{height:0,velocity:0,onGround:true});
 });

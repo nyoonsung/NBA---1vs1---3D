@@ -216,3 +216,15 @@ export function chooseCpuOffenseIntent({
   if(distanceToHoop<=4.8&&drive>=88&&pressure<.8)return 'drive';
   return 'attack';
 }
+
+
+/** Integrate a player's vertical jump with smooth takeoff and landing. */
+export function advanceJumpMotion(height,velocity,dt,gravity=16.5) {
+  if(![height,velocity,dt,gravity].every(Number.isFinite)||height<0||dt<0||gravity<=0||dt>.05)
+    throw new RangeError('Jump height, velocity, time and gravity must be valid');
+  if(height<=1e-9&&velocity<=0)return {height:0,velocity:0,onGround:true};
+  const nextVelocity=velocity-gravity*dt;
+  const nextHeight=height+(velocity+nextVelocity)*.5*dt;
+  if(nextHeight<=0&&nextVelocity<=0)return {height:0,velocity:0,onGround:true};
+  return {height:Math.max(0,nextHeight),velocity:nextVelocity,onGround:false};
+}

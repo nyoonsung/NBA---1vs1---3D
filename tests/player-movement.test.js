@@ -8,7 +8,7 @@ const moves = ['cross','legs','behind','spin','inout','reverse'];
 test('all special dribbles produce a clearly visible two-metre-plus burst', () => {
   for (const name of moves) {
     const move = calculateSpecialDribbleMove(name, 1, 0, 0, 82);
-    assert.ok(move.distance >= 2.0, name + ' should cover at least 2 metres');
+    assert.ok(move.distance >= 2.2, name + ' should cover an expanded 2.2-metre burst');
     assert.ok(move.duration >= .55 && move.duration <= .8);
   }
 });
@@ -154,4 +154,14 @@ test('dribble arc preserves its entry velocity and eases to zero at the end',()=
 test('movement arc rejects invalid timing and velocity parameters',()=>{
   assert.throws(()=>evaluateMovementArc(0,0,1,1,0,0,.5,0),TypeError);
   assert.throws(()=>advanceMovementVelocity(0,0,1,0,NaN),TypeError);
+});
+
+
+test('run animation helper exists, uses athlete-specific motion and layers with the dribble pose',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('function applyPlayerRunStyle(player,time,isBallHandler=false)'));
+  assert.ok(source.includes('evaluateRunPose(profile,time*profile.cadence,player.isSprinting)'));
+  const animation=source.slice(source.indexOf('function animatePlayer(player,dt,time)'),source.indexOf('function stepBallPhysics(dt)'));
+  assert.ok(animation.indexOf('applyPlayerRunStyle(player,time,isBallHandler)')<animation.indexOf('applyBallHandlingPose(player,time,moving,isSpecialDribble)'));
+  assert.ok(animation.includes('player.runAnimationRate=lerp'));
 });

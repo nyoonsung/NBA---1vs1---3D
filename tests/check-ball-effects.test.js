@@ -87,7 +87,7 @@ test('shot framing uses a stronger zoom, tighter ball tracking and impact shake'
   const start=source.indexOf('function updateCamera(dt)');
   const end=source.indexOf('\nfunction updateFrame',start);
   const camera=source.slice(start,end);
-  assert.ok(camera.includes('const shotPunch=ballInAir?0.88:closeFinish?0.42:game.charging?0.18:0'));
+  assert.ok(camera.includes('const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:0'));
   assert.ok(camera.includes('camera.updateProjectionMatrix()'));
   assert.ok(camera.includes('camera.position.x+=Math.sin(game.elapsed*48)*shake'));
   assert.ok(source.includes('updateBallTrail(dt)'));
@@ -177,5 +177,20 @@ test('movement uses velocity-based animation, longer cross-fades and body bankin
   assert.ok(source.includes('evaluateMovementArc(move.startX,move.startZ,move.dx,move.dz'));
   assert.ok(source.includes('next.fadeIn(.2).play()'));
   assert.ok(source.includes('player.group.rotation.z=lerp'));
-  assert.ok(source.includes('const PLAYER_MOVE_SPEED=4.35'));
+  assert.ok(source.includes('const PLAYER_MOVE_SPEED=4.85'));
+  assert.ok(source.includes('const PLAYER_SPRINT_SPEED=8.35'));
+  assert.ok(source.includes('const CPU_MOVE_SPEED=4.95'));
+  assert.ok(source.includes('const TEAMMATE_MOVE_SPEED=4.65'));
+  assert.ok(source.includes('const DRIVE_BURST_SPEED=6.35'));
+});
+
+
+test('idle court effects skip geometry updates and scoreboard DOM refresh is throttled',()=>{
+  const start=source.indexOf('function updateCourtEffects(dt)');
+  const end=source.indexOf('function updateScoreboard()',start);
+  const effects=source.slice(start,end);
+  assert.ok(effects.includes('if(pulse<.005&&game.rimPulse<.005)return;'));
+  assert.ok(effects.includes('rim.rotation.x=Math.PI/2+'));
+  assert.ok(source.includes('const SCOREBOARD_REFRESH_INTERVAL=.08'));
+  assert.ok(source.includes('scoreboardRefreshElapsed+=dt'));
 });

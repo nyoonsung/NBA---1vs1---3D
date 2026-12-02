@@ -153,11 +153,11 @@ test('out-of-bounds restart awards the opposite team from the last touch',()=>{
 test('game uses faster shared movement values for user, CPU and support players',async()=>{
   const fs=await import('node:fs');
   const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes('PLAYER_MOVE_SPEED=4.35'));
-  assert.ok(source.includes('PLAYER_SPRINT_SPEED=7.8'));
-  assert.ok(source.includes('CPU_MOVE_SPEED=4.6'));
-  assert.ok(source.includes('TEAMMATE_MOVE_SPEED=4.25'));
-  assert.ok(source.includes('DRIVE_BURST_SPEED=5.8'));
+  assert.ok(source.includes('PLAYER_MOVE_SPEED=4.85'));
+  assert.ok(source.includes('PLAYER_SPRINT_SPEED=8.35'));
+  assert.ok(source.includes('CPU_MOVE_SPEED=4.95'));
+  assert.ok(source.includes('TEAMMATE_MOVE_SPEED=4.65'));
+  assert.ok(source.includes('DRIVE_BURST_SPEED=6.35'));
 });
 test('ball visuals use visible tube seams and stronger spin during shots',async()=>{
   const fs=await import('node:fs');
@@ -181,4 +181,22 @@ test('rigged player uniform has fabric, trim, split shorts and detailed sneakers
   assert.ok(source.includes('hemRing'));
   assert.ok(source.includes('laceBar'));
   assert.ok(source.includes('wristBand'));
+});
+
+
+test('pass trajectory eases in and out to avoid abrupt handoff',()=>{
+  const start=vec(0,1,0),end=vec(4,1,-4);
+  const quarter=interpolatePassPosition(start,end,.25,.6);
+  const middle=interpolatePassPosition(start,end,.5,.6);
+  const threeQuarter=interpolatePassPosition(start,end,.75,.6);
+  assert.ok(quarter.x<1);
+  assert.ok(Math.abs(middle.x-2)<1e-9);
+  assert.ok(threeQuarter.x>3);
+});
+
+test('rim collision uses a swept broad phase before expensive contact sampling',async()=>{
+  const fs=await import('node:fs');
+  const source=fs.readFileSync(new URL('../src/ball-physics.js',import.meta.url),'utf8');
+  assert.ok(source.includes('const sweptNearRim='));
+  assert.ok(source.includes('if(sweptNearRim){'));
 });

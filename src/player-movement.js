@@ -27,8 +27,9 @@ export function calculateSpecialDribbleMove(name, hand, direction, yaw, handle) 
   const forwardZ = -Math.cos(yaw);
   const sideAmount = move.side * (name === 'cross' ? lateralSign : sideSign);
   const controlScale = 0.98 + clamp(handle, 0, 120) * 0.0032;
-  const dx = (sideX * sideAmount + forwardX * move.forward) * controlScale;
-  const dz = (sideZ * sideAmount + forwardZ * move.forward) * controlScale;
+  const burstScale = 1.12;
+  const dx = (sideX * sideAmount + forwardX * move.forward) * controlScale * burstScale;
+  const dz = (sideZ * sideAmount + forwardZ * move.forward) * controlScale * burstScale;
   return { dx, dz, duration: move.duration, distance: Math.hypot(dx, dz) };
 }
 

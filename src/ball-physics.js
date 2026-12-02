@@ -20,7 +20,9 @@ export function interpolatePassPosition(start,target,progress,arcHeight){
   const a=finiteVector(start,'pass start'),b=finiteVector(target,'pass target');
   if(!Number.isFinite(progress)||!Number.isFinite(arcHeight)||arcHeight<0)throw new RangeError('pass progress and arc height must be finite and non-negative');
   const t=Math.max(0,Math.min(1,progress));
-  return {x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t+Math.sin(t*Math.PI)*arcHeight,z:a.z+(b.z-a.z)*t};
+  // Quintic easing starts and ends at rest for a clean hand-to-hand catch.
+  const eased=t*t*t*(t*(t*6-15)+10);
+  return {x:a.x+(b.x-a.x)*eased,y:a.y+(b.y-a.y)*eased+Math.sin(eased*Math.PI)*arcHeight,z:a.z+(b.z-a.z)*eased};
 }
 export function solveBallisticVelocity(start,target,flightTime,gravity=BALL_PHYSICS.gravity,airDrag=BALL_PHYSICS.airDrag){
   const a=finiteVector(start,'start'),b=finiteVector(target,'target');
@@ -97,24 +99,33 @@ export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
     const radialDistance=Math.hypot(point.x-rim.x,point.z-rim.z);
     return Math.hypot(radialDistance-rr,point.y-rim.y);
   };
-  let collisionT=null,previousT=0;
-  if(distanceToRim(previous)<=contact)collisionT=0;
-  else{
-    const pathLength=Math.hypot(p.x-previous.x,p.y-previous.y,p.z-previous.z);
-    const samples=Math.max(16,Math.min(256,Math.ceil(pathLength/Math.max(.008,contact*.2))));
-    for(let sample=1;sample<=samples;sample++){
-      const t=sample/samples;
-      const point={x:previous.x+(p.x-previous.x)*t,y:previous.y+(p.y-previous.y)*t,z:previous.z+(p.z-previous.z)*t};
-      if(distanceToRim(point)<=contact){
-        let low=previousT,high=t;
-        for(let iteration=0;iteration<14;iteration++){
-          const middle=(low+high)*.5;
-          const midpoint={x:previous.x+(p.x-previous.x)*middle,y:previous.y+(p.y-previous.y)*middle,z:previous.z+(p.z-previous.z)*middle};
-          if(distanceToRim(midpoint)<=contact)high=middle;else low=middle;
+  let collisionT=null;
+  const rimReach=rr+contact;
+  // Cheap swept AABB rejection avoids rim-distance sampling on ordinary ball-flight steps.
+  const sweptNearRim=
+    Math.min(previous.x,p.x)<=rim.x+rimReach&&Math.max(previous.x,p.x)>=rim.x-rimReach&&
+    Math.min(previous.y,p.y)<=rim.y+contact&&Math.max(previous.y,p.y)>=rim.y-contact&&
+    Math.min(previous.z,p.z)<=rim.z+rimReach&&Math.max(previous.z,p.z)>=rim.z-rimReach;
+  if(sweptNearRim){
+    let previousT=0;
+    if(distanceToRim(previous)<=contact)collisionT=0;
+    else{
+      const pathLength=Math.hypot(p.x-previous.x,p.y-previous.y,p.z-previous.z);
+      const samples=Math.max(16,Math.min(256,Math.ceil(pathLength/Math.max(.008,contact*.2))));
+      for(let sample=1;sample<=samples;sample++){
+        const t=sample/samples;
+        const point={x:previous.x+(p.x-previous.x)*t,y:previous.y+(p.y-previous.y)*t,z:previous.z+(p.z-previous.z)*t};
+        if(distanceToRim(point)<=contact){
+          let low=previousT,high=t;
+          for(let iteration=0;iteration<14;iteration++){
+            const middle=(low+high)*.5;
+            const midpoint={x:previous.x+(p.x-previous.x)*middle,y:previous.y+(p.y-previous.y)*middle,z:previous.z+(p.z-previous.z)*middle};
+            if(distanceToRim(midpoint)<=contact)high=middle;else low=middle;
+          }
+          collisionT=high;break;
         }
-        collisionT=high;break;
+        previousT=t;
       }
-      previousT=t;
     }
   }
   if(collisionT!==null){
