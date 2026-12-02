@@ -319,11 +319,12 @@ test('defensive assignments stay stable when another attacker is only slightly c
 });
 test('defensive assignments switch only when a new attacker is clearly closer',()=>{
   const defender={x:0,z:0};
-  const current={x:-3,z:0,data:{id:'current'}};
+  const current={x:-1.6,z:0,data:{id:'current'}};
   const challenger={x:.4,z:0,data:{id:'challenger'}};
   const stay=chooseDefensiveMark(defender,[current,challenger],'current',2.2);
   assert.equal(stay.player,current);
-  const switchNow=chooseDefensiveMark(defender,[current,{...challenger,x:.3}],'current',2.2);
+  const distantCurrent={...current,x:-3};
+  const switchNow=chooseDefensiveMark(defender,[distantCurrent,{...challenger,x:.3}],'current',2.2);
   assert.equal(switchNow.player.data.id,'challenger');
   assert.equal(switchNow.switched,true);
 });
