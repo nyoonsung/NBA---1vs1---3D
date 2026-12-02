@@ -37,3 +37,14 @@ test('3v3 rebound pickup checks every teammate and makes the actual rebounder th
   assert.ok(collect.includes('secureRebound(candidates[0].team,candidates[0].player)'));
   assert.ok(collect.includes('secureRebound(nearest[0].team,nearest[0].player)'));
 });
+
+test('camera follows live 3v3 passes without using the aggressive shot zoom',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateCamera(dt)');
+  const end=source.indexOf('function clearGameplayInput()',start);
+  const camera=source.slice(start,end);
+  assert.ok(camera.includes("const ballInPass=game.started&&game.ballState==='pass'"));
+  assert.ok(camera.includes('const ballInView=ballInAir||ballInPass'));
+  assert.ok(camera.includes('ballInPass?.16'));
+  assert.ok(camera.includes('ballInPass?40'));
+});
