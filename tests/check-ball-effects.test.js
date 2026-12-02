@@ -274,3 +274,13 @@ test('passing ball uses a separate lightweight cyan trail instead of disabling t
   assert.ok(trail.includes("game.ballState==='pass'?0x83dfff"));
   assert.ok(trail.includes("game.ballState==='pass'?.48"));
 });
+
+test('3v3 user shots measure contest distance against every opposing defender',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function releaseShot(type=');
+  const end=source.indexOf('function startDrive()',start);
+  const shot=source.slice(start,end);
+  assert.ok(shot.includes("selectedMode==='3v3'&&cpuTeam.length?cpuTeam:[cpu]"));
+  assert.ok(shot.includes('findNearestPlayer(defendingPlayers,user).distance'));
+  assert.ok(shot.includes('const contest=clamp((1.75-defenderDist)/1.75,0,1)'));
+});
