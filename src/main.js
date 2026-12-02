@@ -1584,6 +1584,18 @@ const RIGGED_POSES={
     thigh_l:rigPose([0,0,0],[22,0,0],[-12,0,0],[-12,0,0],[-12,0,0]),
     thigh_r:rigPose([0,0,0],[-18,0,0],[12,0,0],[12,0,0],[12,0,0])
   }},
+  screen:{duration:1.1,poses:{
+    upperarm_l:rigPose([18,0,-18],[18,0,-22],[18,0,-22],[18,0,-22],[18,0,-18]),
+    upperarm_r:rigPose([18,0,18],[18,0,22],[18,0,22],[18,0,22],[18,0,18]),
+    lowerarm_l:rigPose([8,0,0],[12,0,0],[12,0,0],[12,0,0],[8,0,0]),
+    lowerarm_r:rigPose([8,0,0],[12,0,0],[12,0,0],[12,0,0],[8,0,0]),
+    thigh_l:rigPose([0,0,-7],[-7,0,-9],[-7,0,-9],[-7,0,-9],[0,0,-7]),
+    thigh_r:rigPose([0,0,7],[-7,0,9],[-7,0,9],[-7,0,9],[0,0,7]),
+    calf_l:rigPose([0,0,0],[14,0,0],[14,0,0],[14,0,0],[0,0,0]),
+    calf_r:rigPose([0,0,0],[14,0,0],[14,0,0],[14,0,0],[0,0,0]),
+    pelvis:rigPose([1,0,0],[2,0,0],[2,0,0],[2,0,0],[1,0,0]),
+    spine_02:rigPose([-2,0,0],[-3,0,0],[-3,0,0],[-3,0,0],[-2,0,0])
+  }},
   block:{duration:.58,poses:{
     upperarm_l:rigPose([4,0,-5],[32,0,-8],[112,0,-8],[112,0,-8],[112,0,-8]),
     upperarm_r:rigPose([4,0,5],[32,0,8],[112,0,8],[112,0,8],[112,0,8]),
@@ -3083,12 +3095,15 @@ function updateTeamAI(dt) {
       const spot=calculateOffBallSupportTarget(
         player.data.position,handler,attackDirection,game.clock,index
       );
+      player.offBallRole=spot.role;
+      player.offBallTargetX=spot.x;player.offBallTargetZ=spot.z;
       moveSupportPlayer(player,spot.x,spot.z,dt);
     });
   };
   const setDefensiveSpots=(defenders,attackers,handler)=>{
     const unmarked=attackers.filter(p=>p!==handler);
     defenders.forEach(player=>{
+      player.offBallRole='defense';
       let mark=handler,bestIndex=-1,bestDistance=Infinity;
       unmarked.forEach((candidate,index)=>{
         const distance=Math.hypot(candidate.x-player.x,candidate.z-player.z);
@@ -3663,6 +3678,14 @@ const PROCEDURAL_PLAYER_ANIMATIONS={
     legL:{x:[0,-.12,.2,.12,0]},legR:{x:[0,.2,-.12,-.1,0]},
     torso:{x:[0,-.1,-.14,-.04,0],z:[0,-.12,-.18,-.08,0]}
   }),
+  screen:makePoseClip('screen',1.1,{
+    armL:{x:[-.28,-.32,-.32,-.32,-.28],z:[.24,.31,.31,.31,.24]},
+    armR:{x:[-.28,-.32,-.32,-.32,-.28],z:[-.24,-.31,-.31,-.31,-.24]},
+    elbowL:{x:[.12,.18,.18,.18,.12]},elbowR:{x:[.12,.18,.18,.18,.12]},
+    legL:{x:[0,.12,.12,.12,0],z:[0,.08,.08,.08,0]},
+    legR:{x:[0,.12,.12,.12,0],z:[0,-.08,-.08,-.08,0]},
+    torso:{x:[-.04,-.06,-.06,-.06,-.04],z:[0,.015,.015,.015,0]}
+  }),
   drive:makePoseClip('drive',.52,{
     armL:{x:[-.3,-.85,-.36,-.12,-.3]},armR:{x:[.25,-.3,-.72,-.2,.25]},
     torso:{x:[-.08,-.18,-.2,-.12,-.08]},legL:{x:[.25,.45,-.05,-.25,.25]},legR:{x:[-.25,-.05,.45,.25,-.25]}
@@ -3810,7 +3833,11 @@ function applyPlayerRunStyle(player,time,isBallHandler=false) {
 
 function animatePlayer(player,dt,time) {
   const moving=Math.hypot(player.moveX,player.moveZ)>.04;
-  let desired=player.actionTime>0?player.action:(moving?'run':'idle');
+  const onOffense=game.started&&selectedMode==='3v3'&&game.ballState==='held'&&
+    ((player.isUser&&game.carrier==='user')||(!player.isUser&&game.carrier==='cpu'));
+  const atScreenSpot=onOffense&&player.offBallRole==='screen'&&
+    Math.hypot((player.offBallTargetX??player.x)-player.x,(player.offBallTargetZ??player.z)-player.z)<.42;
+  let desired=player.actionTime>0?player.action:(moving?'run':atScreenSpot?'screen':'idle');
   if(desired==='jump')desired='shoot';
   if(desired==='dribble'){
     const move=player.skillName;
@@ -3824,7 +3851,7 @@ function animatePlayer(player,dt,time) {
   if(desired!==player.currentAnimation){
     const next=player.mixer.clipAction(clipLibrary[desired]);
     next.reset();
-    if(['idle','run','dribble'].includes(desired))next.setLoop(THREE.LoopRepeat,Infinity);
+    if(['idle','run','dribble','screen'].includes(desired))next.setLoop(THREE.LoopRepeat,Infinity);
     else{next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true;}
     // Signature moves need a short blend so their planted footwork is not washed out.
     next.fadeIn(transitionTime).play();
