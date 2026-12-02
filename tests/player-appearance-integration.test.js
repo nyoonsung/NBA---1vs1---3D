@@ -27,24 +27,28 @@ test('shorts are raised and procedural and rigged facial features are more legib
   assert.ok(source.includes('shortsGroup.position.y=.85'));
   assert.ok(source.includes('waistY-.20'));
   assert.ok(source.includes('SphereGeometry(.232,20,14)'));
-  assert.ok(source.includes('SphereGeometry(.032,10,8)'));
-  assert.ok(source.includes('SphereGeometry(.018,10,8),faceWhite'));
-  assert.ok(source.includes('mouth.position.set(0,-.059,.119)'));
+  assert.ok(source.includes('SphereGeometry(.024,12,10),eyeWhite'));
+  assert.ok(source.includes('SphereGeometry(.014,12,10),faceWhite'));
+  assert.ok(source.includes('CapsuleGeometry(.0035,.022,3,7),faceDark'));
+  assert.ok(source.includes('headBone.scale.multiply(new THREE.Vector3((face.width||1)*.97,(face.height||1)*.99,(face.depth||1)*.96))'));
 });
 
-test('rigged jersey and shorts share a waist anchor to prevent separation during motion', async () => {
+test('jersey follows upper-torso movement while shorts stay anchored to the pelvis', async () => {
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes('if(pelvisBone)pelvisBone.attach(jerseyGroup)'));
+  assert.ok(source.includes('if(torsoBone)torsoBone.attach(jerseyGroup)'));
   assert.ok(source.includes('if(pelvisBone)pelvisBone.attach(shortsGroup)'));
   assert.ok(source.includes('chestY-height*.09'));
-  assert.ok(source.includes('torso.add(shortsGroup)'));
+  assert.ok(source.includes('waistY-.20+uniformLift'));
+  assert.ok(source.includes('createFittedJerseyGeometry(jerseyProfile,40)'));
+  assert.ok(!source.includes('new THREE.LatheGeometry(jerseyProfile,32)'));
 });
 
 test('rigged shorts cover the outer thigh during wide leg swings', async () => {
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes('CylinderGeometry(.18,.195,.38,20,2,false)'));
-  assert.ok(source.includes('BoxGeometry(.024,.29,.135)'));
-  assert.ok(source.includes('TorusGeometry(.19,.01,6,24)'));
+  assert.ok(source.includes('CylinderGeometry(.132,.145,.34,24,2,true)'));
+  assert.ok(source.includes('BoxGeometry(.012,.24,.012)'));
+  assert.ok(source.includes('TorusGeometry(.145,.006,6,28)'));
+  assert.ok(source.includes('CylinderGeometry(.224,.224,.05,32)'));
 });
 
 test('paint shot meter widens its visual and judged release zone only inside the key', async () => {
@@ -70,7 +74,8 @@ test('rigged uniform set is lifted together and uses a clean front jersey mark',
   assert.ok(source.includes('waistY-.20+uniformLift'));
   assert.ok(source.includes('torso.position.set(0,1.34,0)'));
   assert.ok(source.includes('ctx.fillText(team.abbr,256,112,440)'));
-  assert.ok(source.includes('createCurvedJerseyMarkGeometry(jerseyProfile,.32,.39,.005)'));
+  assert.ok(source.includes('createCurvedJerseyMarkGeometry(jerseyProfile,.29,.34,.005)'));
+  assert.ok(source.includes('createFittedJerseyGeometry(jerseyProfile,40)'));
   assert.ok(source.includes('geometry.computeVertexNormals()'));
   assert.ok(source.includes('jerseyMarks.front.position.set')===false);
 });
