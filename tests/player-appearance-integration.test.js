@@ -98,3 +98,18 @@ test('rigged avatars replace the one-piece body with articulated anatomy followi
   assert.ok(source.includes('segment.quaternion.setFromUnitVectors'));
   assert.ok(source.includes('createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials)'));
 });
+
+test('jersey and shorts panels are skinned to the same avatar skeleton to prevent clothing intersections', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  for(const fragment of [
+    'function createSkinnedGarmentMesh(',
+    'new THREE.SkinnedMesh(geometry,sourceMesh.material)',
+    'garment.bind(skeleton,bindingMesh.bindMatrix.clone())',
+    "['spine_01',spine01]",
+    "['clavicle_'+side,shoulder]",
+    "['thigh_'+side,thigh]",
+    'skinGarmentGroup(jerseyGroup,rigBindingMesh,ownedGeometries,jerseySkinWeights)',
+    'skinGarmentGroup(shortsGroup,rigBindingMesh,ownedGeometries,shortsSkinWeights)',
+    'sourceMesh.visible=false'
+  ]) assert.ok(source.includes(fragment),fragment);
+});

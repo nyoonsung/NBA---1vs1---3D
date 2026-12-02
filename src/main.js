@@ -1841,6 +1841,110 @@ function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTe
   return {front,back,namePlate};
 }
 
+function jerseySkinWeights(position) {
+  const y=position.y;
+  let spine01=0,spine02=0,spine03=0;
+  if(y<-.045){
+    const blend=clamp((y+.245)/.20,0,1);
+    spine01=1-blend;spine02=blend;
+  }else{
+    const blend=clamp((y+.045)/.29,0,1);
+    spine02=1-blend;spine03=blend;
+  }
+  // Shoulder fabric follows the clavicles instead of cutting across a rigid chest shell.
+  const shoulder=clamp((Math.abs(position.x)-.115)/.13,0,1)*
+    clamp((y-.025)/.19,0,1)*.60;
+  const side=position.x<0?'l':'r';
+  return [
+    ['spine_01',spine01],
+    ['spine_02',spine02*(1-shoulder)],
+    ['spine_03',spine03*(1-shoulder)],
+    ['clavicle_'+side,shoulder]
+  ];
+}
+function shortsSkinWeights(position) {
+  const side=position.x<0?'l':'r';
+  // The waistband stays on the pelvis; the lower fabric follows each thigh during strides.
+  const thigh=clamp((-.015-position.y)/.20,0,.96);
+  return [['pelvis',1-thigh],['thigh_'+side,thigh]];
+}
+function createSkinnedGarmentMesh(sourceMesh,sourceGroup,bindingMesh,ownedGeometries,weightResolver) {
+  if(!sourceMesh?.geometry?.attributes?.position||!bindingMesh?.skeleton)return null;
+  const skeleton=bindingMesh.skeleton;
+  const boneIndices=new Map(skeleton.bones.map((bone,index)=>[bone.name,index]));
+  const groupInverse=sourceGroup.matrixWorld.clone().invert();
+  const sourceToGroup=groupInverse.multiply(sourceMesh.matrixWorld.clone());
+  const worldToBinding=bindingMesh.matrixWorld.clone().invert();
+  const sourcePositions=sourceMesh.geometry.attributes.position;
+  const geometry=sourceMesh.geometry.clone();
+  const positionArray=new Float32Array(sourcePositions.count*3);
+  const skinIndices=new Uint16Array(sourcePositions.count*4);
+  const skinWeights=new Float32Array(sourcePositions.count*4);
+  const sourceToWorld=sourceMesh.matrixWorld;
+  for(let vertex=0;vertex<sourcePositions.count;vertex++){
+    const sourcePosition=new THREE.Vector3().fromBufferAttribute(sourcePositions,vertex);
+    const groupPosition=sourcePosition.clone().applyMatrix4(sourceToGroup);
+    const bindingPosition=sourcePosition.clone().applyMatrix4(sourceToWorld).applyMatrix4(worldToBinding);
+    positionArray[vertex*3]=bindingPosition.x;
+    positionArray[vertex*3+1]=bindingPosition.y;
+    positionArray[vertex*3+2]=bindingPosition.z;
+    const resolved=weightResolver(groupPosition)
+      .map(([boneName,weight])=>({index:boneIndices.get(boneName),weight}))
+      .filter(item=>Number.isInteger(item.index)&&item.weight>1e-5)
+      .sort((a,b)=>b.weight-a.weight)
+      .slice(0,4);
+    let total=resolved.reduce((sum,item)=>sum+item.weight,0);
+    if(total<1e-5){
+      const fallback=boneIndices.get('spine_02')??boneIndices.get('pelvis')??0;
+      resolved.push({index:fallback,weight:1});total=1;
+    }
+    resolved.forEach((item,index)=>{
+      skinIndices[vertex*4+index]=item.index;
+      skinWeights[vertex*4+index]=item.weight/total;
+    });
+  }
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positionArray,3));
+  geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(skinIndices,4));
+  geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(skinWeights,4));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();geometry.computeBoundingSphere();
+  const garment=new THREE.SkinnedMesh(geometry,sourceMesh.material);
+  garment.name=(sourceMesh.name||'UniformPart')+'_Skinned';
+  garment.position.copy(bindingMesh.position);
+  garment.quaternion.copy(bindingMesh.quaternion);
+  garment.scale.copy(bindingMesh.scale);
+  garment.matrixAutoUpdate=bindingMesh.matrixAutoUpdate;
+  if(garment.matrixAutoUpdate)garment.updateMatrix();
+  else garment.matrix.copy(bindingMesh.matrix);
+  garment.matrixWorldNeedsUpdate=true;
+  garment.castShadow=sourceMesh.castShadow;
+  garment.receiveShadow=false;
+  garment.frustumCulled=false;
+  const parent=bindingMesh.parent||sourceGroup.parent;
+  if(!parent)return null;
+  parent.add(garment);
+  garment.bind(skeleton,bindingMesh.bindMatrix.clone());
+  garment.bindMode=bindingMesh.bindMode;
+  garment.updateMatrixWorld(true);
+  sourceMesh.visible=false;
+  ownedGeometries.add(geometry);
+  return garment;
+}
+function skinGarmentGroup(sourceGroup,bindingMesh,ownedGeometries,weightResolver) {
+  if(!bindingMesh?.skeleton)return 0;
+  sourceGroup.updateMatrixWorld(true);
+  bindingMesh.updateMatrixWorld(true);
+  const sourceMeshes=[];
+  sourceGroup.traverse((object)=>{
+    if(object.isMesh&&object.geometry?.attributes?.position)sourceMeshes.push(object);
+  });
+  let converted=0;
+  for(const mesh of sourceMeshes){
+    if(createSkinnedGarmentMesh(mesh,sourceGroup,bindingMesh,ownedGeometries,weightResolver))converted++;
+  }
+  return converted;
+}
+
 function makeRiggedPlayer(playerData,isUser) {
   const look=playerLook(playerData);
   const rig=cloneSkinnedModel(playerBaseScene);
@@ -1868,7 +1972,9 @@ function makeRiggedPlayer(playerData,isUser) {
   const height=Math.max(1,size.y);
   // The source avatar is kept for its rig only; its one-piece body mesh is replaced by
   // joint-following segments below. The original bounds are measured before hiding it.
+  let rigBindingMesh=null;
   rig.traverse((object)=>{
+    if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))rigBindingMesh=object;
     if(object.isSkinnedMesh&&/SuperHero_Male|Eyebrows|Eyes/i.test(object.name))object.visible=false;
   });
   const build={
@@ -1976,6 +2082,18 @@ function makeRiggedPlayer(playerData,isUser) {
   waistbandAccent.rotation.x=Math.PI/2;waistbandAccent.scale.set(1,.58,1);waistbandAccent.position.y=.145;
   const drawstring=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.07,.008,.012),trimMat,ownedGeometries,ownedMaterials);
   drawstring.position.set(0,.15,.132);
+
+  // Bind every visible uniform panel to the avatar skeleton. This removes rigid-shell
+  // intersections at the waist, shoulders, and shorts hems during running and shooting.
+  rig.updateMatrixWorld(true);
+  const skinnedJerseyParts=skinGarmentGroup(jerseyGroup,rigBindingMesh,ownedGeometries,jerseySkinWeights);
+  const skinnedShortsParts=skinGarmentGroup(shortsGroup,rigBindingMesh,ownedGeometries,shortsSkinWeights);
+  if(!skinnedJerseyParts||!skinnedShortsParts){
+    console.warn('Uniform skin binding was incomplete; retaining the procedural garment fallback.');
+    jerseyGroup.traverse(object=>{if(object.isMesh)object.visible=true;});
+    shortsGroup.traverse(object=>{if(object.isMesh)object.visible=true;});
+  }
+
   const hairColor=look.hairColor||(look.hair==='short-blond'?0xb58a4c:look.hair==='short-brown'?0x5a3b29:0x211a17);
   const hairMat=new THREE.MeshStandardMaterial({color:hairColor,roughness:.94});
   ownedMaterials.add(hairMat);
