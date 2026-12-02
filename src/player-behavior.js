@@ -507,3 +507,28 @@ export function findBestBlocker(defenders,shooter,ball,clock,maxShooterDistance=
   }
   return best;
 }
+
+
+/**
+ * Maintain a defensive matchup until a new attacker creates a clear advantage.
+ * This avoids frame-to-frame switching when teammates cross paths.
+ */
+export function chooseDefensiveMark(defender,attackers,previousMarkId=null,switchMargin=2.2) {
+  if(!defender||![defender.x,defender.z,switchMargin].every(Number.isFinite)||
+     !Array.isArray(attackers)||switchMargin<0) {
+    throw new TypeError('Defensive matchup selection needs finite player positions and a non-negative switch margin');
+  }
+  const candidates=attackers.filter(player=>player&&
+    Number.isFinite(player.x)&&Number.isFinite(player.z)&&player.data?.id!==undefined);
+  if(!candidates.length)return null;
+  const distanceTo=player=>Math.hypot(player.x-defender.x,player.z-defender.z);
+  const nearest=candidates.reduce((best,player)=>
+    !best||distanceTo(player)<distanceTo(best)?player:best,null);
+  const current=candidates.find(player=>player.data.id===previousMarkId);
+  if(!current)return {player:nearest,distance:distanceTo(nearest),switched:previousMarkId!==null};
+  const currentDistance=distanceTo(current),nearestDistance=distanceTo(nearest);
+  if(nearest!==current&&currentDistance-nearestDistance>switchMargin) {
+    return {player:nearest,distance:nearestDistance,switched:true};
+  }
+  return {player:current,distance:currentDistance,switched:false};
+}
