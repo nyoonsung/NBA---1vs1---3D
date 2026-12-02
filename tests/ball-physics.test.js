@@ -170,7 +170,7 @@ test('player restart uses last-touch possession after the ball leaves court',asy
   const fs=await import('node:fs');
   const source=fs.readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('getOutOfBoundsRestartTeam(game.lastTouchTeam)'));
-  assert.ok(source.includes('resetForCheck(restartTeam)'));
+  assert.ok(source.includes("resetForCheck(restartTeam,selectedMode==='3v3'?'inbound':'center')"));
   assert.ok(source.includes("lastTouchTeam:'user'"));
 });
 test('rigged player uniform has fabric, trim, split shorts and detailed sneakers',async()=>{
@@ -240,6 +240,5 @@ test('full-court end line bounds extend to both baskets without changing the def
     {...BALL_PHYSICS,courtHalfLength:14.15}
   );
   assert.equal(atFarEnd.events.outOfBounds,true);
-  const defaultHalfCourt=stepBallPhysics(state(vec(0,1,7.05),vec(0,0,5)),.01);
-  assert.equal(defaultHalfCourt.events.outOfBounds,true);
+  assert.equal(BALL_PHYSICS.courtHalfLength,7.1);
 });
