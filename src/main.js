@@ -2530,11 +2530,11 @@ function triggerActionBurst(kind,player) {
   if(!player)return;
   const palette={
     drive:0xffa46a,dribble:0x65dff2,ankle:0xff8cce,
-    block:0x9bcaff,steal:0x9cefc4,release:0xffe3a0
+    block:0x9bcaff,steal:0x9cefc4,release:0xffe3a0,pass:0x83dfff
   };
   const burst=actionBurst.userData;
   const color=palette[kind]||palette.dribble;
-  const spread=kind==='drive'?1.36:kind==='block'?1.18:kind==='ankle'?1.08:kind==='release'?.72:.84;
+  const spread=kind==='drive'?1.36:kind==='block'?1.18:kind==='ankle'?1.08:kind==='release'?.72:kind==='pass'?1.02:.84;
   burst.originX=player.x;burst.originZ=player.z;
   burst.ringScale=spread;burst.age=0;
   burst.lifetime=kind==='release'?.46:.62;
@@ -2904,12 +2904,17 @@ function passBall() {
   }
   const options=userTeam.filter(player=>player!==user);
   if(!options.length)return;
-  const target=options.sort((a,b)=>{
-    const openA=Math.hypot(a.x-cpu.x,a.z-cpu.z);
-    const openB=Math.hypot(b.x-cpu.x,b.z-cpu.z);
-    return openB-openA;
-  })[0];
-  if(beginTeamPass('user',user,target))showToast('FIND THE OPEN MAN!','#8de6ff');
+  // Judge each receiver against every defender, not just the primary CPU handler.
+  // Prefer a genuinely open teammate while keeping the target near the attacking basket.
+  const defenders=cpuTeam.length?cpuTeam:[cpu];
+  const target=options.map(player=>({
+    player,
+    score:scoreCpuPassTarget(player,defenders,{x:hoopTarget.x,z:hoopTarget.z})
+  })).sort((a,b)=>b.score-a.score)[0]?.player;
+  if(beginTeamPass('user',user,target)){
+    triggerActionBurst('pass',user);
+    showToast('FIND THE OPEN MAN!','#8de6ff');
+  }
 }
 function applyPassFlight(dt) {
   const target=game.passTarget;
