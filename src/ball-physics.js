@@ -63,21 +63,24 @@ export function stepBallPhysics(input,dt,options=BALL_PHYSICS){
   p.y+=(before.y+v.y)*.5*dt;
   p.z+=(before.z+v.z)*.5*dt;
 
-  // Swept backboard front-face collision.
+  // Swept backboard front-face collision. Direction +1 mirrors the far basket.
   const boardZ=options.boardFrontZ??BALL_PHYSICS.boardFrontZ;
+  const boardDirection=Math.sign(options.boardDirection??-1)||-1;
   const boardW=options.boardHalfWidth??BALL_PHYSICS.boardHalfWidth;
   const boardB=options.boardBottom??BALL_PHYSICS.boardBottom;
   const boardT=options.boardTop??BALL_PHYSICS.boardTop;
-  if((state==='flight'||state==='loose')&&previous.z>boardZ&&p.z<=boardZ&&v.z<0){
-    const planeT=(previous.z-boardZ)/(previous.z-p.z);
+  const crossedBoard=previous.z*boardDirection<boardZ*boardDirection&&
+    p.z*boardDirection>=boardZ*boardDirection&&v.z*boardDirection>0;
+  if((state==='flight'||state==='loose')&&crossedBoard){
+    const planeT=(boardZ-previous.z)/(p.z-previous.z);
     const impactX=previous.x+(p.x-previous.x)*planeT;
     const impactY=previous.y+(p.y-previous.y)*planeT;
     if(Math.abs(impactX)<=boardW+br&&impactY>=boardB-br&&impactY<=boardT+br){
-      p.z=boardZ+br+.001;
+      p.z=boardZ-boardDirection*(br+.001);
       p.x=impactX;
       p.y=impactY;
       const impactOffset=Math.max(-1,Math.min(1,impactX/boardW));
-      v.z=Math.abs(v.z)*(options.boardRestitution??BALL_PHYSICS.boardRestitution);
+      v.z=-boardDirection*Math.abs(v.z)*(options.boardRestitution??BALL_PHYSICS.boardRestitution);
       v.x+=impactOffset*.24;
       v.y*=.96;
       w.x+=impactOffset*1.8;
