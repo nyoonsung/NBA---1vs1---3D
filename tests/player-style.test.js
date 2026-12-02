@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { applyPlayerAppearance, getPlayerUniformPalette, getShotChargeDuration, playerTeamAssignments, playerShotChargeSeconds } from '../src/player-style.js';
+import { applyPlayerAppearance, getPlayerUniformPalette, getShotChargeDuration, getPlayerFaceProfile, playerTeamAssignments, playerShotChargeSeconds, playerFaceShapeAssignments } from '../src/player-style.js';
 
 test('every roster player receives a club kit assignment', () => {
   const rosterNames = [
@@ -18,18 +18,22 @@ test('every roster player receives a club kit assignment', () => {
   for(const name of rosterNames)assert.ok(playerTeamAssignments[name],name+' needs a team');
 });
 
-test('Curry-like guards share a compact silhouette but preserve personal features and height', () => {
-  const look=applyPlayerAppearance('Klay Thompson',{
+test('player-specific body types remain distinct across guard archetypes', () => {
+  const klay=applyPlayerAppearance('Klay Thompson',{
     skin:0xd2a17e,hair:'short-brown',beard:'stubble',height:1.02,build:'lean',number:11
   });
-  assert.equal(look.teamId,'dal');
-  assert.equal(look.curryFit,true);
-  assert.equal(look.build,'compact');
-  assert.equal(look.skin,0xd2a17e);
-  assert.equal(look.hair,'short-brown');
-  assert.equal(look.beard,'stubble');
-  assert.equal(look.height,1.02);
-  assert.equal(look.number,11);
+  const curry=applyPlayerAppearance('Stephen Curry',{build:'compact',height:1});
+  const harden=applyPlayerAppearance('James Harden',{build:'power',height:1.02});
+  assert.equal(klay.teamId,'dal');
+  assert.equal(klay.curryFit,true);
+  assert.equal(klay.build,'lean');
+  assert.equal(curry.build,'compact');
+  assert.equal(harden.build,'power');
+  assert.equal(klay.skin,0xd2a17e);
+  assert.equal(klay.hair,'short-brown');
+  assert.equal(klay.beard,'stubble');
+  assert.equal(klay.height,1.02);
+  assert.equal(klay.number,11);
 });
 
 test('players outside the Curry-like group keep their body type and their own franchise colors', () => {
@@ -39,6 +43,21 @@ test('players outside the Curry-like group keep their body type and their own fr
   assert.equal(look.build,'stocky');
   assert.equal(look.teamId,'lal');
   assert.equal(palette.jerseyColor,0x552583);
+});
+
+test('every roster player receives a distinct, valid face-shape profile',()=>{
+  assert.equal(Object.keys(playerFaceShapeAssignments).length,Object.keys(playerTeamAssignments).length);
+  const shapes=new Set();
+  for(const name of Object.keys(playerTeamAssignments)){
+    const face=getPlayerFaceProfile(name);
+    assert.ok(['oval','angular','round','square','long','broad'].includes(face.shape),name);
+    for(const key of ['width','height','depth','jaw','eyeSpacing','browWidth','browTilt','noseWidth']){
+      assert.ok(Number.isFinite(face[key]),name+' '+key);
+      assert.ok(face[key]>.8&&face[key]<1.2,name+' '+key+' should stay in safe proportions');
+    }
+    shapes.add(face.shape);
+  }
+  assert.ok(shapes.size>=5,'the roster should use several clearly distinct head silhouettes');
 });
 
 test('Curry-like players still wear their own club kits', () => {

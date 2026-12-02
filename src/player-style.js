@@ -111,6 +111,43 @@ const PLAYER_SHOT_CHARGE_SECONDS = {
   'Steven Adams':1.16
 };
 
+
+const PLAYER_FACE_SHAPES = {
+  'Stephen Curry':'oval','Shai Gilgeous-Alexander':'angular','Luka Dončić':'round',
+  'Kyrie Irving':'angular','James Harden':'broad','Chris Paul':'square',
+  'Derrick Rose':'angular','Russell Westbrook':'square','Jamal Murray':'oval',
+  'Lonzo Ball':'long','Dwyane Wade':'square','Manu Ginóbili':'long',
+  'Klay Thompson':'oval','Devin Booker':'angular','Anthony Edwards':'square',
+  'Zach LaVine':'angular','DeMar DeRozan':'square','Ray Allen':'oval',
+  'Dennis Schröder':'angular','Seth Curry':'oval','Jordan Clarkson':'angular',
+  'LeBron James':'broad','Kevin Durant':'long','Kawhi Leonard':'square',
+  'Jayson Tatum':'oval','Paul George':'angular','Jaylen Brown':'square',
+  'Jimmy Butler':'square','Paul Pierce':'round','Andrew Wiggins':'oval',
+  'Mikal Bridges':'long','Dillon Brooks':'square','Gordon Hayward':'oval',
+  'Giannis Antetokounmpo':'long','Karl Malone':'broad','Dirk Nowitzki':'long',
+  'Jaren Jackson Jr.':'long','Zion Williamson':'round','Blake Griffin':'square',
+  'Dennis Rodman':'angular','Lauri Markkanen':'long','Draymond Green':'round',
+  'Kyle Anderson':'long','Jonathan Kuminga':'angular','Victor Wembanyama':'long',
+  'Nikola Jokić':'round','Joel Embiid':'square','Anthony Davis':'square',
+  'Hakeem Olajuwon':'angular','Pau Gasol':'long','Bam Adebayo':'square',
+  'Ben Wallace':'broad','Clint Capela':'long','Jusuf Nurkić':'round',
+  'Steven Adams':'broad'
+};
+
+const FACE_SHAPE_PROFILES = {
+  oval:{width:1.00,height:1.02,depth:.98,jaw:1.00,eyeSpacing:1.00,browWidth:1.00,browTilt:0,noseWidth:1.00},
+  angular:{width:.98,height:1.04,depth:.98,jaw:.94,eyeSpacing:.98,browWidth:1.08,browTilt:-.035,noseWidth:.96},
+  round:{width:1.06,height:.98,depth:1.04,jaw:1.08,eyeSpacing:1.03,browWidth:1.02,browTilt:0,noseWidth:1.05},
+  square:{width:1.05,height:1.00,depth:1.02,jaw:1.12,eyeSpacing:.99,browWidth:1.12,browTilt:-.018,noseWidth:1.04},
+  long:{width:.94,height:1.09,depth:.97,jaw:.94,eyeSpacing:1.00,browWidth:.96,browTilt:.018,noseWidth:.96},
+  broad:{width:1.09,height:1.00,depth:1.04,jaw:1.15,eyeSpacing:1.04,browWidth:1.14,browTilt:-.012,noseWidth:1.08}
+};
+
+export function getPlayerFaceProfile(playerName) {
+  const shape=PLAYER_FACE_SHAPES[playerName]||'oval';
+  return {shape,...FACE_SHAPE_PROFILES[shape]};
+}
+
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 
 export function getPlayerGearProfile(playerName) {
@@ -122,7 +159,9 @@ export function applyPlayerAppearance(playerName,baseLook) {
   const curryFit=CURRY_LIKE_GUARDS.has(playerName);
   return {
     ...baseLook,...getPlayerGearProfile(playerName),teamId,curryFit,
-    build:curryFit?'compact':baseLook.build,
+    // Preserve the individual body type instead of flattening an entire guard group.
+    build:baseLook.build||'athletic',
+    faceProfile:getPlayerFaceProfile(playerName),
     jerseyName:PLAYER_JERSEY_NAMES[playerName]||playerName.split(' ').at(-1).toUpperCase()
   };
 }
@@ -152,3 +191,4 @@ export function getShotChargeDuration(playerData) {
 
 export const playerTeamAssignments=PLAYER_TEAMS;
 export const playerShotChargeSeconds=PLAYER_SHOT_CHARGE_SECONDS;
+export const playerFaceShapeAssignments=PLAYER_FACE_SHAPES;
