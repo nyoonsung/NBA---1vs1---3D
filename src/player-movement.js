@@ -167,3 +167,24 @@ export function calculateStaminaProfile(staminaStat=80,currentStamina=100) {
     speedScale:.72+.28*clamp(stamina/35,0,1)
   };
 }
+
+
+/** Advance one player's stamina reservoir and return its current fatigue scale. */
+export function advancePlayerStamina(currentStamina,staminaStat,dt,sprinting) {
+  if(![currentStamina,staminaStat,dt].every(Number.isFinite)||dt<0||dt>.05||
+     typeof sprinting!=='boolean') {
+    throw new TypeError('Stamina, endurance, frame time and sprint state must be valid');
+  }
+  const current=clamp(currentStamina,0,100);
+  const profile=calculateStaminaProfile(staminaStat,current);
+  const next=clamp(
+    current+(sprinting?-profile.sprintDrainPerSecond:profile.recoveryPerSecond)*dt,
+    0,100
+  );
+  return {
+    stamina:next,
+    speedScale:calculateStaminaProfile(staminaStat,next).speedScale,
+    sprintDrainPerSecond:profile.sprintDrainPerSecond,
+    recoveryPerSecond:profile.recoveryPerSecond
+  };
+}
