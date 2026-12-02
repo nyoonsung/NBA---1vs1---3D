@@ -320,13 +320,14 @@ export function calculateCpuDefenseTarget(ballhandler,hoop={x:0,z:-6.35},lookAhe
   const lateralOffset=.22;
   return {
     x:clamp(x-dx*approachSpace+sideX*lateralOffset*dominant,-6.65,6.65),
-    z:clamp(z-dz*approachSpace+sideZ*lateralOffset*dominant,-6.2,6.35)
+    z:clamp(z-dz*approachSpace+sideZ*lateralOffset*dominant,-13.1,13.1)
   };
 }
 
 export function chooseAttackLane(ball,defenders=[],hoop={x:0,z:-6.35}) {
   if(!ball||![ball.x,ball.z].every(Number.isFinite))throw new TypeError('A valid ball position is required');
-  const targetZ=clamp(ball.z-2.05,hoop.z+.7,3.25);
+  const attackDirection=Math.sign(hoop.z-ball.z)||-1;
+  const targetZ=clamp(ball.z+attackDirection*2.05,-12.25,12.25);
   const candidates=[-2.65,-1.25,0,1.25,2.65].map(x=>{
     const nearest=defenders.length?Math.min(...defenders.map(d=>Math.hypot(x-d.x,targetZ-d.z))):3.2;
     const hoopDistance=Math.hypot(x-hoop.x,targetZ-hoop.z);
