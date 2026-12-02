@@ -194,3 +194,31 @@ test('idle court effects skip geometry updates and scoreboard DOM refresh is thr
   assert.ok(source.includes('const SCOREBOARD_REFRESH_INTERVAL=.08'));
   assert.ok(source.includes('scoreboardRefreshElapsed+=dt'));
 });
+
+
+test('missed shots hand possession to the opponent without a rebound phase',()=>{
+  assert.ok(source.includes('function finishMissedShot(){'));
+  assert.ok(source.includes("const nextTeam=game.carrier==='user'?'cpu':'user'"));
+  assert.ok(source.includes('resetForCheck(nextTeam)'));
+  const shotStart=source.indexOf('function updateShot(dt)');
+  const shotEnd=source.indexOf('function updateMovement(dt)',shotStart);
+  const shot=source.slice(shotStart,shotEnd);
+  assert.ok(!shot.includes('closestPlayerInTeam'));
+  assert.ok(!shot.includes('TEAM REBOUND'));
+  assert.ok(shot.includes('finishMissedShot()'));
+  assert.ok(!source.includes("game.ballState='loose'"));
+  assert.ok(!source.includes("game.ballState==='loose'"));
+});
+
+test('successful user blocks award possession to the defending side directly',()=>{
+  const start=source.indexOf('function tryBlock()');
+  const end=source.indexOf('function checkBall()',start);
+  const block=source.slice(start,end);
+  assert.ok(block.includes("resetForCheck('user')"));
+  assert.ok(!block.includes("game.ballState='loose'"));
+  const cpuStart=source.indexOf("if(game.ballState==='flight'&&game.carrier==='user'&&game.clock-game.releaseAt<.2)");
+  const cpuEnd=source.indexOf('\n  const max=cpu.data.stats.speed',cpuStart);
+  const cpuBlock=source.slice(cpuStart,cpuEnd);
+  assert.ok(cpuBlock.includes("resetForCheck('cpu')"));
+  assert.ok(!cpuBlock.includes("game.ballState='loose'"));
+});

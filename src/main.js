@@ -2399,20 +2399,8 @@ function updateTeamAI(dt) {
   };
   if(blueHasBall){setOffensiveSpots(blueSupport,user);setDefensiveSpots(redSupport,userTeam,user);}
   else if(redHasBall){setOffensiveSpots(redSupport,cpu);setDefensiveSpots(blueSupport,cpuTeam,cpu);}
-  else if(game.ballState==='loose'){
-    blueSupport.forEach(p=>moveSupportPlayer(p,ball.position.x,ball.position.z,dt));
-    redSupport.forEach(p=>moveSupportPlayer(p,ball.position.x,ball.position.z,dt));
-  }
 }
 
-function closestPlayerInTeam(team) {
-  let closest=null,distance=Infinity;
-  for(const player of team){
-    const d=Math.hypot(player.x-ball.position.x,player.z-ball.position.z);
-    if(d<distance){distance=d;closest=player;}
-  }
-  return {player:closest,distance};
-}
 function getEffectiveStat(player,key) {
   const base=player.data.stats[key]??70;
   return player.buffUntil>game.clock&&player.buffStat===key?Math.min(110,base+player.buffAmount):base;
@@ -2564,13 +2552,10 @@ function tryBlock() {
   if(game.carrier==='cpu'&&(game.ballState==='flight'||cpu.action==='shoot'||cpu.action==='dunk')){
     const d=Math.hypot(cpu.x-user.x,cpu.z-user.z);
     if(d<2.1){
-      game.ballState='loose';
-      game.looseTimer=0;game.goalCrossed=false;
-      game.ballVelocity.add(new THREE.Vector3((user.x-cpu.x)*1.15,2.5,(user.z-cpu.z)*.9));
-      game.lastTouchTeam='user';
-      game.ballAngularVelocity.add(new THREE.Vector3(7,2,5));
+      resetForCheck('user');
+      user.action='block';user.actionTime=.58;user.vy=6.2;user.onGround=false;
       showToast('BLOCK!','#7ee8bd');
-      setStatus('BLOCK · REBOUND','GET THE LOOSE BALL');
+      setStatus('BLOCK · CHECK BALL','YOUR POSSESSION · PRESS E');
     }else showToast('TOO FAR','#c3d0df');
   }else if(game.ballState==='flight'&&game.carrier==='user'){showToast('SHOT IN THE AIR','#b8c8dc');}
 }
@@ -2712,9 +2697,6 @@ function cpuThink(dt) {
       targetX=lerp(cpu.x,0,dt*2.4);targetZ=lerp(cpu.z,-5.15,dt*2.4);
     }
     faceToward(cpu,0,-6.35);
-  }else if(game.ballState==='loose'){
-    targetX=ball.position.x+game.ballVelocity.x*.12;targetZ=ball.position.z+game.ballVelocity.z*.12;
-    faceToward(cpu,ball.position.x,ball.position.z);
   }else if(game.ballState==='flight'){
     targetX=ball.position.x+game.ballVelocity.x*.3;targetZ=ball.position.z+game.ballVelocity.z*.3;
     faceToward(cpu,ball.position.x,ball.position.z);
@@ -2727,10 +2709,11 @@ function cpuThink(dt) {
       const blockRead=clamp(.24+(getEffectiveStat(cpu,'block')-65)/190,.12,.58);
       cpu.action='block';cpu.actionTime=.62;cpu.vy=6.0;cpu.onGround=false;
       if(distance<1.12&&Math.random()<blockRead){
-        game.ballState='loose';game.looseTimer=0;game.goalCrossed=false;
-        game.ballVelocity.add(new THREE.Vector3((cpu.x-user.x)*1.1,2.15,(cpu.z-user.z)*.8));
-        game.lastTouchTeam='cpu';game.ballAngularVelocity.add(new THREE.Vector3(6,2,4));
-        setStatus('CPU BLOCK · REBOUND','CHASE THE LOOSE BALL');
+        resetForCheck('cpu');
+        cpu.action='block';cpu.actionTime=.62;cpu.vy=6.0;cpu.onGround=false;
+        showToast('CPU BLOCK','#a9c8ff');
+        setStatus('CPU BLOCK · CHECK BALL','OPPONENT POSSESSION');
+        return;
       }
     }
   }
@@ -3000,6 +2983,13 @@ function animatePlayer(player,dt,time) {
   if(player.signatureCooldown>0)player.signatureCooldown=Math.max(0,player.signatureCooldown-dt);
   if(player.signatureCooldown<=0)player.signatureReady=true;
 }
+function finishMissedShot(){
+  const nextTeam=game.carrier==='user'?'cpu':'user';
+  resetForCheck(nextTeam);
+  showToast('MISSED SHOT · CHECK BALL',nextTeam==='user'?'#ffbd76':'#a9c8ff');
+  setStatus('MISSED SHOT · CHECK BALL',nextTeam==='user'?'YOUR POSSESSION · PRESS E':'OPPONENT POSSESSION');
+  return true;
+}
 function stepBallPhysics(dt) {
   const previousState=game.ballState;
   const result=simulateBallPhysicsFrame({
@@ -3011,19 +3001,16 @@ function stepBallPhysics(dt) {
     floorBounces:game.floorBounces,
     rim:hoopTarget
   },Math.min(dt,.05));
+  const missedShot=previousState==='flight'&&result.state==='loose';
   ball.position.set(result.position.x,result.position.y,result.position.z);
   game.ballVelocity.set(result.velocity.x,result.velocity.y,result.velocity.z);
   game.ballAngularVelocity.set(result.angularVelocity.x,result.angularVelocity.y,result.angularVelocity.z);
   game.ballState=result.state;
   game.goalCrossed=result.goalCrossed;
   game.floorBounces=result.floorBounces;
-  game.looseTimer+=result.looseDelta;
   ball.rotation.x+=game.ballAngularVelocity.x*dt;
   ball.rotation.y+=game.ballAngularVelocity.y*dt;
   ball.rotation.z+=game.ballAngularVelocity.z*dt;
-  if(result.events.floor&&previousState==='flight'&&game.ballState==='loose'){
-    setStatus('REBOUND AVAILABLE','CHASE THE BOUNCE · G');
-  }
   if(result.events.outOfBounds){
     const restartTeam=getOutOfBoundsRestartTeam(game.lastTouchTeam);
     resetForCheck(restartTeam);
@@ -3035,37 +3022,15 @@ function stepBallPhysics(dt) {
     scored(game.carrier==='user'?'user':'cpu',game.shotPoints||1);
     return true;
   }
+  if(missedShot)return finishMissedShot();
   return false;
 }
 function updateShot(dt) {
   if(game.ballState==='pass'){applyPassFlight(dt);return;}
-  if(game.ballState==='flight'||game.ballState==='loose'){
+  if(game.ballState==='flight'){
     if(stepBallPhysics(dt))return;
-    if(game.ballState==='flight'&&game.clock-game.releaseAt>2.75){
-      game.ballState='loose';
-      game.looseTimer=0;
-      game.goalCrossed=false;
-      setStatus('REBOUND AVAILABLE','CRASH THE GLASS · G');
-    }
-    if(game.ballState==='loose'&&game.looseTimer>.25&&ball.position.y<1.1){
-      const blue=closestPlayerInTeam(userTeam.length?userTeam:[user]);
-      const red=closestPlayerInTeam(cpuTeam.length?cpuTeam:[cpu]);
-      const winner=blue.distance<red.distance?'user':'cpu';
-      const closest=winner==='user'?blue:red;
-      if(closest.player&&closest.distance<.88){
-        if(winner==='user')user=closest.player;else cpu=closest.player;
-        game.lastTouchTeam=winner;
-        if(winner!==game.carrier){
-          resetForCheck(winner);
-        }else{
-          game.carrier=winner;game.ballState='held';game.pendingCheck=false;game.shotClock=12;
-          game.ballVelocity.set(0,0,0);game.ballAngularVelocity.set(0,0,0);
-          updateScoreboard();
-        }
-        showToast(winner==='user'?'TEAM REBOUND!':'CPU REBOUND',winner==='user'?'#ffbd76':'#a9c8ff');
-        setStatus(winner==='user'?'YOUR TEAM · BALL':'DEFEND THE BALL');
-      }
-    }
+    // Safety net for a shot that never triggers a score, floor, or boundary event.
+    if(game.ballState==='flight'&&game.clock-game.releaseAt>2.75)finishMissedShot();
   }else if(game.ballState==='held'&&game.carrier){
     const player=game.carrier==='user'?user:cpu;
     if(player){
@@ -3108,7 +3073,7 @@ function updateMovement(dt) {
     dx=autoX/autoD+input.x*.5;dz=autoZ/autoD+input.z*.5;
     faceToward(user,cpu.x,cpu.z);
   }else if(game.carrier==='cpu'&&game.ballState==='held'){dx=input.x;dz=input.z;}
-  else if(game.ballState==='loose'||game.ballState==='flight'||game.ballState==='pass'){
+  else if(game.ballState==='flight'||game.ballState==='pass'){
     dx=input.x;dz=input.z;
   }
   const d=Math.hypot(dx,dz);
@@ -3136,7 +3101,7 @@ function updateMovement(dt) {
   user.moveZ=clamp(user.vz/animationSpeed,-1,1);
   user.isSprinting=sprint||currentSpeed>4.45;
   if(currentSpeed>.2&&active)faceToward(user,user.x+user.vx,user.z+user.vz);
-  else if(currentSpeed>.2&&(game.ballState==='loose'||game.ballState==='flight'))faceToward(user,ball.position.x,ball.position.z);
+  else if(currentSpeed>.2&&game.ballState==='flight')faceToward(user,ball.position.x,ball.position.z);
 }
 const keys=new Set();
 const mobileMove={x:0,y:0};
@@ -3298,7 +3263,7 @@ function updateFrame(now) {
     if(game.started&&!game.paused&&!game.finished){
       runFrameStage('game-clock',()=>{
         game.clock+=dt;game.elapsed+=dt;
-        if(!game.pendingCheck&&game.ballState!=='loose'){
+        if(!game.pendingCheck){
           game.shotClock-=dt;
           if(game.shotClock<=0){
             game.shotClock=0;

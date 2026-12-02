@@ -29,3 +29,16 @@ test('shot gather and player-specific follow-through are applied after mixer upd
   const follow=source.indexOf('applyIndividualShotPose(player,player.shotPose.elapsed/player.shotPose.duration,player.shotPose.form)');
   assert.ok(mixer>0&&gather>mixer&&follow>mixer);
 });
+
+
+test('CPU and 3v3 support no longer chase rebound states',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const cpuStart=source.indexOf('function cpuThink(dt)');
+  const cpuEnd=source.indexOf('const makeRotationTrack',cpuStart);
+  const ai=source.slice(cpuStart,cpuEnd);
+  const teamStart=source.indexOf('function updateTeamAI(dt)');
+  const teamEnd=source.indexOf('function getEffectiveStat',teamStart);
+  const teams=source.slice(teamStart,teamEnd);
+  assert.ok(!ai.includes("game.ballState==='loose'"));
+  assert.ok(!teams.includes("game.ballState==='loose'"));
+});
