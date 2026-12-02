@@ -41,8 +41,8 @@ test('special-move pose preserves its upper-body twist while lowering the dribbl
   const specialStart=block.indexOf('if(special){');
   const specialEnd=block.indexOf('return;',specialStart);
   const special=block.slice(specialStart,specialEnd);
-  assert.ok(special.includes("applyPoseJoint(player,'thigh_l','legL',pose.thighL)"));
-  assert.ok(special.includes("applyPoseJoint(player,'calf_r','kneeR',pose.calfR)"));
+  assert.ok(special.includes("applyPoseJoint(player,'thigh_l','legL',clamp(pose.thighL*.78,-24,24))"));
+  assert.ok(special.includes("applyPoseJoint(player,'calf_r','kneeR',-clamp(Math.abs(pose.calfR)*.72,0,22))"));
   assert.ok(!special.includes("applyPoseJoint(player,'spine_02'"));
   assert.ok(source.includes('calculateSpecialDribbleMove(name,hand,direction,startYaw,handle)'));
 });

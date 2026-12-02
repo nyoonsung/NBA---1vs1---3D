@@ -124,11 +124,11 @@ test('dribble keeps a low athletic base and moves the active hand with the ball 
   assert.ok(left.lowerarmL>left.lowerarmR,'left hand is the active dribble hand');
   assert.ok(right.spine<=-19,'the regular dribble keeps the torso low');
   assert.ok(right.pelvis>=17,'the hips stay lowered while moving');
-  assert.ok(right.thighL>=28&&right.thighR>=26);
-  assert.ok(right.calfL>=40&&right.calfR>=38);
+  assert.ok(right.thighL>=18&&right.thighR>=17,'hip flex stays athletic without over-folding the legs');
+  assert.ok(right.calfL<=-21&&right.calfR<=-20,'knees flex toward the rear recovery path');
   assert.ok(right.spineZ!==0,'the torso shifts with the active hand');
   assert.ok(special.spine<right.spine,'special dribbles lower the torso further');
-  assert.ok(special.thighL>right.thighL&&special.calfL>right.calfL);
+  assert.ok(special.thighL>right.thighL&&Math.abs(special.calfL)>Math.abs(right.calfL));
 });
 
 test('shot gathering visibly loads the knees and the release extends both arms',()=>{
