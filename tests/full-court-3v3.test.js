@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import {chooseAttackLane,calculateCpuDefenseTarget,isInPaintArea} from '../src/player-behavior.js';
 
 test('paint detection works on both ends of a full-length court',()=>{
