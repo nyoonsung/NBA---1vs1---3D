@@ -13,7 +13,8 @@ test('CPU tactical loop enforces pass cooldown and holds a lane briefly to avoid
 
 test('3v3 support defense assigns each available attacker once and check ball clears stale actions', async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes('const unmarked=attackers.filter(p=>p!==handler)'));
+  assert.ok(source.includes('const unmarked=teamAiScratch.unmarked'));
+  assert.ok(source.includes('unmarked.length=0'));
   assert.ok(source.includes('const markedIndex=unmarked.indexOf(mark)'));
   assert.ok(source.includes('if(markedIndex>=0)unmarked.splice(markedIndex,1)'));
   assert.ok(source.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
@@ -263,4 +264,28 @@ test('drive animation curve uses the player-specific burst duration instead of a
   assert.ok(movement.includes('const driveDuration=Math.max(.01,user.driveDuration||.32)'));
   assert.ok(movement.includes('user.driveTimer/driveDuration'));
   assert.ok(movement.includes('driveActive?29:22'));
+});
+
+test('3v3 team AI reuses support, matchup and off-ball target buffers instead of allocating per frame',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const behavior=await readFile(new URL('../src/player-behavior.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateTeamAI(dt)');
+  const end=source.indexOf('function getEffectiveStat',start);
+  const team=source.slice(source.indexOf('const teamAiScratch='),end);
+  assert.ok(team.includes('teamAiScratch.blueSupport'));
+  assert.ok(team.includes('teamAiScratch.redSupport'));
+  assert.ok(team.includes('teamAiScratch.unmarked'));
+  assert.ok(team.includes('teamAiScratch.defensiveMatchup'));
+  assert.ok(team.includes('collectSupportPlayers(userTeam,user,teamAiScratch.blueSupport)'));
+  assert.ok(team.includes('player.offBallTargetScratch'));
+  assert.ok(!team.includes('.filter('));
+  assert.ok(!team.includes('.forEach('));
+  assert.ok(!team.includes('const setOffensiveSpots='));
+  assert.ok(!team.includes('const setDefensiveSpots='));
+  const markStart=behavior.indexOf('export function chooseDefensiveMark(');
+  const markEnd=behavior.indexOf('\nexport function ',markStart+10);
+  const mark=behavior.slice(markStart,markEnd);
+  assert.ok(!mark.includes('.filter('));
+  assert.ok(!mark.includes('.reduce('));
+  assert.ok(!mark.includes('.find('));
 });
