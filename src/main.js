@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
-import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation } from './player-movement.js';
+import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation, calculateStaminaProfile } from './player-movement.js';
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
@@ -4034,14 +4034,16 @@ function updateMovement(dt) {
   if(d>1){dx/=d;dz/=d;}
   const sprint=(keys.has(keyBindings.sprint)||sprintHeld)&&d>.04&&user.stamina>0;
   user.isSprinting=sprint;
+  const endurance=user.data.stats.stamina??80;
+  const staminaProfile=calculateStaminaProfile(endurance,user.stamina);
   const speed=user.data.stats.speed/100*(sprint?PLAYER_SPRINT_SPEED:PLAYER_MOVE_SPEED);
-  if(sprint)user.stamina=Math.max(0,user.stamina-dt*21);
-  else user.stamina=Math.min(100,user.stamina+dt*10);
-  const tired=user.stamina<12?.72:1;
+  if(sprint)user.stamina=Math.max(0,user.stamina-dt*staminaProfile.sprintDrainPerSecond);
+  else user.stamina=Math.min(100,user.stamina+dt*staminaProfile.recoveryPerSecond);
+  const tired=calculateStaminaProfile(endurance,user.stamina).speedScale;
   let targetVX=d>.04?dx*speed*tired:0,targetVZ=d>.04?dz*speed*tired:0;
   if(user.driveTimer>0){
     const burst=clamp(user.driveTimer/.32,0,1);
-    const burstSpeed=DRIVE_BURST_SPEED*clamp(user.driveSpeedScale||1,.9,1.12);
+    const burstSpeed=DRIVE_BURST_SPEED*clamp(user.driveSpeedScale||1,.9,1.12)*tired;
     targetVX=lerp(targetVX,(user.driveDirectionX||0)*burstSpeed,burst);
     targetVZ=lerp(targetVZ,(user.driveDirectionZ||0)*burstSpeed,burst);
     user.driveTimer=Math.max(0,user.driveTimer-dt);

@@ -149,3 +149,21 @@ export function calculatePlayerSeparation(a,b,minDistance=.72) {
     overlap
   };
 }
+
+
+/**
+ * Endurance profile for sprint drain, recovery and continuous fatigue.
+ * The speed multiplier changes smoothly over the entire stamina range.
+ */
+export function calculateStaminaProfile(staminaStat=80,currentStamina=100) {
+  if(!Number.isFinite(staminaStat)||!Number.isFinite(currentStamina)) {
+    throw new TypeError('Stamina stat and current stamina must be finite numbers');
+  }
+  const endurance=clamp(staminaStat,40,120);
+  const stamina=clamp(currentStamina,0,100);
+  return {
+    sprintDrainPerSecond:21*(80/endurance),
+    recoveryPerSecond:10*(endurance/80),
+    speedScale:.72+.28*clamp(stamina/35,0,1)
+  };
+}
