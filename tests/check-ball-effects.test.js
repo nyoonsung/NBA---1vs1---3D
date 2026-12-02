@@ -16,7 +16,7 @@ test('check-ball explicitly restores a held user possession and clears stale bal
   assert.ok(check.includes("game.ballState='held'"));
   assert.ok(check.includes('game.pendingCheck=false'));
   assert.ok(check.includes('game.checkTimer=0'));
-  assert.ok(check.includes('game.shotClock=12'));
+  assert.ok(check.includes('game.shotClock=getShotClockLimit()'));
   assert.ok(check.includes('game.ballVelocity.set(0,0,0)'));
   assert.ok(check.includes('ball.position.copy(ballAtHand(user,game.clock))'));
 });
@@ -72,7 +72,7 @@ test('rim net strands deform over time using reusable typed arrays and the rim k
   assert.ok(courtEffects.includes('p[0]='));
   assert.ok(courtEffects.includes('p[8]='));
   assert.ok(!courtEffects.includes('attr.array.set([...p1,...p2,...p3])'));
-  assert.ok(source.includes('rim.rotation.z=Math.sin(game.netAge*20)*game.rimPulse*.035'));
+  assert.ok(source.includes('activeRim.rotation.z=Math.sin(game.netAge*20)*game.rimPulse*.035'));
   assert.ok(source.includes('game.netPulse=Math.max(game.netPulse,1.45)'));
 });
 
@@ -194,7 +194,7 @@ test('idle court effects skip geometry updates and scoreboard DOM refresh is thr
   const end=source.indexOf('function updateScoreboard()',start);
   const effects=source.slice(start,end);
   assert.ok(effects.includes('if(pulse<.005&&game.rimPulse<.005)return;'));
-  assert.ok(effects.includes('rim.rotation.x=Math.PI/2+'));
+  assert.ok(effects.includes('activeRim.rotation.x=Math.PI/2+'));
   assert.ok(source.includes('const SCOREBOARD_REFRESH_INTERVAL=.08'));
   assert.ok(source.includes('scoreboardRefreshElapsed+=dt'));
 });
