@@ -2617,8 +2617,10 @@ function scored(by,points) {
   const you=game.scoreYou,cpuScore=game.scoreCpu;
   updateScoreboard();
   if((you>=11||cpuScore>=11)&&Math.abs(you-cpuScore)>=2){endGame(you>cpuScore?'user':'cpu');return;}
-  if(selectedMode==='3v3')resetForCheck(by==='user'?'cpu':'user','inbound');
-  else resetForCheck(by);
+  if(selectedMode==='3v3'){
+    const restartTeam=points>0?(by==='user'?'cpu':'user'):by;
+    resetForCheck(restartTeam,'inbound');
+  }else resetForCheck(by);
 }
 
 function ballAtHand(player, time) {
