@@ -12,7 +12,10 @@ test('CPU tactical loop enforces pass cooldown and holds a lane briefly to avoid
 test('3v3 support defense assigns each available attacker once and check ball clears stale actions', async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('const unmarked=attackers.filter(p=>p!==handler)'));
-  assert.ok(source.includes('if(bestIndex>=0)unmarked.splice(bestIndex,1)'));
+  assert.ok(source.includes('const markedIndex=unmarked.indexOf(mark)'));
+  assert.ok(source.includes('if(markedIndex>=0)unmarked.splice(markedIndex,1)'));
+  assert.ok(source.includes('player.defensiveMarkId=mark===handler?null:mark.data.id'));
+
   assert.ok(source.includes("player.action='idle';player.actionTime=0"));
 });
 
