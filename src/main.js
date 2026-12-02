@@ -3177,6 +3177,13 @@ function ballReleasePoint(player) {
   }
   return new THREE.Vector3(player.x+side*.34,1.82+player.group.position.y,player.z-.24);
 }
+function cancelShotCharge() {
+  if(!game.charging)return;
+  game.charging=false;
+  game.chargeValue=0;
+  $('shot-meter').classList.add('hidden');
+  $('shot-meter').classList.remove('paint-shot');
+}
 function beginCharge() {
   if(!game.started||game.paused||game.finished||game.carrier!=='user'||game.ballState!=='held'||game.charging)return;
   // The first shoot input also confirms check-ball; users do not need a separate E press.
@@ -4403,8 +4410,12 @@ document.querySelectorAll('[data-action]').forEach((btn)=>{
       if(btn.setPointerCapture&&e.pointerId!==undefined)btn.setPointerCapture(e.pointerId);
       action(name,'down');
     });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>{
+    btn.addEventListener('pointerup',()=>{
       action(name,'up');
+      btn.blur();
+    });
+    ['pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,()=>{
+      cancelShotCharge();
       btn.blur();
     }));
   }else btn.addEventListener('click',()=>{
@@ -4477,17 +4488,13 @@ window.addEventListener('blur',()=>{
   clearGameplayInput();
   document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
   // Losing window focus is not a deliberate shot release; cancel the charge safely.
-  if(game.charging){
-    game.charging=false;
-    game.chargeValue=0;
-    $('shot-meter').classList.add('hidden');
-  }
+  cancelShotCharge();
   if(pendingDribble)flushPendingDribble();
 });
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     clearGameplayInput();
-    if(game.charging){game.charging=false;game.chargeValue=0;$('shot-meter').classList.add('hidden');}
+    cancelShotCharge();
   }
 });
 
