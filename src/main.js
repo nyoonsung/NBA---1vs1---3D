@@ -3234,6 +3234,7 @@ function startDrive() {
   user.driveDirectionX=toHoop.x;
   user.driveDirectionZ=toHoop.z;
   user.driveSpeedScale=burstProfile.speedScale;
+  user.driveDuration=burstProfile.duration;
   user.driveTimer=burstProfile.duration;
   triggerActionBurst('drive',user);
   user.vy=5.4;user.onGround=false;user.action='drive';user.actionTime=.55;
@@ -3621,12 +3622,12 @@ function cpuThink(dt) {
     }
   }
 
+  const dx=targetX-cpu.x,dz=targetZ-cpu.z,d=Math.hypot(dx,dz);
   const defensePace=userHasBall?.92:cpuHasBall?1.08:1.15;
-  const sprinting=d>1.35&&cpu.stamina>0;
+  const sprinting=d>1.35&&(cpu.stamina??100)>0;
   const cpuStamina=advancePlayerStamina(cpu.stamina??100,cpu.data.stats.stamina??80,dt,sprinting);
   cpu.stamina=cpuStamina.stamina;
   const max=cpu.data.stats.speed/100*CPU_MOVE_SPEED*defensePace*cpuStamina.speedScale;
-  const dx=targetX-cpu.x,dz=targetZ-cpu.z,d=Math.hypot(dx,dz);
   const targetVX=d>.025?dx/d*max:0,targetVZ=d>.025?dz/d*max:0;
   const velocity=advanceMovementVelocity(cpu.vx||0,cpu.vz||0,targetVX,targetVZ,dt,23,29);
   cpu.vx=velocity.x;cpu.vz=velocity.z;
@@ -4058,16 +4059,21 @@ function updateMovement(dt) {
   const speed=user.data.stats.speed/100*(sprint?PLAYER_SPRINT_SPEED:PLAYER_MOVE_SPEED);
   const tired=stamina.speedScale;
   let targetVX=d>.04?dx*speed*tired:0,targetVZ=d>.04?dz*speed*tired:0;
-  if(user.driveTimer>0){
-    const burst=clamp(user.driveTimer/.32,0,1);
+  const driveActive=user.driveTimer>0;
+  if(driveActive){
+    const driveDuration=Math.max(.01,user.driveDuration||.32);
+    const burst=clamp(user.driveTimer/driveDuration,0,1);
     const burstSpeed=DRIVE_BURST_SPEED*clamp(user.driveSpeedScale||1,.9,1.12)*tired;
     targetVX=lerp(targetVX,(user.driveDirectionX||0)*burstSpeed,burst);
     targetVZ=lerp(targetVZ,(user.driveDirectionZ||0)*burstSpeed,burst);
     user.driveTimer=Math.max(0,user.driveTimer-dt);
-    if(user.driveTimer<=0)user.driveSpeedScale=1;
+    if(user.driveTimer<=0){
+      user.driveSpeedScale=1;
+      user.driveDuration=.32;
+    }
   }
   const velocity=advanceMovementVelocity(user.vx||0,user.vz||0,targetVX,targetVZ,dt,
-    user.driveTimer>0?29:22,30);
+    driveActive?29:22,30);
   user.vx=velocity.x;user.vz=velocity.z;
   const currentSpeed=Math.hypot(user.vx,user.vz);
   if(currentSpeed>.015)setPlayerPosition(user,user.x+user.vx*dt,user.z+user.vz*dt);
