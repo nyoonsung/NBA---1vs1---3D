@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation } from '../src/player-movement.js';
+import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation, calculateStaminaProfile } from '../src/player-movement.js';
 
 const moves = ['cross','legs','behind','spin','inout','reverse'];
 
@@ -230,4 +230,34 @@ test('coincident player positions receive a deterministic non-zero separation no
   assert.equal(result.overlap,.72);
   assert.equal(result.normal.x,1);
   assert.equal(result.normal.z,0);
+});
+
+test('stamina fatigue slows continuously without a sudden threshold jump',()=>{
+  const full=calculateStaminaProfile(80,100);
+  const justAbove=calculateStaminaProfile(80,12.01);
+  const justBelow=calculateStaminaProfile(80,11.99);
+  const empty=calculateStaminaProfile(80,0);
+  assert.equal(full.speedScale,1);
+  assert.ok(justAbove.speedScale>justBelow.speedScale);
+  assert.ok(Math.abs(justAbove.speedScale-justBelow.speedScale)<.001);
+  assert.equal(empty.speedScale,.72);
+});
+test('players with higher stamina stats sprint longer and recover faster',()=>{
+  const low=calculateStaminaProfile(50,60);
+  const high=calculateStaminaProfile(110,60);
+  assert.ok(low.sprintDrainPerSecond>high.sprintDrainPerSecond);
+  assert.ok(low.recoveryPerSecond<high.recoveryPerSecond);
+  assert.equal(low.speedScale,high.speedScale);
+});
+test('stamina profile clamps normal values and rejects non-finite inputs',()=>{
+  const weak=calculateStaminaProfile(0,-20);
+  const elite=calculateStaminaProfile(200,150);
+  assert.equal(weak.sprintDrainPerSecond,42);
+  assert.equal(weak.recoveryPerSecond,6.25);
+  assert.equal(weak.speedScale,.72);
+  assert.equal(elite.sprintDrainPerSecond,14);
+  assert.equal(elite.recoveryPerSecond,15);
+  assert.equal(elite.speedScale,1);
+  assert.throws(()=>calculateStaminaProfile(NaN,100),TypeError);
+  assert.throws(()=>calculateStaminaProfile(80,Infinity),TypeError);
 });
