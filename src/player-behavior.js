@@ -416,3 +416,67 @@ export function chooseCpuDribbleMove(handle,roll=.5) {
   const index=Math.min(repertoire.length-1,Math.floor(roll*repertoire.length));
   return repertoire[index];
 }
+
+
+/**
+ * Choose a basketball-shaped off-ball location for 3v3 support players.
+ * Bigs cycle through screen, roll and short-roll positions; guards/wings
+ * keep opposite-side spacing or time a baseline cut.
+ */
+export function calculateOffBallSupportTarget(position,handler,attackDirection,clock,index=0) {
+  if(!handler||![handler.x,handler.z,attackDirection,clock,index].every(Number.isFinite)||
+     !['PG','SG','SF','PF','C'].includes(position)||Math.abs(attackDirection)!==1||index<0) {
+    throw new TypeError('Off-ball movement requires a valid position, handler, attack direction and clock');
+  }
+  const weakSide=handler.x>=0?-1:1;
+  const strongSide=-weakSide;
+  const cycle=(clock+index*2.8)%6.4;
+  if(position==='PF'||position==='C'){
+    if(cycle<2.0){
+      return {
+        x:clamp(handler.x+weakSide*.92,-5.7,5.7),
+        z:clamp(handler.z+attackDirection*1.25,-12.2,12.2),
+        role:'screen'
+      };
+    }
+    if(cycle<4.35){
+      return {
+        x:clamp(handler.x*.28,-4.5,4.5),
+        z:clamp(handler.z+attackDirection*3.35,-12.2,12.2),
+        role:'roll'
+      };
+    }
+    return {
+      x:clamp(weakSide*2.15,-5.7,5.7),
+      z:clamp(handler.z+attackDirection*1.15,-12.2,12.2),
+      role:'short-roll'
+    };
+  }
+  if(position==='PG'){
+    const drift=Math.sin(clock*.68+index)*.55;
+    return {
+      x:clamp(handler.x*.34+drift,-3.2,3.2),
+      z:clamp(handler.z+attackDirection*.95,-12.2,12.2),
+      role:'top-outlet'
+    };
+  }
+  if(index===0){
+    return {
+      x:clamp(weakSide*4.65,-5.7,5.7),
+      z:clamp(handler.z+attackDirection*.9,-12.2,12.2),
+      role:'weak-corner'
+    };
+  }
+  if(cycle<2.15){
+    return {
+      x:clamp(handler.x*.16+weakSide*.72,-5.2,5.2),
+      z:clamp(handler.z+attackDirection*2.75,-12.2,12.2),
+      role:'baseline-cut'
+    };
+  }
+  return {
+    x:clamp(strongSide*4.25,-5.7,5.7),
+    z:clamp(handler.z+attackDirection*.65,-12.2,12.2),
+    role:'strong-corner'
+  };
+}
