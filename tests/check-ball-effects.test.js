@@ -34,6 +34,10 @@ test('animation loop schedules its next frame before simulation and has a recove
   assert.ok(frame.includes('Frame recovered after gameplay error; continuing match'));
   assert.ok(!frame.includes('game.paused=true'));
   assert.ok(!frame.includes("$('pause-screen').classList.remove('hidden')"));
+  assert.ok(frame.includes("runFrameStage('user-movement'"));
+  assert.ok(frame.includes("runFrameStage('cpu-ai'"));
+  assert.ok(frame.includes("runFrameStage('ball-and-score-physics'"));
+  assert.ok(frame.includes("runFrameStage('post-processing'"));
   assert.ok(frame.includes('renderer.render(scene,camera)'));
 });
 
@@ -158,4 +162,20 @@ test('restart always clears pause state and start-game lock is released in final
   const end=source.indexOf('function disposePlayer',start);
   assert.ok(source.slice(start,end).includes('finally{'));
   assert.ok(source.slice(start,end).includes('gameStartLoading=false;'));
+});
+
+
+test('frame loop isolates individual failures and uses bounded delta time',()=>{
+  assert.ok(source.includes('function runFrameStage(name,task)'));
+  assert.ok(source.includes('frameStageFailures.set(name,failures)'));
+  assert.ok(source.includes('const dt=clamp(Number.isFinite(rawDt)?rawDt:0,0,.035)'));
+  assert.ok(source.includes("runFrameStage('fallback-render'"));
+});
+
+test('movement uses velocity-based animation, longer cross-fades and body banking',()=>{
+  assert.ok(source.includes('advanceMovementVelocity(user.vx||0,user.vz||0,targetVX,targetVZ,dt'));
+  assert.ok(source.includes('evaluateMovementArc(move.startX,move.startZ,move.dx,move.dz'));
+  assert.ok(source.includes('next.fadeIn(.2).play()'));
+  assert.ok(source.includes('player.group.rotation.z=lerp'));
+  assert.ok(source.includes('const PLAYER_MOVE_SPEED=4.35'));
 });

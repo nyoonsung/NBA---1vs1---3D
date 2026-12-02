@@ -52,3 +52,52 @@ export function resolvePlayerMovementInput(keys, mobileMove = {}) {
   if (magnitude > 1) { x /= magnitude; z /= magnitude; }
   return { x, z, magnitude: Math.min(1, magnitude) };
 }
+
+/**
+ * Move a planar velocity toward its target with bounded acceleration and braking.
+ * Reversals and stops use the braking rate so direction changes remain readable.
+ */
+export function advanceMovementVelocity(currentX,currentZ,targetX,targetZ,dt,
+  acceleration=22,deceleration=29) {
+  const values=[currentX,currentZ,targetX,targetZ,dt,acceleration,deceleration];
+  if(!values.every(Number.isFinite)||acceleration<=0||deceleration<=0) {
+    throw new TypeError('Movement velocity values and rates must be finite and rates positive');
+  }
+  const step=clamp(dt,0,.05);
+  const dx=targetX-currentX,dz=targetZ-currentZ;
+  const difference=Math.hypot(dx,dz);
+  if(difference<1e-9||step===0)return {x:currentX,z:currentZ};
+  const currentSpeed=Math.hypot(currentX,currentZ);
+  const targetSpeed=Math.hypot(targetX,targetZ);
+  const reversing=currentSpeed>.05&&targetSpeed>.05&&(currentX*targetX+currentZ*targetZ)<0;
+  const braking=targetSpeed<currentSpeed-1e-4||reversing;
+  const maxChange=(braking?deceleration:acceleration)*step;
+  if(difference<=maxChange)return {x:targetX,z:targetZ};
+  const scale=maxChange/difference;
+  return {x:currentX+dx*scale,z:currentZ+dz*scale};
+}
+
+/**
+ * A cubic Hermite path that begins with the player's current velocity and
+ * eases to a full stop at the end of a dribble burst.
+ */
+export function evaluateMovementArc(startX,startZ,deltaX,deltaZ,startVX,startVZ,t,duration) {
+  const values=[startX,startZ,deltaX,deltaZ,startVX,startVZ,t,duration];
+  if(!values.every(Number.isFinite)||duration<=0) {
+    throw new TypeError('Movement arc values must be finite and duration positive');
+  }
+  const p=clamp(t,0,1),p2=p*p,p3=p2*p;
+  const h00=2*p3-3*p2+1;
+  const h10=p3-2*p2+p;
+  const h01=-2*p3+3*p2;
+  const h11=p3-p2;
+  const x=startX*h00+(startVX*duration)*h10+(startX+deltaX)*h01;
+  const z=startZ*h00+(startVZ*duration)*h10+(startZ+deltaZ)*h01;
+  const dh00=6*p2-6*p;
+  const dh10=3*p2-4*p+1;
+  const dh01=-6*p2+6*p;
+  const dh11=3*p2-2*p;
+  const vx=(startX*dh00+(startVX*duration)*dh10+(startX+deltaX)*dh01)/duration;
+  const vz=(startZ*dh00+(startVZ*duration)*dh10+(startZ+deltaZ)*dh01)/duration;
+  return {x,z,vx,vz};
+}

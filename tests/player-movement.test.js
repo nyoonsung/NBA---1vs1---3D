@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { calculateSpecialDribbleMove } from '../src/player-movement.js';
+import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc } from '../src/player-movement.js';
 
 const moves = ['cross','legs','behind','spin','inout','reverse'];
 
@@ -114,4 +114,44 @@ test('legacy pause bindings cannot hijack WASD or other gameplay inputs',()=>{
   assert.equal(restored.pause,'KeyL');
   assert.equal(restored.shoot,'Space');
   assert.equal(restored.drive,'KeyE');
+});
+
+
+test('movement velocity accelerates smoothly and brakes without overshooting',()=>{
+  let velocity={x:0,z:0};
+  velocity=advanceMovementVelocity(velocity.x,velocity.z,6,0,1/60,18,28);
+  assert.ok(velocity.x>0&&velocity.x<.4);
+  assert.equal(velocity.z,0);
+  for(let i=0;i<30;i++){
+    velocity=advanceMovementVelocity(velocity.x,velocity.z,6,0,1/60,18,28);
+  }
+  assert.ok(velocity.x>5.5&&velocity.x<=6);
+  const beforeStop=velocity.x;
+  velocity=advanceMovementVelocity(velocity.x,velocity.z,0,0,1/60,18,28);
+  assert.ok(velocity.x<beforeStop&&velocity.x>=0);
+  for(let i=0;i<30;i++){
+    velocity=advanceMovementVelocity(velocity.x,velocity.z,0,0,1/60,18,28);
+  }
+  assert.ok(velocity.x<1e-9);
+});
+
+test('velocity reversals are bounded by braking instead of snapping direction',()=>{
+  const velocity=advanceMovementVelocity(5,0,-5,0,1/60,20,30);
+  assert.ok(velocity.x>4.4&&velocity.x<5);
+  assert.equal(velocity.z,0);
+});
+
+test('dribble arc preserves its entry velocity and eases to zero at the end',()=>{
+  const start=evaluateMovementArc(1,2,2,-3,3,.5,0,.6);
+  const middle=evaluateMovementArc(1,2,2,-3,3,.5,.5,.6);
+  const end=evaluateMovementArc(1,2,2,-3,3,.5,1,.6);
+  assert.deepEqual(start,{x:1,z:2,vx:3,vz:.5});
+  assert.ok(middle.x>1&&middle.z<2);
+  assert.ok(Math.hypot(end.x-3,end.z+1)<1e-9);
+  assert.ok(Math.hypot(end.vx,end.vz)<1e-9);
+});
+
+test('movement arc rejects invalid timing and velocity parameters',()=>{
+  assert.throws(()=>evaluateMovementArc(0,0,1,1,0,0,.5,0),TypeError);
+  assert.throws(()=>advanceMovementVelocity(0,0,1,0,NaN),TypeError);
 });

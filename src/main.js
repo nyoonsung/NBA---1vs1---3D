@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
-import { calculateSpecialDribbleMove, resolvePlayerMovementInput } from './player-movement.js';
+import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc } from './player-movement.js';
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import {
@@ -689,11 +689,11 @@ courtMark.rotation.x=-Math.PI/2;
 courtMark.position.set(0,.026,.85);
 court.add(courtMark);
 
-const PLAYER_MOVE_SPEED=3.8;
-const PLAYER_SPRINT_SPEED=7.25;
-const CPU_MOVE_SPEED=4.25;
-const TEAMMATE_MOVE_SPEED=3.8;
-const DRIVE_BURST_SPEED=5.1;
+const PLAYER_MOVE_SPEED=4.35;
+const PLAYER_SPRINT_SPEED=7.8;
+const CPU_MOVE_SPEED=4.6;
+const TEAMMATE_MOVE_SPEED=4.25;
+const DRIVE_BURST_SPEED=5.8;
 
 const BALL_RADIUS=BALL_PHYSICS.ballRadius;
 const RIM_RADIUS=BALL_PHYSICS.rimRadius;
@@ -2354,17 +2354,18 @@ function applyPassFlight(dt) {
 }
 function moveSupportPlayer(player,targetX,targetZ,dt) {
   const dx=targetX-player.x,dz=targetZ-player.z,distance=Math.hypot(dx,dz);
-  const maxSpeed=(player.data.stats.speed||70)/100*TEAMMATE_MOVE_SPEED*(distance>1.8?1.12:1);
-  const targetVX=distance>.18?dx/distance*maxSpeed:0,targetVZ=distance>.18?dz/distance*maxSpeed:0;
-  const blend=clamp(dt*(distance>.18?7.4:10),0,1);
-  player.vx=lerp(player.vx||0,targetVX,blend);player.vz=lerp(player.vz||0,targetVZ,blend);
-  player.isSprinting=distance>2.2;
-  if(distance>.18){
-    setPlayerPosition(player,player.x+player.vx*dt,player.z+player.vz*dt);
-    player.moveX=player.vx/(maxSpeed||1);player.moveZ=player.vz/(maxSpeed||1);
-  }else{player.moveX=0;player.moveZ=0;}
+  const maxSpeed=(player.data.stats.speed||70)/100*TEAMMATE_MOVE_SPEED*(distance>1.8?1.14:1);
+  const targetVX=distance>.12?dx/distance*maxSpeed:0,targetVZ=distance>.12?dz/distance*maxSpeed:0;
+  const velocity=advanceMovementVelocity(player.vx||0,player.vz||0,targetVX,targetVZ,dt,20,27);
+  player.vx=velocity.x;player.vz=velocity.z;
+  const speed=Math.hypot(player.vx,player.vz);
+  player.isSprinting=speed>3.85||distance>2.4;
+  if(speed>.015)setPlayerPosition(player,player.x+player.vx*dt,player.z+player.vz*dt);
+  player.moveX=clamp(player.vx/PLAYER_SPRINT_SPEED,-1,1);
+  player.moveZ=clamp(player.vz/PLAYER_SPRINT_SPEED,-1,1);
   const focus=game.carrier==='user'?user:cpu;
-  if(focus)faceToward(player,focus.x,focus.z);
+  if(speed>.22)faceToward(player,player.x+player.vx,player.z+player.vz);
+  else if(focus)faceToward(player,focus.x,focus.z);
 }
 function updateTeamAI(dt) {
   if(selectedMode!=='3v3'||!game.started||game.paused||game.finished||game.ballState==='pass')return;
@@ -2531,7 +2532,8 @@ function performDribble(name, direction=0) {
   const duration=move.duration;
   user.dribbleMove={
     startX:user.x,startZ:user.z,dx:move.dx,dz:move.dz,
-    startYaw,yawDelta,elapsed:0,duration,lastEase:0
+    startVX:user.vx||0,startVZ:user.vz||0,
+    startYaw,yawDelta,elapsed:0,duration
   };
   user.dribbleHand=-hand;
   user.skillName=name;user.skillTimer=duration;user.skillCooldown=game.clock+.68;
@@ -2599,6 +2601,7 @@ function startCpuDribble(name,direction=0) {
   const endYaw=name==='spin'?cpu.group.rotation.y+Math.PI:Math.atan2(-(move.dx*scale),-(move.dz*scale));
   cpu.aiBurst={
     startX:cpu.x,startZ:cpu.z,dx:move.dx*scale,dz:move.dz*scale,
+    startVX:cpu.vx||0,startVZ:cpu.vz||0,
     startYaw:cpu.group.rotation.y,
     yawDelta:Math.atan2(Math.sin(endYaw-cpu.group.rotation.y),Math.cos(endYaw-cpu.group.rotation.y)),
     elapsed:0,duration
@@ -2616,11 +2619,14 @@ function advanceCpuBurst(dt) {
   if(t>=.5&&!move.handSwapped){
     cpu.dribbleHand=-(move.startHand||-1);move.handSwapped=true;
   }
-  setPlayerPosition(cpu,move.startX+move.dx*eased,move.startZ+move.dz*eased);
-  cpu.moveX=move.dx/move.duration;cpu.moveZ=move.dz/move.duration;
-  cpu.vx=cpu.moveX;cpu.vz=cpu.moveZ;
+  const arc=evaluateMovementArc(move.startX,move.startZ,move.dx,move.dz,
+    move.startVX||0,move.startVZ||0,t,move.duration);
+  setPlayerPosition(cpu,arc.x,arc.z);
+  cpu.vx=arc.vx;cpu.vz=arc.vz;
+  cpu.moveX=clamp(cpu.vx/PLAYER_SPRINT_SPEED,-1,1);
+  cpu.moveZ=clamp(cpu.vz/PLAYER_SPRINT_SPEED,-1,1);
   cpu.targetYaw=move.startYaw+move.yawDelta*eased;
-  if(t>=1){cpu.aiBurst=null;cpu.vx=0;cpu.vz=0;cpu.moveX=0;cpu.moveZ=0;}
+  if(t>=1)cpu.aiBurst=null;
   return true;
 }
 function launchCpuShot(type='jump',pressure=0) {
@@ -2727,14 +2733,16 @@ function cpuThink(dt) {
     }
   }
 
-  const max=cpu.data.stats.speed/100*CPU_MOVE_SPEED*(cpuHasBall?1.05:1.12);
+  const max=cpu.data.stats.speed/100*CPU_MOVE_SPEED*(cpuHasBall?1.08:1.15);
   const dx=targetX-cpu.x,dz=targetZ-cpu.z,d=Math.hypot(dx,dz);
-  const targetVX=d>.035?dx/d*max:0,targetVZ=d>.035?dz/d*max:0;
-  const velocityBlend=clamp(dt*(d>.035?17:21),0,1);
-  cpu.vx=lerp(cpu.vx||0,targetVX,velocityBlend);cpu.vz=lerp(cpu.vz||0,targetVZ,velocityBlend);
-  if(Math.abs(cpu.vx)>.012||Math.abs(cpu.vz)>.012)setPlayerPosition(cpu,cpu.x+cpu.vx*dt,cpu.z+cpu.vz*dt);
-  cpu.moveX=max>.01?cpu.vx/max:0;cpu.moveZ=max>.01?cpu.vz/max:0;
-  cpu.isSprinting=d>1.25;
+  const targetVX=d>.025?dx/d*max:0,targetVZ=d>.025?dz/d*max:0;
+  const velocity=advanceMovementVelocity(cpu.vx||0,cpu.vz||0,targetVX,targetVZ,dt,23,29);
+  cpu.vx=velocity.x;cpu.vz=velocity.z;
+  const currentSpeed=Math.hypot(cpu.vx,cpu.vz);
+  if(currentSpeed>.015)setPlayerPosition(cpu,cpu.x+cpu.vx*dt,cpu.z+cpu.vz*dt);
+  cpu.moveX=clamp(cpu.vx/PLAYER_SPRINT_SPEED,-1,1);
+  cpu.moveZ=clamp(cpu.vz/PLAYER_SPRINT_SPEED,-1,1);
+  cpu.isSprinting=currentSpeed>3.9||d>1.35;
 }
 
 
@@ -2881,8 +2889,9 @@ function animatePlayer(player,dt,time) {
     next.reset();
     if(['idle','run','dribble'].includes(desired))next.setLoop(THREE.LoopRepeat,Infinity);
     else{next.setLoop(THREE.LoopOnce,1);next.clampWhenFinished=true;}
-    next.fadeIn(.12).play();
-    if(player.currentAnimationAction)player.currentAnimationAction.fadeOut(.12);
+    // Longer cross-fades keep locomotion, dribbles and shot gathers connected.
+    next.fadeIn(.2).play();
+    if(player.currentAnimationAction)player.currentAnimationAction.fadeOut(.2);
     player.currentAnimationAction=next;
     player.currentAnimation=desired;
   }
@@ -2906,9 +2915,18 @@ function animatePlayer(player,dt,time) {
   }else if(moving&&desired==='run')applyPlayerRunStyle(player,time,isBallHandler);
   if(Number.isFinite(player.targetYaw)){
     const yawDelta=Math.atan2(Math.sin(player.targetYaw-player.group.rotation.y),Math.cos(player.targetYaw-player.group.rotation.y));
-    const turnBlend=1-Math.exp(-dt*(moving?13.5:9.5));
+    const turnBlend=1-Math.exp(-dt*(moving?10.5:8.2));
     player.group.rotation.y+=yawDelta*turnBlend;
   }
+  // A subtle whole-body lean makes acceleration and direction changes readable.
+  const facing=player.group.rotation.y;
+  const forwardSpeed=player.vx*(-Math.sin(facing))+player.vz*(-Math.cos(facing));
+  const lateralSpeed=player.vx*Math.cos(facing)+player.vz*(-Math.sin(facing));
+  const leanBlend=1-Math.exp(-dt*8.5);
+  const targetLeanX=clamp(forwardSpeed*.012,-.085,.085);
+  const targetLeanZ=clamp(-lateralSpeed*.014,-.095,.095);
+  player.group.rotation.x=lerp(player.group.rotation.x||0,targetLeanX,leanBlend);
+  player.group.rotation.z=lerp(player.group.rotation.z||0,targetLeanZ,leanBlend);
   if(player.vy>0||!player.onGround){
     player.vy=Math.max(0,player.vy-dt*12.5);
     if(player.vy===0)player.onGround=true;
@@ -3015,14 +3033,15 @@ function updateMovement(dt) {
     move.elapsed=Math.min(move.duration,move.elapsed+dt);
     const t=clamp(move.elapsed/move.duration,0,1);
     const eased=t*t*(3-2*t);
-    setPlayerPosition(user,move.startX+move.dx*eased,move.startZ+move.dz*eased);
-    user.moveX=move.dx/move.duration;user.moveZ=move.dz/move.duration;
-    user.vx=move.dx/move.duration;user.vz=move.dz/move.duration;
+    const arc=evaluateMovementArc(move.startX,move.startZ,move.dx,move.dz,
+      move.startVX||0,move.startVZ||0,t,move.duration);
+    setPlayerPosition(user,arc.x,arc.z);
+    user.vx=arc.vx;user.vz=arc.vz;
+    user.moveX=clamp(user.vx/PLAYER_SPRINT_SPEED,-1,1);
+    user.moveZ=clamp(user.vz/PLAYER_SPRINT_SPEED,-1,1);
     user.targetYaw=move.startYaw+move.yawDelta*eased;
     user.isSprinting=false;
-    if(t>=1){
-      user.dribbleMove=null;user.vx=0;user.vz=0;user.moveX=0;user.moveZ=0;
-    }
+    if(t>=1)user.dribbleMove=null;
     return;
   }
   let dx=0,dz=0;
@@ -3038,7 +3057,6 @@ function updateMovement(dt) {
   }
   const d=Math.hypot(dx,dz);
   if(d>1){dx/=d;dz/=d;}
-  user.moveX=dx;user.moveZ=dz;
   const sprint=(keys.has(keyBindings.sprint)||sprintHeld)&&d>.04&&user.stamina>0;
   user.isSprinting=sprint;
   const speed=user.data.stats.speed/100*(sprint?PLAYER_SPRINT_SPEED:PLAYER_MOVE_SPEED);
@@ -3052,12 +3070,17 @@ function updateMovement(dt) {
     targetVZ=lerp(targetVZ,(user.driveDirectionZ||0)*DRIVE_BURST_SPEED,burst);
     user.driveTimer=Math.max(0,user.driveTimer-dt);
   }
-  const velocityBlend=clamp(dt*(d>.04?12:16),0,1);
-  user.vx=lerp(user.vx||0,targetVX,velocityBlend);
-  user.vz=lerp(user.vz||0,targetVZ,velocityBlend);
-  if(Math.abs(user.vx)>.012||Math.abs(user.vz)>.012)setPlayerPosition(user,user.x+user.vx*dt,user.z+user.vz*dt);
-  if(d>.04&&active)faceToward(user,user.x+dx,user.z+dz);
-  else if(d>.04&&(game.ballState==='loose'||game.ballState==='flight'))faceToward(user,ball.position.x,ball.position.z);
+  const velocity=advanceMovementVelocity(user.vx||0,user.vz||0,targetVX,targetVZ,dt,
+    user.driveTimer>0?29:22,30);
+  user.vx=velocity.x;user.vz=velocity.z;
+  const currentSpeed=Math.hypot(user.vx,user.vz);
+  if(currentSpeed>.015)setPlayerPosition(user,user.x+user.vx*dt,user.z+user.vz*dt);
+  const animationSpeed=sprint?PLAYER_SPRINT_SPEED:PLAYER_MOVE_SPEED;
+  user.moveX=clamp(user.vx/animationSpeed,-1,1);
+  user.moveZ=clamp(user.vz/animationSpeed,-1,1);
+  user.isSprinting=sprint||currentSpeed>4.45;
+  if(currentSpeed>.2&&active)faceToward(user,user.x+user.vx,user.z+user.vz);
+  else if(currentSpeed>.2&&(game.ballState==='loose'||game.ballState==='flight'))faceToward(user,ball.position.x,ball.position.z);
 }
 const keys=new Set();
 const mobileMove={x:0,y:0};
@@ -3185,49 +3208,79 @@ function clearGameplayInput(){
   if(knob)knob.style.transform='translate(0,0)';
   document.querySelectorAll('[data-sprint]').forEach(button=>button.classList.remove('is-running'));
 }
+const frameStageFailures=new Map();
 let lastFrameRecoveryToastAt=0;
-function updateFrame(now) {
-  // Schedule first so one simulation error cannot permanently stop rendering.
-  requestAnimationFrame(updateFrame);
-  const dt=Math.min(.035,(now-lastFrame)/1000||0);lastFrame=now;
+function runFrameStage(name,task) {
   try{
-    if(game.started&&!game.paused&&!game.finished){
-      game.clock+=dt;game.elapsed+=dt;
-      if(!game.pendingCheck&&game.ballState!=='loose'){
-        game.shotClock-=dt;
-        if(game.shotClock<=0){game.shotClock=0;showToast('SHOT CLOCK VIOLATION','#ff8b64');scored(game.carrier==='user'?'cpu':'user',0);}
-      }
-      updateMovement(dt);cpuThink(dt);updateTeamAI(dt);
-      if(game.charging){
-        const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
-        game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/chargeDuration,0,1);
-        $('meter-fill').style.width=(game.chargeValue*100)+'%';
-        $('meter-grade').textContent=game.chargeValue>.78&&game.chargeValue<.89?'최적 타이밍':'누르고 있기';
-      }
-      matchPlayers.forEach(player=>animatePlayer(player,dt,game.clock));
-      updateShot(dt);
-      if(game.toastTimer>0){game.toastTimer-=dt;if(game.toastTimer<=0)$('toast').classList.add('hidden');}
-      updateScoreboard();
-    }
-    if(user&&cpu)updateCamera(dt);
-    updateCourtEffects(dt);updateBallTrail(dt);updateScoreParticles(dt);
-    composer.render();
+    task();
+    frameStageFailures.delete(name);
+    return true;
   }catch(error){
-    // A transient frame error must never force the player into the pause menu.
-    // Keep the match state live, clear only a possibly-stuck shot charge, and
-    // let the next animation frame recover normally.
-    console.error('[COURTSIDE] Frame recovered after gameplay error; continuing match:',error);
-    if(game.started&&!game.finished&&game.charging){
-      game.charging=false;
-      game.chargeValue=0;
-      $('shot-meter').classList.add('hidden');
+    const failures=(frameStageFailures.get(name)||0)+1;
+    frameStageFailures.set(name,failures);
+    if(failures===1||failures%120===0){
+      console.error('[COURTSIDE] Frame recovered after gameplay error; continuing match:',name,error);
     }
     const now=performance.now();
     if(game.started&&!game.finished&&now-lastFrameRecoveryToastAt>3500){
       lastFrameRecoveryToastAt=now;
       try{showToast('일부 동작을 복구하며 경기를 계속합니다.','#ffd27e');}catch{}
     }
-    try{renderer.render(scene,camera);}catch(renderError){console.error('[COURTSIDE] Fallback render failed:',renderError);}
+    return false;
+  }
+}
+function updateFrame(now) {
+  // Keep scheduling even when an individual simulation or visual stage fails.
+  requestAnimationFrame(updateFrame);
+  const frameNow=Number.isFinite(now)?now:performance.now();
+  const rawDt=(frameNow-lastFrame)/1000;
+  const dt=clamp(Number.isFinite(rawDt)?rawDt:0,0,.035);
+  lastFrame=frameNow;
+  try{
+    if(game.started&&!game.paused&&!game.finished){
+      runFrameStage('game-clock',()=>{
+        game.clock+=dt;game.elapsed+=dt;
+        if(!game.pendingCheck&&game.ballState!=='loose'){
+          game.shotClock-=dt;
+          if(game.shotClock<=0){
+            game.shotClock=0;
+            showToast('SHOT CLOCK VIOLATION','#ff8b64');
+            scored(game.carrier==='user'?'cpu':'user',0);
+          }
+        }
+      });
+      runFrameStage('user-movement',()=>updateMovement(dt));
+      runFrameStage('cpu-ai',()=>cpuThink(dt));
+      runFrameStage('team-ai',()=>updateTeamAI(dt));
+      if(game.charging){
+        runFrameStage('shot-meter',()=>{
+          const chargeDuration=game.chargeDuration||getShotChargeDuration(user.data);
+          game.chargeValue=clamp((performance.now()/1000-game.chargeStart)/chargeDuration,0,1);
+          $('meter-fill').style.width=(game.chargeValue*100)+'%';
+          $('meter-grade').textContent=game.chargeValue>.78&&game.chargeValue<.89?'최적 타이밍':'누르고 있기';
+        });
+      }
+      for(const player of matchPlayers){
+        runFrameStage('animation:'+player.data.id,()=>animatePlayer(player,dt,game.clock));
+      }
+      runFrameStage('ball-and-score-physics',()=>updateShot(dt));
+      runFrameStage('toast-timer',()=>{
+        if(game.toastTimer>0){game.toastTimer-=dt;if(game.toastTimer<=0)$('toast').classList.add('hidden');}
+      });
+      runFrameStage('scoreboard',updateScoreboard);
+    }
+    if(user&&cpu)runFrameStage('camera',()=>updateCamera(dt));
+    runFrameStage('court-effects',()=>updateCourtEffects(dt));
+    runFrameStage('ball-trail',()=>updateBallTrail(dt));
+    runFrameStage('score-particles',()=>updateScoreParticles(dt));
+    const postProcessed=runFrameStage('post-processing',()=>composer.render());
+    if(!postProcessed)runFrameStage('fallback-render',()=>renderer.render(scene,camera));
+  }catch(error){
+    // Last-resort recovery: keep the render loop alive and never force a pause.
+    console.error('[COURTSIDE] Frame recovered after gameplay error; continuing match:',error);
+    try{renderer.render(scene,camera);}catch(renderError){
+      console.error('[COURTSIDE] Fallback render failed:',renderError);
+    }
   }
 }
 function pauseGame() {
