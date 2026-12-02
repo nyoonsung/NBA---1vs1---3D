@@ -45,67 +45,113 @@
 
       <section id="splash-screen" class="splash-screen">
         <div class="splash-shade"></div>
-        <div class="splash-brand"><span class="splash-brand-icon">C</span> COURTSIDE <i>스트리트 리그</i></div>
-        <div class="splash-content">
-          <div class="splash-kicker">다음 플레이는 지금 시작된다</div>
-          <h1 class="splash-title">코트를<br><em>지배하라.</em></h1>
-          <p class="splash-copy">하나의 코트, 한 명의 상대.<br><strong>이곳에서 이름을 남겨라.</strong></p>
-          <button id="enter-game-btn" class="splash-enter"><span>코트 입장</span><b>↗</b></button>
-          <div class="splash-foot"><span>3D 스트리트 농구</span><span>11점 선취 · 2점 차 승리</span></div>
+        <div class="splash-gridlines" aria-hidden="true"></div>
+        <div class="splash-brand">
+          <span class="splash-brand-icon">C</span>
+          <span class="splash-brand-word">COURTSIDE <small>STREET BASKETBALL</small></span>
         </div>
-        <div class="splash-corner">CS / 001 — 스트리트 시리즈</div>
+        <div class="splash-season-tag"><i></i> SEASON 01 <span>·</span> OPEN RUN</div>
+        <div class="splash-content">
+          <div class="splash-kicker"><span class="splash-kicker-line"></span> YOUR COURT. YOUR MOMENT.</div>
+          <h1 class="splash-title">코트의<br><em>주인공은 너.</em></h1>
+          <p class="splash-copy">한 번의 크로스오버, 단 한 번의 클러치.<br><strong>지금, 네 플레이를 시작해.</strong></p>
+          <button id="enter-game-btn" class="splash-enter"><span><small>ENTER THE COURT</small> 코트 입장하기</span><b>↗</b></button>
+          <div class="splash-foot">
+            <span><b>01</b> 3D STREET BASKETBALL</span>
+            <span><b>02</b> 1V1 / 3V3 MATCH</span>
+            <span><b>03</b> BUILD YOUR LINEUP</span>
+          </div>
+        </div>
+        <div class="splash-hero-stamp" aria-hidden="true">
+          <span class="stamp-outline">CS</span>
+          <span class="stamp-index">COURTSIDE / 001</span>
+          <span class="stamp-rule"></span>
+          <span class="stamp-sub">PLAY<br>WITH<br>NO LIMITS.</span>
+        </div>
+        <div class="splash-corner">BUILT FOR THE LOVE OF THE GAME <span>●</span> KOREA</div>
       </section>
 
       <section id="start-screen" class="overlay-screen menu-screen hidden">
         <div class="menu-panel">
           <div class="menu-topline">
-            <div class="menu-brand"><span class="menu-ball"></span><span>COURTSIDE <small>스트리트 리그</small></span></div>
-            <div class="menu-tag"><span class="live-dot"></span> 빠른 경기 <b id="menu-mode-tag">1대1 개인전</b></div>
+            <div class="menu-brand">
+              <span class="menu-ball"></span>
+              <span>COURTSIDE <small>STREET BASKETBALL / SEASON 01</small></span>
+            </div>
+            <div class="menu-tag"><span class="live-dot"></span> COURT STATUS <b id="menu-mode-tag">1대1 개인전</b></div>
           </div>
           <div class="menu-layout">
             <div class="menu-intro">
-              <div class="eyebrow"><span class="eyebrow-line"></span> 코트의 주인은 바로 너</div>
-              <h2>스트리트를<br><em>지배하라.</em></h2>
-              <p class="menu-copy">코트를 고르고 선수를 선택해 승부를 시작하세요.<br>11점 선취, 2점 차 승리. 끝까지 밀어붙이세요.</p>
-              <div class="mode-picker">
-                <button class="mode-option active" data-mode="1v1"><strong>1V1</strong><small>1대1 대결</small></button>
-                <button class="mode-option" data-mode="3v3"><strong>3V3</strong><small>3대3 팀전</small></button>
+              <div class="eyebrow"><span class="eyebrow-line"></span> READY FOR TIP-OFF</div>
+              <div class="menu-overline">CHOOSE YOUR GAME</div>
+              <h2>오늘의 코트는<br><em>네가 정한다.</em></h2>
+              <p class="menu-copy">모드를 선택하고 코트에 들어가. 네가 고른 선수와 함께<br>마지막 득점까지 주도권을 가져와.</p>
+              <div class="mode-picker" aria-label="경기 모드 선택">
+                <button class="mode-option active" data-mode="1v1" aria-pressed="true">
+                  <span class="mode-index">QUICK MATCH / 01</span>
+                  <strong>1<span>V</span>1</strong>
+                  <small>ONE ON ONE <i>개인전</i></small>
+                  <b class="mode-arrow">↗</b>
+                </button>
+                <button class="mode-option" data-mode="3v3" aria-pressed="false">
+                  <span class="mode-index">SQUAD MATCH / 02</span>
+                  <strong>3<span>V</span>3</strong>
+                  <small>THREE ON THREE <i>팀전</i></small>
+                  <b class="mode-arrow">↗</b>
+                </button>
               </div>
               <div class="menu-rule-row">
-                <div><strong>11</strong><span>승리 점수</span></div>
-                <div><strong>1v1</strong><span>하프 코트</span></div>
-                <div><strong>∞</strong><span>제한 없음</span></div>
+                <div><strong>11</strong><span>FIRST TO</span></div>
+                <div><strong>+2</strong><span>WIN BY</span></div>
+                <div><strong>3D</strong><span>STREET COURT</span></div>
               </div>
-              <button id="start-btn" class="primary-btn"><span>경기 시작</span><b>↗</b></button>
+              <button id="start-btn" class="primary-btn"><span><small>TIP-OFF READY</small> 경기 시작</span><b>↗</b></button>
               <div class="meta-menu-actions">
-                <button id="open-team-btn" class="meta-menu-button">✦ 내 팀 편성</button>
-                <button id="open-collection-btn" class="meta-menu-button">▣ 선수 영입</button>
+                <button id="open-team-btn" class="meta-menu-button"><span>✦</span> 내 팀 편성</button>
+                <button id="open-collection-btn" class="meta-menu-button"><span>▣</span> 선수 영입</button>
               </div>
-              <button id="prestart-settings-btn" class="prestart-settings">⚙ 조작 설정</button>
+              <button id="prestart-settings-btn" class="prestart-settings">⚙ 조작 설정 <span>CONTROLS</span></button>
             </div>
             <div class="menu-select">
               <div class="select-top">
-                <span class="select-index">01 / 경기 설정</span><span class="select-line"></span><span class="select-label">경기를 구성하세요</span>
+                <span class="select-index">MATCH SETUP <b>01</b></span>
+                <span class="select-line"></span>
+                <span class="select-label">라인업을 완성하세요</span>
+              </div>
+              <div class="matchup-title">
+                <div><small>THE MATCHUP</small><strong>선수 선택</strong></div>
+                <span>HOME <i>VS</i> AWAY</span>
               </div>
               <div class="pick-grid">
                 <label class="player-pick user-pick">
-                  <span class="pick-side"><i></i> 블루팀 · 나</span><span class="pick-heading">내 선수</span>
-                  <select id="player-select"></select><span id="player-meta" class="pick-meta"></span>
+                  <span class="pick-side"><i></i> BLUE SIDE <b>HOME</b></span>
+                  <span class="pick-heading">내 선수</span>
+                  <select id="player-select" aria-label="내 선수 선택"></select>
+                  <span id="player-meta" class="pick-meta"></span>
                 </label>
                 <div class="versus-mark">VS</div>
                 <label class="player-pick opponent-pick">
-                  <span class="pick-side"><i></i> 레드팀 · 상대</span><span class="pick-heading">상대 선수</span>
-                  <select id="opponent-select"></select><span id="opponent-meta" class="pick-meta"></span>
+                  <span class="pick-side"><i></i> RED SIDE <b>AWAY</b></span>
+                  <span class="pick-heading">상대 선수</span>
+                  <select id="opponent-select" aria-label="상대 선수 선택"></select>
+                  <span id="opponent-meta" class="pick-meta"></span>
                 </label>
               </div>
+              <div class="select-divider"><span>GAME RULES</span><i></i><b>STREET RULESET</b></div>
               <div class="match-rules"><span>경기 규칙</span><b>11점 선취</b><b>2점 차 승리</b><b>득점 팀 공격 유지</b></div>
-              <div class="menu-footnote">선수를 고르고 슛을 쏘며 코트를 지배하세요</div>
+              <div class="menu-footnote"><span class="footnote-live"></span> PICK YOUR PLAYER. OWN THE GAME.</div>
+              <div class="menu-select-watermark" aria-hidden="true">VS</div>
             </div>
+          </div>
+          <div class="menu-bottomline">
+            <span>COURTSIDE <b>·</b> STREET SERIES</span>
+            <span>MOVE WITH PURPOSE <i>✦</i> PLAY WITH HEART</span>
+            <span>V. 01.00</span>
           </div>
         </div>
       </section>
 
-      <section id="collection-screen" class="overlay-screen hidden collection-screen">
+            <section id="collection-screen" class="overlay-screen hidden collection-screen">
         <div class="collection-panel">
           <div class="collection-heading">
             <div><div class="eyebrow">나만의 팀 만들기</div><h2>선수 <em>영입.</em></h2></div>
