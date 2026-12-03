@@ -117,7 +117,7 @@ test('custom athlete GLB is skinned to the basketball armature with a safe origi
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes("loadAsync('/assets/player-athlete.glb')"));
   assert.ok(source.includes('createSkinnedAthleteBody('));
-  assert.ok(source.includes('resolveAthleteSkinWeights(p,segments)'));
+  assert.ok(source.includes('position=>resolveAthleteSkinWeights(position,segments)'));
   assert.ok(source.includes('skeleton.calculateInverses()'));
   assert.ok(source.includes('if(baseBodyMesh)baseBodyMesh.visible=!hasCustomAthlete'));
   assert.ok(source.includes('if(!hasCustomAthlete)naturalizeRigArms(rig)'));
