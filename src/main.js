@@ -9,6 +9,7 @@ import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePa
 import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculateStaminaProfile, advancePlayerStamina } from './player-movement.js';
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
+import { getStableThreeVThreeCameraTargets, dampCameraValue } from './camera-behavior.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
@@ -2391,7 +2392,7 @@ const game={
   shotResolved:false,releaseAt:0,lastBallY:0,looseTimer:0,
   defensiveAssist:false,blockWindow:0,toastTimer:0,aiShotCooldown:0,reboundPending:false,reboundTime:0,
   startAt:0,elapsed:0,signatureCooldown:0,moveDir:new THREE.Vector3(),netPulse:0,rimPulse:0,netAge:0,
-  cameraZoom:0,cameraShake:0,scoreFxSerial:0,rimCollisionUntil:0,previousBallZ:0,
+  cameraZoom:0,cameraShake:0,cameraAimX:0,cameraAimZ:-2,scoreFxSerial:0,rimCollisionUntil:0,previousBallZ:0,
   lastScoreBy:'',lastAction:'',lastTouchTeam:'user',passTarget:null,passTeam:'user',passTimer:0,passDuration:.42,passStart:new THREE.Vector3(),passEnd:new THREE.Vector3(),passArcHeight:.58,passInterceptionAttempted:false,autoBlockAttempted:false,cpuPassCooldown:2
 };
 const tmpVec=new THREE.Vector3();
@@ -4219,32 +4220,59 @@ function updateCamera(dt) {
   const ballInAir=game.started&&game.ballState==='flight';
   const ballInPass=game.started&&game.ballState==='pass';
   const ballInView=ballInAir||ballInPass;
+  const wideMode=selectedMode==='3v3';
+
+  // 3v3 uses a calm broadcast-style frame. Keep the camera on one fixed side of
+  // the court: never orbit around a player's facing direction when possession
+  // changes. Frame the current handler and lightly bias toward the live ball.
+  if(wideMode){
+    const handler=game.carrier==='cpu'&&cpu?cpu:user;
+    const targets=getStableThreeVThreeCameraTargets({
+      focusX:handler?.x??0,
+      focusZ:handler?.z??0,
+      ballX:ball.position.x,
+      ballZ:ball.position.z,
+      ballInView
+    });
+    const blend=1-Math.exp(-Math.min(dt,.05)*targets.smoothing);
+    camera.position.x=lerp(camera.position.x,targets.positionX,blend);
+    camera.position.y=lerp(camera.position.y,targets.positionY,blend);
+    camera.position.z=lerp(camera.position.z,targets.positionZ,blend);
+    game.cameraAimX=dampCameraValue(game.cameraAimX,targets.lookX,dt,targets.smoothing);
+    game.cameraAimZ=dampCameraValue(game.cameraAimZ,targets.lookZ,dt,targets.smoothing);
+    camera.fov=dampCameraValue(camera.fov,targets.fov,dt,2.0);
+    camera.updateProjectionMatrix();
+    game.cameraZoom=dampCameraValue(game.cameraZoom,0,dt,2.0);
+    const shake=game.cameraShake*targets.shakeScale;
+    game.cameraShake=dampCameraValue(game.cameraShake,0,dt,7.0);
+    camera.position.x+=Math.sin(game.elapsed*12)*shake;
+    camera.position.y+=Math.cos(game.elapsed*10)*shake*.35;
+    camera.lookAt(game.cameraAimX,targets.lookY,game.cameraAimZ);
+    return;
+  }
+
   const closeFinish=game.started&&(
     (['dunk','layup','shoot','jump'].includes(user.action)&&user.actionTime>.18)||
     (['dunk','layup','shoot'].includes(cpu.action)&&cpu.actionTime>.18)
   );
   const activeDribble=game.started&&user.dribbleMove&&user.dribbleMove.elapsed<user.dribbleMove.duration*.72;
   const activeDrive=game.started&&user.action==='drive'&&user.actionTime>.08;
-  const wideMode=selectedMode==='3v3';
   const cameraX=user.x*.22+(activeDribble?(user.vx||0)*.035:0)+(ballInAir?(ball.position.x-user.x)*.42:ballInPass?(ball.position.x-user.x)*.5:0);
   const zoomTarget=ballInAir?1.12:closeFinish?1.28:activeDribble?.42:activeDrive?.58:ballInPass?.16:0;
   const shotPunch=ballInAir?1.06:closeFinish?0.5:game.charging?0.22:activeDribble?.19:activeDrive?.22:ballInPass?.08:0;
   game.cameraZoom=lerp(game.cameraZoom,zoomTarget+shotPunch,1-Math.exp(-dt*6.4));
-  const cameraDistance=(closeFinish?(wideMode?13.2:11.15):ballInAir?(wideMode?14.1:12.05):activeDribble?(wideMode?13.55:11.55):activeDrive?(wideMode?13.65:11.65):ballInPass?(wideMode?14.15:12.35):(wideMode?14.35:12.15))-1.05-game.cameraZoom*1.02;
-  const facingYaw=user.group.rotation.y||user.targetYaw||0;
-  const cameraZ=wideMode?user.z+Math.cos(facingYaw)*cameraDistance:cameraDistance;
-  const cameraY=(closeFinish?6.0:ballInAir?6.35:activeDribble?5.48:activeDrive?5.58:ballInPass?6.2:(wideMode?6.45:5.55))-.22-game.cameraZoom*.3;
-  const targetFov=ballInAir?34.5:closeFinish?36:activeDribble?36.8:activeDrive?37.2:ballInPass?40:wideMode?41.5:39;
+  const cameraDistance=(closeFinish?11.15:ballInAir?12.05:activeDribble?11.55:activeDrive?11.65:ballInPass?12.35:12.15)-1.05-game.cameraZoom*1.02;
+  const cameraY=(closeFinish?6.0:ballInAir?6.35:activeDribble?5.48:activeDrive?5.58:ballInPass?6.2:5.55)-.22-game.cameraZoom*.3;
+  const targetFov=ballInAir?34.5:closeFinish?36:activeDribble?36.8:activeDrive?37.2:ballInPass?40:39;
   const nextFov=lerp(camera.fov,targetFov,1-Math.exp(-dt*4.6));
   if(Math.abs(nextFov-camera.fov)>.015){camera.fov=nextFov;camera.updateProjectionMatrix();}
   const cameraBlend=1-Math.exp(-dt*4.8);
   camera.position.x=lerp(camera.position.x,cameraX,cameraBlend);
-  camera.position.z=lerp(camera.position.z,cameraZ,cameraBlend);
+  camera.position.z=lerp(camera.position.z,cameraDistance,cameraBlend);
   camera.position.y=lerp(camera.position.y,cameraY,cameraBlend);
   const lookX=ballInAir||ballInPass?lerp(user.x*.15,ball.position.x,ballInAir?.4:.34):activeDribble||activeDrive?user.x*.24:user.x*.15;
   const lookY=ballInAir||ballInPass?lerp(1.28,ball.position.y,ballInAir?.34:.24):activeDribble||activeDrive?1.36:1.28;
-  const cameraLookZ=wideMode?user.z-Math.cos(facingYaw)*2.05:-2.05;
-  const lookZ=ballInView?lerp(cameraLookZ,ball.position.z,ballInAir?.38:.32):cameraLookZ;
+  const lookZ=ballInView?lerp(-2.05,ball.position.z,ballInAir?.38:.32):-2.05;
   const shake=game.cameraShake;
   game.cameraShake=lerp(game.cameraShake,0,1-Math.exp(-dt*8.5));
   camera.position.x+=Math.sin(game.elapsed*48)*shake;
