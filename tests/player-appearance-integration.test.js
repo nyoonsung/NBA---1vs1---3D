@@ -84,19 +84,22 @@ test('rigged uniform set is lifted together and uses a clean front jersey mark',
   assert.ok(source.includes('jerseyMarks.front.position.set')===false);
 });
 
-test('rigged avatars replace the one-piece body with articulated anatomy following the armature', async () => {
+test('rigged avatars keep the detailed skinned source body instead of a primitive mannequin replacement', async () => {
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes('object.isSkinnedMesh&&/SuperHero_Male|Eyebrows|Eyes/i.test(object.name)'));
-  assert.ok(source.includes('function createSegmentedRigBody(rig,skinMaterial,ownedGeometries,ownedMaterials)'));
-  for(const link of [
-    "'pelvis','spine_01'", "'spine_01','spine_02'", "'spine_02','spine_03'",
-    "'neck_01','Head'", "'upperarm_'+side,'lowerarm_'+side",
-    "'lowerarm_'+side,'hand_'+side", "'thigh_'+side,'calf_'+side",
-    "'calf_'+side,'foot_'+side"
-  ])assert.ok(source.includes(link),link);
-  assert.ok(source.includes('finger+\'_04_leaf_\'+side'));
-  assert.ok(source.includes('segment.quaternion.setFromUnitVectors'));
-  assert.ok(source.includes('createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials)'));
+  assert.ok(source.includes('const rig=cloneSkinnedModel(playerBaseScene);'));
+  assert.ok(source.includes('if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))object.visible=true;'));
+  assert.ok(source.includes('if(/Eyebrows|Eyes/i.test(object.name))object.visible=false;'));
+  assert.ok(!source.includes('createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials)'));
+});
+
+test('sleeveless jerseys provide real arm openings and fitted upper-body coverage', async () => {
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('const inArmhole=midY>.005&&midY<.205;'));
+  assert.ok(source.includes('const isArmholeSide=Math.abs(Math.cos(midAngle))>.84;'));
+  assert.ok(source.includes('if(inArmhole&&isArmholeSide)continue;'));
+  assert.ok(source.includes('skinGarmentGroup(jerseyGroup,rigBindingMesh,ownedGeometries,jerseySkinWeights)'));
+  assert.ok(source.includes('skinGarmentGroup(shortsGroup,rigBindingMesh,ownedGeometries,shortsSkinWeights)'));
+  assert.ok(source.includes('new THREE.CylinderGeometry(.178,.188,.38,32,3,true)'));
 });
 
 test('jersey and shorts panels are skinned to the same avatar skeleton to prevent clothing intersections', async () => {
