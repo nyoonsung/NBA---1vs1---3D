@@ -103,3 +103,23 @@ test('every roster player receives a valid individual equipment profile', async 
     assert.ok(gear.sockHeight>=.24&&gear.sockHeight<=.34,name);
   }
 });
+
+test('same-side players share every uniform color even when their NBA franchises differ',()=>{
+  const curry=applyPlayerAppearance('Stephen Curry',{number:30});
+  const luka=applyPlayerAppearance('Luka Dončić',{number:77});
+  const shai=applyPlayerAppearance('Shai Gilgeous-Alexander',{number:2});
+  const homeA=getPlayerUniformPalette({...curry,uniformSide:'home'});
+  const homeB=getPlayerUniformPalette({...luka,uniformSide:'home'});
+  const away=getPlayerUniformPalette({...shai,uniformSide:'away'});
+  assert.deepEqual(homeA,homeB);
+  assert.notDeepEqual(homeA,away);
+  assert.notEqual(homeA.jerseyColor,away.jerseyColor);
+  assert.notEqual(homeA.shortsColor,away.shortsColor);
+  assert.equal(homeA.shoeColor,away.shoeColor);
+});
+test('without a match-side assignment, players retain their original NBA club palettes',()=>{
+  const curry=applyPlayerAppearance('Stephen Curry',{number:30});
+  const klay=applyPlayerAppearance('Klay Thompson',{number:31});
+  assert.equal(getPlayerUniformPalette(curry).jerseyColor,0x1d428a);
+  assert.notEqual(getPlayerUniformPalette(curry).jerseyColor,getPlayerUniformPalette(klay).jerseyColor);
+});
