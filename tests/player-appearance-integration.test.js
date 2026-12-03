@@ -138,5 +138,5 @@ test('custom athlete mode still disposes every created uniform material on playe
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('ownedMaterials.add(jerseyMat);ownedMaterials.add(trimMat);ownedMaterials.add(accentMat)'));
   assert.ok(source.includes('ownedMaterials.add(shortsMat)'));
-  assert.ok(source.includes('ownedMaterials.forEach(material=>material.dispose())'));
+  assert.ok(source.includes('player.ownedMaterials.forEach((material)=>material.dispose())'));
 });
