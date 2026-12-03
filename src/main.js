@@ -10,6 +10,7 @@ import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovemen
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import { getStableThreeVThreeCameraTargets, dampCameraValue } from './camera-behavior.js';
+import { resolveAthleteSkinWeights } from './athlete-skinning.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
   getDribbleCyclePhase,evaluateSpecialDribbleBall,
@@ -2081,7 +2082,7 @@ function createSkinnedAthleteBody(rig,bindingMesh,look,palette,minY,height,owned
     colorAthleteUniform(geometry,look,palette,minY,height);
     material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.84,side:THREE.DoubleSide});
     ownedGeometries.add(geometry);ownedMaterials.add(material);
-    bodyGroup=new THREE.Group();bodyGroup.name='CustomAthleteBody';bodyGroup.rotation.y=Math.PI;rig.add(bodyGroup);
+    bodyGroup=new THREE.Group();bodyGroup.name='CustomAthleteBody';rig.add(bodyGroup);
 
     // Match the source model's hands-near-hips bind pose before calculating inverse binds.
     setRigBonePosition(rig,'lowerarm_l',[.49,1.24,-.065]);
@@ -2540,7 +2541,8 @@ function applyCourtMode(){
   oppositeHoop.visible=isFullCourt;
   arenaSign.position.z=isFullCourt?-15.25:-13.72;
   oppositeArenaSign.position.z=15.25;
-  oppositeArenaSign.visible=isFullCourt;
+  arenaSign.visible=!isFullCourt;
+  oppositeArenaSign.visible=false;
   syncHoopTarget(game.carrier);
   scoreRing.position.set(0,3.07,hoopTarget.z);
   scoreLight.position.set(0,3.45,hoopTarget.z);
