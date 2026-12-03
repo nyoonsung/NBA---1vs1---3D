@@ -2176,6 +2176,9 @@ function makeRiggedPlayer(playerData,isUser) {
   const jerseyMat=new THREE.MeshStandardMaterial({color:jerseyColor,map:jerseyFabric,roughness:.84,metalness:.01,side:THREE.DoubleSide});
   const trimMat=new THREE.MeshStandardMaterial({color:0xf4f0e8,roughness:.6,side:THREE.DoubleSide});
   const accentMat=new THREE.MeshStandardMaterial({color:trimColor,roughness:.58,side:THREE.DoubleSide});
+  // Keep even model-specific unused fallback materials owned so they are disposed
+  // when roster players are replaced and the match is restarted.
+  ownedMaterials.add(jerseyMat);ownedMaterials.add(trimMat);ownedMaterials.add(accentMat);
   // A shaped cross-section tapers at the waist, opens gently over the chest,
   // and narrows into the neck instead of creating a straight cylindrical shell.
   const jerseyProfile=[
@@ -2234,6 +2237,7 @@ function makeRiggedPlayer(playerData,isUser) {
   if(pelvisBone)pelvisBone.attach(shortsGroup);
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
+  ownedMaterials.add(shortsMat);
   if(!hasCustomAthlete){
   for(const side of [-1,1]){
     const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.178,.188,.38,32,3,true),shortsMat,ownedGeometries,ownedMaterials);
