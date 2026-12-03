@@ -61,9 +61,19 @@ test('every roster player receives a distinct, valid face-shape profile',()=>{
   assert.ok(shapes.size>=5,'the roster should use several clearly distinct head silhouettes');
 });
 
-test('Curry-like players still wear their own club kits', () => {
-  const curry=applyPlayerAppearance('Stephen Curry',{});
-  const klay=applyPlayerAppearance('Klay Thompson',{});
+test('3v3 teammates share one complete kit while opponents use a contrasting kit',()=>{
+  const home=['Stephen Curry','Luka Dončić','Nikola Jokić'].map(name=>({...applyPlayerAppearance(name,{}),teamId:'home'}));
+  const away=['Kawhi Leonard','LeBron James','Kevin Durant'].map(name=>({...applyPlayerAppearance(name,{}),teamId:'away'}));
+  const hp=home.map(look=>getPlayerUniformPalette(look)),ap=away.map(look=>getPlayerUniformPalette(look));
+  assert.equal(new Set(hp.map(p=>p.jerseyColor)).size,1);
+  assert.equal(new Set(hp.map(p=>p.shortsColor)).size,1);
+  assert.equal(new Set(ap.map(p=>p.jerseyColor)).size,1);
+  assert.equal(new Set(ap.map(p=>p.shortsColor)).size,1);
+  assert.notEqual(hp[0].jerseyColor,ap[0].jerseyColor);
+  assert.notEqual(hp[0].shortsColor,ap[0].shortsColor);
+});
+test('players outside side-based matches keep their own NBA franchise colors',()=>{
+  const curry=applyPlayerAppearance('Stephen Curry',{}),klay=applyPlayerAppearance('Klay Thompson',{});
   assert.notEqual(getPlayerUniformPalette(curry).jerseyColor,getPlayerUniformPalette(klay).jerseyColor);
 });
 
