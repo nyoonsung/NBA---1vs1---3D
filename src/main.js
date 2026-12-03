@@ -970,10 +970,12 @@ oppositeArenaSign.position.set(0,5.85,13.72);
 oppositeArenaSign.rotation.y=Math.PI;
 oppositeArenaSign.visible=false;
 scene.add(oppositeArenaSign);
+const threeVThreeSidelineBlockers=[];
 const sidelineBoardMaterial=new THREE.MeshStandardMaterial({color:0x287580,emissive:0x0b353b,emissiveIntensity:.22,roughness:.62});
 for(const side of [-1,1]){
   const sidelineBoard=new THREE.Mesh(new THREE.BoxGeometry(.16,.42,28.2),sidelineBoardMaterial);
   sidelineBoard.position.set(side*7.62,.23,0);scene.add(sidelineBoard);
+  if(side>0)threeVThreeSidelineBlockers.push(sidelineBoard);
 }
 // A compact neighborhood blacktop: pastel shopfronts, awnings, palms and street lamps.
 const streetEnvironment = new THREE.Group();
@@ -1018,8 +1020,10 @@ const palmLeafMats=[0x4aa879,0x3d936e].map(color=>new THREE.MeshStandardMaterial
 const palmTrunkGeometry=new THREE.CylinderGeometry(.13,.25,1,7);
 const palmLeafGeometry=new THREE.CapsuleGeometry(.055,.92,3,5);
 function addPalm(x,z,height=6.3,index=0){
+  const palmGroup=new THREE.Group();
+  palmGroup.name='StreetPalm_'+(x<0?'left':'right')+'_'+z;
   const trunk=new THREE.Mesh(palmTrunkGeometry,palmTrunkMat);
-  trunk.scale.y=height;trunk.position.set(x,height/2,z);trunk.rotation.z=x<0?-.055:.055;trunk.castShadow=true;streetEnvironment.add(trunk);
+  trunk.scale.y=height;trunk.position.set(x,height/2,z);trunk.rotation.z=x<0?-.055:.055;trunk.castShadow=true;palmGroup.add(trunk);
   const crownY=height-.12;
   const leafMat=palmLeafMats[index%palmLeafMats.length];
   for(let i=0;i<8;i++){
@@ -1030,8 +1034,10 @@ function addPalm(x,z,height=6.3,index=0){
     leaf.rotation.x=Math.sin(a)*.75;
     leaf.rotation.y=a;
     leaf.scale.set(1,1.3,1);
-    leaf.castShadow=true;streetEnvironment.add(leaf);
+    leaf.castShadow=true;palmGroup.add(leaf);
   }
+  streetEnvironment.add(palmGroup);
+  if(x>0)threeVThreeSidelineBlockers.push(palmGroup);
 }
 addPalm(-11.35,-7.4,6.8,0);
 addPalm(11.35,-7.4,6.8,1);
@@ -1040,12 +1046,16 @@ addPalm(11.4,3.2,6.1,0);
 const lampPoleMat=new THREE.MeshStandardMaterial({color:0x35606a,metalness:.4,roughness:.48});
 const lampGlowMat=new THREE.MeshStandardMaterial({color:0xfff0c9,emissive:0xffd486,emissiveIntensity:.5});
 for(const x of [-8.45,8.45]){
+  const lampGroup=new THREE.Group();
+  lampGroup.name='StreetLamp_'+(x<0?'left':'right');
   const pole=new THREE.Mesh(new THREE.CylinderGeometry(.05,.08,4.9,8),lampPoleMat);
-  pole.position.set(x,2.45,-2.9);streetEnvironment.add(pole);
+  pole.position.set(x,2.45,-2.9);lampGroup.add(pole);
   const arm=new THREE.Mesh(new THREE.BoxGeometry(.75,.065,.07),lampPoleMat);
-  arm.position.set(x+(x<0?.32:-.32),4.84,-2.9);streetEnvironment.add(arm);
+  arm.position.set(x+(x<0?.32:-.32),4.84,-2.9);lampGroup.add(arm);
   const lamp=new THREE.Mesh(new THREE.BoxGeometry(.3,.11,.25),lampGlowMat);
-  lamp.position.set(x+(x<0?.64:-.64),4.78,-2.9);streetEnvironment.add(lamp);
+  lamp.position.set(x+(x<0?.64:-.64),4.78,-2.9);lampGroup.add(lamp);
+  streetEnvironment.add(lampGroup);
+  if(x>0)threeVThreeSidelineBlockers.push(lampGroup);
 }
 
 
@@ -1155,7 +1165,9 @@ function playerLook(playerData){
     height:playerData.position==='C'?1.1:playerData.position==='PF'?1.06:1,
     number:playerData.position==='PG'?3:playerData.position==='SG'?8:playerData.position==='SF'?22:playerData.position==='PF'?23:15
   };
-  return applyPlayerAppearance(playerData.name,baseLook);
+  const look=applyPlayerAppearance(playerData.name,baseLook);
+  if(playerData.uniformSide==='home'||playerData.uniformSide==='away')look.uniformSide=playerData.uniformSide;
+  return look;
 }
 
 function addFaceDetails(group,look,skinMat,hairMat){
@@ -1855,7 +1867,9 @@ function createCurvedJerseyMarkGeometry(profile,width=.29,height=.34,centerY=.00
 }
 
 function createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures,jerseyProfile) {
-  const team=getTeamBrand(look.teamId);
+  const team=look.uniformSide
+    ?{city:'COURTSIDE',name:'STREET LEAGUE',abbr:look.uniformSide==='home'?'HOME':'AWAY'}
+    :getTeamBrand(look.teamId);
   const palette=getPlayerUniformPalette(look,false,playerData.position,jerseyColors);
   const color=(hex)=>'#'+hex.toString(16).padStart(6,'0');
   const number=String(look.number??0);
@@ -2671,6 +2685,7 @@ function applyCourtMode(){
   arenaSign.position.z=isFullCourt?-15.25:-13.72;
   oppositeArenaSign.position.z=15.25;
   oppositeArenaSign.visible=isFullCourt;
+  threeVThreeSidelineBlockers.forEach((object)=>{object.visible=!isFullCourt;});
   syncHoopTarget(game.carrier);
   scoreRing.position.set(0,3.07,hoopTarget.z);
   scoreLight.position.set(0,3.45,hoopTarget.z);
@@ -3016,11 +3031,11 @@ async function startGame() {
       : [firstCpu.id];
     userTeam=blueIds.map(id=>{
       const base=roster.find(p=>p.id===id)||roster[0];
-      return makePlayer(progressPlayerData(base),true);
+      return makePlayer({...progressPlayerData(base),uniformSide:'home'},true);
     });
     cpuTeam=redIds.map(id=>{
       const base=roster.find(p=>p.id===id)||roster[1];
-      return makePlayer(base,false);
+      return makePlayer({...base,uniformSide:'away'},false);
     });
     matchPlayers=[...userTeam,...cpuTeam];
     user=userTeam[0];cpu=cpuTeam[0];
@@ -4485,7 +4500,8 @@ function updateCamera(dt) {
       focusZ:handler?.z??0,
       ballX:ball.position.x,
       ballZ:ball.position.z,
-      ballInView
+      ballInView,
+      aspect:camera.aspect
     });
     const blend=1-Math.exp(-Math.min(dt,.05)*targets.smoothing);
     camera.position.x=lerp(camera.position.x,targets.positionX,blend);

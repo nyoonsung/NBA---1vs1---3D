@@ -126,3 +126,21 @@ test('the uploaded body geometry is converted into a new skinned mesh with compu
   assert.ok(source.includes('bodyGroup.removeFromParent();'));
   assert.ok(source.includes('sourceGeometry.dispose();'));
 });
+
+test('match lineups assign a shared home and away kit before creating each player',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes("makePlayer({...progressPlayerData(base),uniformSide:'home'},true)"));
+  assert.ok(source.includes("makePlayer({...base,uniformSide:'away'},false)"));
+  assert.ok(source.includes("if(playerData.uniformSide==='home'||playerData.uniformSide==='away')look.uniformSide=playerData.uniformSide;"));
+  assert.ok(source.includes("city:'COURTSIDE',name:'STREET LEAGUE',abbr:look.uniformSide==='home'?'HOME':'AWAY'"));
+});
+
+test('3v3 sideline camera removes only near-side props from its sightline',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('const threeVThreeSidelineBlockers=[];'));
+  assert.ok(source.includes('if(side>0)threeVThreeSidelineBlockers.push(sidelineBoard);'));
+  assert.ok(source.includes('if(x>0)threeVThreeSidelineBlockers.push(palmGroup);'));
+  assert.ok(source.includes('if(x>0)threeVThreeSidelineBlockers.push(lampGroup);'));
+  assert.ok(source.includes('threeVThreeSidelineBlockers.forEach((object)=>{object.visible=!isFullCourt;});'));
+  assert.ok(source.includes('aspect:camera.aspect'));
+});

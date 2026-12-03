@@ -1,30 +1,33 @@
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 
 /**
- * Stable full-court camera targets for 3v3.
- * The view is locked to one side of the court and never depends on player yaw,
- * attack direction, dribble phase, or shot phase.
+ * Full-court 3v3 sideline broadcast camera.
+ * It stays outside the right sideline rather than behind a baseline sign/hoop.
+ * A small, damped aim bias follows the play without losing the six-player frame.
  */
 export function getStableThreeVThreeCameraTargets({
-  focusX,focusZ,ballX=focusX,ballZ=focusZ,ballInView=false
+  focusX,focusZ,ballX=focusX,ballZ=focusZ,ballInView=false,aspect=16/9
 }) {
-  for(const [name,value] of Object.entries({focusX,focusZ,ballX,ballZ})){
+  for(const [name,value] of Object.entries({focusX,focusZ,ballX,ballZ,aspect})){
     if(!Number.isFinite(value))throw new TypeError(name+' must be finite');
   }
-  const viewedX=ballInView?focusX+(ballX-focusX)*.18:focusX;
-  const viewedZ=ballInView?focusZ+(ballZ-focusZ)*.18:focusZ;
-  const centerX=clamp(viewedX*.82,-5.2,5.2);
-  const centerZ=clamp(viewedZ*.82,-9.2,9.2);
+  if(aspect<=0)throw new TypeError('Camera aspect ratio must be positive');
+
+  const horizontalFov=84*Math.PI/180;
+  const safeAspect=clamp(aspect,.85,2.4);
+  const fov=2*Math.atan(Math.tan(horizontalFov/2)/safeAspect)*180/Math.PI;
+  const aimX=ballInView?ballX:focusX;
+  const aimZ=ballInView?ballZ:focusZ;
   return {
-    positionX:centerX*.30,
-    positionY:6.55,
-    positionZ:centerZ+15.2,
-    lookX:centerX*.16,
-    lookY:1.34,
-    lookZ:centerZ,
-    fov:45,
-    shakeScale:.025,
-    smoothing:1.8
+    positionX:14.6,
+    positionY:8.5,
+    positionZ:0,
+    lookX:clamp(aimX*.03,-.42,.42),
+    lookY:1.28,
+    lookZ:clamp(aimZ*.035,-.55,.55),
+    fov,
+    shakeScale:.004,
+    smoothing:1.7
   };
 }
 

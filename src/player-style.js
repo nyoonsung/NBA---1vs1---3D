@@ -170,8 +170,20 @@ export function getTeamBrand(teamId) {
   return TEAM_KITS[teamId]||TEAM_KITS.gsw;
 }
 
+const MATCH_UNIFORM_KITS=Object.freeze({
+  home:Object.freeze({
+    jerseyColor:0x1765ad,shortsColor:0x102d50,trimColor:0xf4d58b,
+    sockColor:0x173c6b,shoeColor:0xf2f2ed,shoeAccentColor:0x1765ad,soleColor:0xcbd2dc
+  }),
+  away:Object.freeze({
+    jerseyColor:0xc63648,shortsColor:0x651f31,trimColor:0xf5eee8,
+    sockColor:0x962a3d,shoeColor:0xf2f2ed,shoeAccentColor:0xc63648,soleColor:0xcbd2dc
+  })
+});
+
 export function getPlayerUniformPalette(look,isUser=false,position='PG',fallbackColors={}) {
-  const kit=getTeamBrand(look.teamId);
+  const matchKit=MATCH_UNIFORM_KITS[look?.uniformSide];
+  const kit=matchKit||getTeamBrand(look.teamId);
   return {
     jerseyColor:kit.jerseyColor,shortsColor:kit.shortsColor,trimColor:kit.trimColor,
     sockColor:kit.sockColor,shoeColor:kit.shoeColor,shoeAccentColor:kit.shoeAccentColor,
