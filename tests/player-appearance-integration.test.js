@@ -80,12 +80,13 @@ test('rigged uniform set is lifted together and uses a clean front jersey mark',
   assert.ok(source.includes('jerseyMarks.front.position.set')===false);
 });
 
-test('rigged avatars keep the detailed skinned source body instead of a primitive mannequin replacement', async () => {
+test('rigged avatar retains the built-in skinned body as a safe fallback for custom mesh loading', async () => {
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes('const rig=cloneSkinnedModel(playerBaseScene);'));
-  assert.ok(source.includes('if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))object.visible=true;'));
+  assert.ok(source.includes('let rigBindingMesh=null,baseBodyMesh=null;'));
+  assert.ok(source.includes('baseBodyMesh=object;object.visible=true;'));
   assert.ok(source.includes('if(/Eyebrows|Eyes/i.test(object.name))object.visible=false;'));
-  assert.ok(!source.includes('createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials)'));
+  assert.ok(source.includes('if(baseBodyMesh)baseBodyMesh.visible=!hasCustomAthlete'));
 });
 
 test('sleeveless jerseys provide real arm openings and fitted upper-body coverage', async () => {
@@ -117,7 +118,7 @@ test('custom athlete GLB is skinned to the basketball armature with a safe origi
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   assert.ok(source.includes("loadAsync('/assets/player-athlete.glb')"));
   assert.ok(source.includes('createSkinnedAthleteBody('));
-  assert.ok(source.includes('position=>resolveAthleteSkinWeights(position,segments)'));
+  assert.ok(source.includes('p=>resolveAthleteSkinWeights(p,segments)'));
   assert.ok(source.includes('skeleton.calculateInverses()'));
   assert.ok(source.includes('if(baseBodyMesh)baseBodyMesh.visible=!hasCustomAthlete'));
   assert.ok(source.includes('if(!hasCustomAthlete)naturalizeRigArms(rig)'));
