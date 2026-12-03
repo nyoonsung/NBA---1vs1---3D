@@ -42,14 +42,17 @@ test('animation loop schedules its next frame before simulation and has a recove
   assert.ok(frame.includes('renderer.render(scene,camera)'));
 });
 
-test('shot camera zoom transitions toward the hoop and baseline camera is closer', () => {
+test('1v1 camera retains shot zoom while 3v3 uses a separate steady full-court camera', () => {
   const start=source.indexOf('function updateCamera(dt)');
-  const end=source.indexOf('\nlet lastFrame',start);
+  const end=source.indexOf('\nfunction clearGameplayInput()',start);
   const camera=source.slice(start,end);
   assert.ok(camera.includes('const zoomTarget=ballInAir?1.12:closeFinish?1.28:activeDribble?.42:activeDrive?.58:ballInPass?.16:0'));
   assert.ok(camera.includes('const activeDribble=game.started&&user.dribbleMove'));
   assert.ok(camera.includes('game.cameraZoom=lerp'));
-  assert.ok(camera.includes('wideMode?14.35:12.15'));
+  assert.ok(camera.includes('if(wideMode){'));
+  assert.ok(camera.includes('getStableThreeVThreeCameraTargets'));
+  assert.ok(camera.includes('camera.lookAt(game.cameraAimX,targets.lookY,game.cameraAimZ)'));
+  assert.ok(camera.indexOf('if(wideMode){')<camera.indexOf('const activeDribble=game.started&&user.dribbleMove'));
 });
 
 test('score awards trigger score overlay, scoreboard pulse and reusable particles', () => {
@@ -259,14 +262,16 @@ test('green releases receive distinct ball-trail and cinematic feedback',async()
   assert.ok(source.includes("const trailColor=game.ballState==='pass'?0x83dfff:game.shotType==='dunk'?0xffa261:greenRelease?0x9cf0c6"));
   assert.ok(source.includes("const headline=posterFinish?'POSTER!':greenRelease?'GREEN!'"));
 });
-test('camera reframes close drives without disturbing the wider three-on-three baseline',async()=>{
+test('3v3 camera remains stable while the 1v1 camera keeps its drive reframing',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   const start=source.indexOf('function updateCamera(dt)');
   const end=source.indexOf('function clearGameplayInput()',start);
   const camera=source.slice(start,end);
   assert.ok(camera.includes("const activeDrive=game.started&&user.action==='drive'"));
   assert.ok(camera.includes('activeDrive?'));
-  assert.ok(camera.includes('wideMode?13.65:11.65'));
+  assert.ok(camera.includes('getStableThreeVThreeCameraTargets'));
+  assert.ok(camera.includes('targets.smoothing'));
+  assert.ok(camera.includes('targets.fov'));
 });
 
 test('passing ball uses a separate lightweight cyan trail instead of disabling the flight trail',async()=>{
