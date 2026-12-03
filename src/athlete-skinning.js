@@ -18,8 +18,8 @@ const SEGMENTS=[
   {a:'pelvis',b:'spine_01',from:[0,.48,0],to:[0,.56,0],sigma:.115,region:'torso'},
   {a:'spine_01',b:'spine_02',from:[0,.56,0],to:[0,.63,0],sigma:.115,region:'torso'},
   {a:'spine_02',b:'spine_03',from:[0,.63,0],to:[0,.72,0],sigma:.105,region:'torso'},
-  {a:'spine_03',b:'neck_01',from:[0,.72,0],to:[0,.88,0],sigma:.09,region:'torso'},
-  {a:'neck_01',b:'Head',from:[0,.88,0],to:[0,.95,0],sigma:.07,region:'head'},
+  {a:'spine_03',b:'neck_01',from:[0,.72,0],to:[0,.84,0],sigma:.075,region:'torso'},
+  {a:'neck_01',b:'Head',from:[0,.84,0],to:[0,.985,0],sigma:.06,region:'head'},
   {a:'clavicle_l',b:'upperarm_l',from:[.045,.72,0],to:[.102,.73,0],sigma:.07,region:'arm',side:1},
   {a:'upperarm_l',b:'lowerarm_l',from:[.102,.73,0],to:[.25,.63,0],sigma:.07,region:'arm',side:1},
   {a:'lowerarm_l',b:'hand_l',from:[.25,.63,0],to:[.123,.48,0],sigma:.075,region:'arm',side:1},
@@ -53,12 +53,16 @@ export function resolveAthleteSkinWeights(position,minY,height){
     let influence=Math.exp(-distanceSquared/(2*segment.sigma*segment.sigma));
     if(segment.region==='arm'){
       const sameSide=point[0]*segment.side>=0;
-      influence*=sameSide?smoothstep(.045,.13,absX):.025;
+      const armHeight=smoothstep(.40,.49,point[1])*(1-smoothstep(.78,.85,point[1]));
+      influence*=armHeight*(sameSide?smoothstep(.045,.13,absX):.025);
     }else if(segment.region==='leg'){
       const sameSide=point[0]*segment.side>=0;
-      influence*=sameSide?smoothstep(.025,.095,absX):.035;
-    }else if(segment.region==='torso'&&absX>.20){
-      influence*=.35;
+      const legHeight=1-smoothstep(.39,.50,point[1]);
+      influence*=legHeight*(sameSide?smoothstep(.025,.095,absX):.025);
+    }else if(segment.region==='torso'){
+      const outerWaist=point[1]<.57?smoothstep(.055,.14,absX):0;
+      const outerChest=absX>.20?.35:1;
+      influence*=outerChest*(1-outerWaist*.88);
     }
     if(influence<1e-5)continue;
     accumulated.set(segment.a,(accumulated.get(segment.a)||0)+influence*(1-t));
