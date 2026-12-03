@@ -1756,6 +1756,13 @@ function createFittedJerseyGeometry(profile,radialSegments=40) {
   }
   for(let ring=0;ring<profile.length-1;ring++){
     for(let segment=0;segment<radialSegments;segment++){
+      const midAngle=(segment+.5)/radialSegments*Math.PI*2;
+      const midY=(profile[ring].y+profile[ring+1].y)*.5;
+      // Leave genuine openings at both arm sides. The forearms should pass
+      // through the jersey instead of intersecting a closed cylindrical shell.
+      const inArmhole=midY>.005&&midY<.205;
+      const isArmholeSide=Math.abs(Math.cos(midAngle))>.84;
+      if(inArmhole&&isArmholeSide)continue;
       const a=ring*(radialSegments+1)+segment;
       const b=a+radialSegments+1;
       indices.push(a,b,a+1,a+1,b,b+1);
@@ -2019,7 +2026,8 @@ function makeRiggedPlayer(playerData,isUser) {
   let rigBindingMesh=null;
   rig.traverse((object)=>{
     if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))rigBindingMesh=object;
-    if(object.isSkinnedMesh&&/SuperHero_Male|Eyebrows|Eyes/i.test(object.name))object.visible=false;
+    if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))object.visible=true;
+    if(/Eyebrows|Eyes/i.test(object.name))object.visible=false;
   });
   const build={
     compact:[.92,.99,.93],lean:[.90,1.04,.92],athletic:[.95,1,.95],
@@ -2032,9 +2040,8 @@ function makeRiggedPlayer(playerData,isUser) {
   const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
   rig.scale.set(build[0],build[1]*playerHeight,build[2]);
   rig.updateMatrixWorld(true);
-  const bodySkinMat=new THREE.MeshStandardMaterial({color:look.skin,roughness:.84});
-  ownedMaterials.add(bodySkinMat);
-  createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials);
+  // Preserve the original Quaternius skinned anatomy. Rebuilding the body from
+  // primitive cylinders and spheres made the athletes look segmented and toy-like.
   const waistY=minY+height*.48;
   const chestY=minY+height*.68;
   const torsoBone=rig.getObjectByName('spine_02')||rig.getObjectByName('spine_01');
@@ -2056,14 +2063,16 @@ function makeRiggedPlayer(playerData,isUser) {
   // A shaped cross-section tapers at the waist, opens gently over the chest,
   // and narrows into the neck instead of creating a straight cylindrical shell.
   const jerseyProfile=[
-    new THREE.Vector3(.238,-.255,.151),
-    new THREE.Vector3(.236,-.215,.155),
-    new THREE.Vector3(.246,-.112,.165),
-    new THREE.Vector3(.264,-.005,.174),
-    new THREE.Vector3(.278,.105,.181),
-    new THREE.Vector3(.269,.178,.177),
-    new THREE.Vector3(.216,.222,.150),
-    new THREE.Vector3(.140,.252,.116)
+    new THREE.Vector3(.244,-.255,.155),
+    new THREE.Vector3(.243,-.215,.159),
+    new THREE.Vector3(.249,-.145,.166),
+    new THREE.Vector3(.261,-.065,.173),
+    new THREE.Vector3(.274,.015,.181),
+    new THREE.Vector3(.284,.095,.187),
+    new THREE.Vector3(.282,.165,.184),
+    new THREE.Vector3(.252,.205,.166),
+    new THREE.Vector3(.205,.232,.143),
+    new THREE.Vector3(.145,.253,.119)
   ];
   const jerseyGeometry=createFittedJerseyGeometry(jerseyProfile,40);
   const jerseyBody=addOwnedMesh(jerseyGroup,jerseyGeometry,jerseyMat,ownedGeometries,ownedMaterials);
@@ -2108,7 +2117,7 @@ function makeRiggedPlayer(playerData,isUser) {
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
   for(const side of [-1,1]){
-    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.158,.171,.36,28,3,true),shortsMat,ownedGeometries,ownedMaterials);
+    const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.178,.188,.38,32,3,true),shortsMat,ownedGeometries,ownedMaterials);
     shortLeg.position.set(side*.126,-.045,0);shortLeg.scale.set(1,1,.84);
     const shortSidePanel=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.012,.25,.012),accentMat,ownedGeometries,ownedMaterials);
     shortSidePanel.position.set(side*.276,-.045,.008);
@@ -2116,7 +2125,7 @@ function makeRiggedPlayer(playerData,isUser) {
     piping.position.set(side*.286,-.045,.016);
     const innerPiping=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.006,.21,.008),trimMat,ownedGeometries,ownedMaterials);
     innerPiping.position.set(side*.245,-.045,.018);
-    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.171,.006,6,28),accentMat,ownedGeometries,ownedMaterials);
+    const hemRing=addOwnedMesh(shortsGroup,new THREE.TorusGeometry(.188,.006,6,32),accentMat,ownedGeometries,ownedMaterials);
     hemRing.rotation.x=Math.PI/2;hemRing.scale.set(1,.84,1);hemRing.position.set(side*.126,-.225,0);
   }
   const waistMat=new THREE.MeshStandardMaterial({color:0xece9df,roughness:.68});
@@ -2266,8 +2275,8 @@ function makeRiggedPlayer(playerData,isUser) {
     footBone.add(shoeGroup);
     const sole=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.22,.05,.34),soleMat,ownedGeometries,ownedMaterials);
     sole.position.set(0,-.025,.055);
-    const upper=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.205,.11,.30),shoeMat,ownedGeometries,ownedMaterials);
-    upper.position.set(0,.025,.055);
+    const upper=addOwnedMesh(shoeGroup,new THREE.SphereGeometry(1,22,16),shoeMat,ownedGeometries,ownedMaterials);
+    upper.scale.set(.103,.064,.163);upper.position.set(0,.026,.058);
     const toeOverlay=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.17,.025,.075),shoeAccent,ownedGeometries,ownedMaterials);
     toeOverlay.position.set(0,.071,.176);
     const sideLogo=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.05,.026,.075),shoeAccent,ownedGeometries,ownedMaterials);
