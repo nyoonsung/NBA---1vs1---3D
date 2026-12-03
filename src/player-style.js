@@ -1,4 +1,6 @@
 const TEAM_KITS = {
+  home:{city:'COURTSIDE',name:'HOME',abbr:'HOME',jerseyColor:0x1d63ad,shortsColor:0x123d74,trimColor:0xffffff,sockColor:0x1d63ad,shoeColor:0xf0f2f5,shoeAccentColor:0x1d63ad,soleColor:0xcbd2dc},
+  away:{city:'COURTSIDE',name:'AWAY',abbr:'AWAY',jerseyColor:0xc83a4c,shortsColor:0x791e2e,trimColor:0xffffff,sockColor:0xc83a4c,shoeColor:0xf2f0ec,shoeAccentColor:0xc83a4c,soleColor:0xcbd2dc},
   gsw:{city:'GOLDEN STATE',name:'WARRIORS',abbr:'GSW',jerseyColor:0x1d428a,shortsColor:0x17366f,trimColor:0xffc72c,sockColor:0x1d428a,shoeColor:0xf0f2f5,shoeAccentColor:0x1d428a,soleColor:0xcbd2dc},
   okc:{city:'OKLAHOMA CITY',name:'THUNDER',abbr:'OKC',jerseyColor:0x007ac1,shortsColor:0x082b55,trimColor:0xef3b24,sockColor:0x082b55,shoeColor:0xf2f3f6,shoeAccentColor:0x007ac1,soleColor:0xcbd2dc},
   lal:{city:'LOS ANGELES',name:'LAKERS',abbr:'LAL',jerseyColor:0x552583,shortsColor:0x3a185f,trimColor:0xfdb927,sockColor:0x552583,shoeColor:0xf5f0e5,shoeAccentColor:0xfdb927,soleColor:0xcbd2dc},

@@ -262,16 +262,26 @@ test('green releases receive distinct ball-trail and cinematic feedback',async()
   assert.ok(source.includes("const trailColor=game.ballState==='pass'?0x83dfff:game.shotType==='dunk'?0xffa261:greenRelease?0x9cf0c6"));
   assert.ok(source.includes("const headline=posterFinish?'POSTER!':greenRelease?'GREEN!'"));
 });
-test('3v3 camera remains stable while the 1v1 camera keeps its drive reframing',async()=>{
+test('3v3 camera is a close sideline shot and hides obstructing baseline signs',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const start=source.indexOf('function updateCamera(dt)');
+  const end=source.indexOf('function clearGameplayInput()',start);
+  const camera=source.slice(start,end);
+  assert.ok(camera.includes('getStableThreeVThreeCameraTargets'));
+  assert.ok(camera.includes('targets.positionX'));
+  const courtStart=source.indexOf('function applyCourtMode()');
+  const courtEnd=source.indexOf('function setStatus',courtStart);
+  const court=source.slice(courtStart,courtEnd);
+  assert.ok(court.includes('arenaSign.visible=!isFullCourt'));
+  assert.ok(court.includes('oppositeArenaSign.visible=false'));
+});
+test('1v1 drive camera behavior is still available outside the 3v3 branch',async()=>{
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
   const start=source.indexOf('function updateCamera(dt)');
   const end=source.indexOf('function clearGameplayInput()',start);
   const camera=source.slice(start,end);
   assert.ok(camera.includes("const activeDrive=game.started&&user.action==='drive'"));
   assert.ok(camera.includes('activeDrive?'));
-  assert.ok(camera.includes('getStableThreeVThreeCameraTargets'));
-  assert.ok(camera.includes('targets.smoothing'));
-  assert.ok(camera.includes('targets.fov'));
 });
 
 test('passing ball uses a separate lightweight cyan trail instead of disabling the flight trail',async()=>{

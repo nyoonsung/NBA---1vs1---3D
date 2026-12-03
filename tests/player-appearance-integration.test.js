@@ -112,3 +112,23 @@ test('jersey and shorts panels are skinned to the same avatar skeleton to preven
     'sourceMesh.visible=false'
   ]) assert.ok(source.includes(fragment),fragment);
 });
+
+test('custom athlete GLB is skinned to the basketball armature with a safe original-body fallback',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes("loadAsync('/assets/player-athlete.glb')"));
+  assert.ok(source.includes('createSkinnedAthleteBody('));
+  assert.ok(source.includes('resolveAthleteSkinWeights(p,segments)'));
+  assert.ok(source.includes('skeleton.calculateInverses()'));
+  assert.ok(source.includes('if(baseBodyMesh)baseBodyMesh.visible=!hasCustomAthlete'));
+  assert.ok(source.includes('if(!hasCustomAthlete)naturalizeRigArms(rig)'));
+});
+test('custom body vertex colors replace duplicate shells and preserve jersey decals',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('colorAthleteUniform(geometry,look,palette,minY,height)'));
+  assert.ok(source.includes('const jerseyMarks=createJerseyMark('));
+  assert.ok(source.includes('const skinnedShortsParts=hasCustomAthlete?1:skinGarmentGroup'));
+});
+test('all players on each match side receive one side-based team identity',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes("teamId:isUser?'home':'away'"));
+});

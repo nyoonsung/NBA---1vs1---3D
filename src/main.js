@@ -121,6 +121,15 @@ const playerBasePromise = playerBaseLoader.loadAsync('/assets/player-base.glb')
     return null;
   });
 
+let playerAthleteScene = null;
+const playerAthleteLoader = new GLTFLoader();
+const playerAthletePromise = playerAthleteLoader.loadAsync('/assets/player-athlete.glb')
+  .then(gltf => (playerAthleteScene=gltf.scene))
+  .catch(error => {
+    console.warn('Custom athlete model unavailable; preserving built-in players.',error);
+    return null;
+  });
+
 const roster = [];
 const baseStats = {
   PG: { shooting: 84, handle: 94, speed: 88, drive: 80, dunk: 48, defense: 64, steal: 70, block: 38, rebound: 46, strength: 53, stamina: 88 },
@@ -1248,7 +1257,7 @@ function addHairStyle(group,look,hairMat){
 }
 function makeProceduralPlayer(playerData, isUser) {
   const group=new THREE.Group();
-  const look=playerLook(playerData);
+  const look={...playerLook(playerData),teamId:isUser?'home':'away'};
   const palette=getPlayerUniformPalette(look,isUser,playerData.position,jerseyColors);
   const jerseyColor=palette.jerseyColor;
   const jersey=new THREE.MeshStandardMaterial({color:jerseyColor,roughness:.62,metalness:.015});
@@ -1997,8 +2006,112 @@ function skinGarmentGroup(sourceGroup,bindingMesh,ownedGeometries,weightResolver
   return converted;
 }
 
+function setRigBonePosition(rig,boneName,position) {
+  const bone=rig.getObjectByName(boneName);
+  if(!bone?.parent)return false;
+  rig.updateMatrixWorld(true);
+  const world=rig.localToWorld(new THREE.Vector3(...position));
+  bone.position.copy(bone.parent.worldToLocal(world));
+  bone.updateMatrix();rig.updateMatrixWorld(true);
+  return true;
+}
+function athleteBoneSegments(rig,bodyGroup) {
+  const defs=[
+    ['pelvis','spine_01',.16],['spine_01','spine_02',.18],['spine_02','spine_03',.20],
+    ['spine_03','neck_01',.13],['neck_01','Head',.12],
+    ['clavicle_l','upperarm_l',.12],['upperarm_l','lowerarm_l',.105],['lowerarm_l','hand_l',.09],
+    ['clavicle_r','upperarm_r',.12],['upperarm_r','lowerarm_r',.105],['lowerarm_r','hand_r',.09],
+    ['pelvis','thigh_l',.13],['thigh_l','calf_l',.13],['calf_l','foot_l',.10],
+    ['pelvis','thigh_r',.13],['thigh_r','calf_r',.13],['calf_r','foot_r',.10]
+  ];
+  rig.updateMatrixWorld(true);bodyGroup.updateMatrixWorld(true);
+  return defs.flatMap(([startBoneName,endBoneName,radius])=>{
+    const a=rig.getObjectByName(startBoneName),b=rig.getObjectByName(endBoneName);
+    if(!a||!b)return [];
+    const start=bodyGroup.worldToLocal(a.getWorldPosition(new THREE.Vector3()));
+    const end=bodyGroup.worldToLocal(b.getWorldPosition(new THREE.Vector3()));
+    return [{startBoneName,endBoneName,radius,start:{x:start.x,y:start.y,z:start.z},end:{x:end.x,y:end.y,z:end.z}}];
+  });
+}
+function colorAthleteUniform(geometry,look,palette,minY,height) {
+  const p=geometry.attributes.position,colors=new Float32Array(p.count*3);
+  const skin=new THREE.Color(look.skin),jersey=new THREE.Color(palette.jerseyColor);
+  const shorts=new THREE.Color(palette.shortsColor),socks=new THREE.Color(palette.sockColor),shoes=new THREE.Color(palette.shoeColor);
+  const smooth=(a,b,v)=>{const t=clamp((v-a)/Math.max(1e-5,b-a),0,1);return t*t*(3-2*t);};
+  for(let i=0;i<p.count;i++){
+    const y=clamp((p.getY(i)-minY)/height,0,1),x=Math.abs(p.getX(i));
+    const torso=.205+.105*smooth(.48,.78,y);
+    const jerseyMask=smooth(.44,.50,y)*(1-smooth(.79,.85,y))*(1-smooth(torso,torso+.075,x));
+    const shortsMask=smooth(.29,.34,y)*(1-smooth(.47,.52,y))*(1-smooth(.22,.30,x));
+    const sockMask=smooth(.055,.08,y)*(1-smooth(.17,.22,y));
+    const shoeMask=1-smooth(.025,.065,y);
+    const c=skin.clone();c.lerp(jersey,jerseyMask);c.lerp(shorts,shortsMask);c.lerp(socks,sockMask);c.lerp(shoes,shoeMask);
+    colors.set([c.r,c.g,c.b],i*3);
+  }
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
+}
+function createSkinnedAthleteBody(rig,bindingMesh,look,palette,minY,height,ownedGeometries,ownedMaterials) {
+  if(!playerAthleteScene||!bindingMesh?.skeleton)return false;
+  const skeleton=bindingMesh.skeleton;
+  const savedBones=new Map();
+  for(const name of ['lowerarm_l','hand_l','lowerarm_r','hand_r']){
+    const bone=rig.getObjectByName(name);if(bone)savedBones.set(name,bone.position.clone());
+  }
+  const savedInverses=skeleton.boneInverses.map(matrix=>matrix.clone());
+  let bodyGroup=null,geometry=null,material=null;
+  try{
+    playerAthleteScene.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(playerAthleteScene);
+    const size=bounds.getSize(new THREE.Vector3());
+    if(!(size.y>.01))throw new Error('Invalid custom athlete dimensions.');
+    let source=null;
+    playerAthleteScene.traverse(object=>{if(!source&&object.isMesh&&object.geometry?.attributes?.position)source=object;});
+    if(!source)throw new Error('Custom athlete GLB does not contain a mesh.');
+    const scale=height/size.y,cx=(bounds.min.x+bounds.max.x)*.5,cz=(bounds.min.z+bounds.max.z)*.5;
+    geometry=source.geometry.clone();
+    const sourcePosition=source.geometry.attributes.position,positions=new Float32Array(sourcePosition.count*3),v=new THREE.Vector3();
+    for(let i=0;i<sourcePosition.count;i++){
+      v.fromBufferAttribute(sourcePosition,i).applyMatrix4(source.matrixWorld);
+      positions[i*3]=(v.x-cx)*scale;
+      positions[i*3+1]=minY+(v.y-bounds.min.y)*scale;
+      positions[i*3+2]=(v.z-cz)*scale;
+    }
+    geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+    geometry.computeVertexNormals();geometry.computeBoundingBox();geometry.computeBoundingSphere();
+    colorAthleteUniform(geometry,look,palette,minY,height);
+    material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.84,side:THREE.DoubleSide});
+    ownedGeometries.add(geometry);ownedMaterials.add(material);
+    bodyGroup=new THREE.Group();bodyGroup.name='CustomAthleteBody';bodyGroup.rotation.y=Math.PI;rig.add(bodyGroup);
+
+    // Match the source model's hands-near-hips bind pose before calculating inverse binds.
+    setRigBonePosition(rig,'lowerarm_l',[.49,1.24,-.065]);
+    setRigBonePosition(rig,'hand_l',[.30,1.02,-.045]);
+    setRigBonePosition(rig,'lowerarm_r',[-.49,1.24,-.065]);
+    setRigBonePosition(rig,'hand_r',[-.30,1.02,-.045]);
+    rig.updateMatrixWorld(true);skeleton.calculateInverses();
+
+    const mesh=new THREE.Mesh(geometry,material);mesh.name='CustomAthleteSourceMesh';
+    mesh.castShadow=true;mesh.receiveShadow=false;mesh.frustumCulled=false;bodyGroup.add(mesh);
+    bodyGroup.updateMatrixWorld(true);
+    const segments=athleteBoneSegments(rig,bodyGroup);
+    const bound=skinGarmentGroup(bodyGroup,bindingMesh,ownedGeometries,p=>resolveAthleteSkinWeights(p,segments));
+    if(!bound)throw new Error('No custom athlete vertices were bound to the rig.');
+    mesh.visible=false;
+    return true;
+  }catch(error){
+    console.warn('Custom athlete skinning failed; preserving built-in rigged body.',error);
+    for(const [name,position] of savedBones){const bone=rig.getObjectByName(name);if(bone){bone.position.copy(position);bone.updateMatrix();}}
+    skeleton.boneInverses=savedInverses;skeleton.update();rig.updateMatrixWorld(true);
+    if(bodyGroup?.parent)bodyGroup.parent.remove(bodyGroup);
+    for(const child of [...rig.children])if(child.name==='CustomAthleteSourceMesh_Skinned'){rig.remove(child);child.geometry?.dispose();}
+    if(geometry){ownedGeometries.delete(geometry);geometry.dispose();}
+    if(material){ownedMaterials.delete(material);material.dispose();}
+    return false;
+  }
+}
+
 function makeRiggedPlayer(playerData,isUser) {
-  const look=playerLook(playerData);
+  const look={...playerLook(playerData),teamId:isUser?'home':'away'};
   const rig=cloneSkinnedModel(playerBaseScene);
   rig.name='RiggedPlayer_'+playerData.id;
   rig.rotation.y=Math.PI;
@@ -2024,10 +2137,9 @@ function makeRiggedPlayer(playerData,isUser) {
   const height=Math.max(1,size.y);
   // The source avatar is kept for its rig only; its one-piece body mesh is replaced by
   // joint-following segments below. The original bounds are measured before hiding it.
-  let rigBindingMesh=null;
+  let rigBindingMesh=null,baseBodyMesh=null;
   rig.traverse((object)=>{
-    if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))rigBindingMesh=object;
-    if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))object.visible=true;
+    if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name)){rigBindingMesh=object;baseBodyMesh=object;object.visible=true;}
     if(/Eyebrows|Eyes/i.test(object.name))object.visible=false;
   });
   const build={
@@ -2049,6 +2161,8 @@ function makeRiggedPlayer(playerData,isUser) {
   const pelvisBone=rig.getObjectByName('pelvis');
   const headBone=rig.getObjectByName('Head');
   const palette=getPlayerUniformPalette(look,isUser,playerData.position,jerseyColors);
+  const hasCustomAthlete=createSkinnedAthleteBody(rig,rigBindingMesh,look,palette,minY,height,ownedGeometries,ownedMaterials);
+  if(baseBodyMesh)baseBodyMesh.visible=!hasCustomAthlete;
   const jerseyColor=palette.jerseyColor;
   const trimColor=palette.trimColor;
   const uniformLift=height*.11;
@@ -2075,6 +2189,7 @@ function makeRiggedPlayer(playerData,isUser) {
     new THREE.Vector3(.205,.232,.143),
     new THREE.Vector3(.145,.253,.119)
   ];
+  if(!hasCustomAthlete){
   const jerseyGeometry=createFittedJerseyGeometry(jerseyProfile,40);
   const jerseyBody=addOwnedMesh(jerseyGroup,jerseyGeometry,jerseyMat,ownedGeometries,ownedMaterials);
   jerseyBody.position.set(0,0,0);
@@ -2105,6 +2220,7 @@ function makeRiggedPlayer(playerData,isUser) {
   shoulderYoke.position.set(0,.221,.13);
   const shoulderYokeEdge=addOwnedMesh(jerseyGroup,new THREE.BoxGeometry(.225,.006,.008),trimMat,ownedGeometries,ownedMaterials);
   shoulderYokeEdge.position.set(0,.205,.134);
+  }
   const jerseyMarks=createJerseyMark(playerData,look,ownedGeometries,ownedMaterials,ownedTextures,jerseyProfile);
   jerseyMarks.front.scale.set(1,1,1);
   jerseyMarks.back.scale.set(1,1,1);
@@ -2117,6 +2233,7 @@ function makeRiggedPlayer(playerData,isUser) {
   if(pelvisBone)pelvisBone.attach(shortsGroup);
   const shortsFabric=createUniformFabricTexture(ownedTextures,'shorts');
   const shortsMat=new THREE.MeshStandardMaterial({color:palette.shortsColor,map:shortsFabric,roughness:.9,side:THREE.DoubleSide});
+  if(!hasCustomAthlete){
   for(const side of [-1,1]){
     const shortLeg=addOwnedMesh(shortsGroup,new THREE.CylinderGeometry(.178,.188,.38,32,3,true),shortsMat,ownedGeometries,ownedMaterials);
     shortLeg.position.set(side*.126,-.045,0);shortLeg.scale.set(1,1,.84);
@@ -2137,11 +2254,12 @@ function makeRiggedPlayer(playerData,isUser) {
   const drawstring=addOwnedMesh(shortsGroup,new THREE.BoxGeometry(.07,.008,.012),trimMat,ownedGeometries,ownedMaterials);
   drawstring.position.set(0,.15,.145);
 
+  }
   // Bind every visible uniform panel to the avatar skeleton. This removes rigid-shell
   // intersections at the waist, shoulders, and shorts hems during running and shooting.
   rig.updateMatrixWorld(true);
   const skinnedJerseyParts=skinGarmentGroup(jerseyGroup,rigBindingMesh,ownedGeometries,jerseySkinWeights);
-  const skinnedShortsParts=skinGarmentGroup(shortsGroup,rigBindingMesh,ownedGeometries,shortsSkinWeights);
+  const skinnedShortsParts=hasCustomAthlete?1:skinGarmentGroup(shortsGroup,rigBindingMesh,ownedGeometries,shortsSkinWeights);
   if(!skinnedJerseyParts||!skinnedShortsParts){
     console.warn('Uniform skin binding was incomplete; retaining the procedural garment fallback.');
     jerseyGroup.traverse(object=>{if(object.isMesh)object.visible=true;});
@@ -2263,6 +2381,7 @@ function makeRiggedPlayer(playerData,isUser) {
       band.rotation.x=Math.PI/2;band.position.set(0,.035,0);
     }
   }
+  if(!hasCustomAthlete){
   const shoeMat=new THREE.MeshStandardMaterial({color:palette.shoeColor,roughness:.52});
   const shoeAccent=new THREE.MeshStandardMaterial({color:palette.shoeAccentColor,roughness:.48});
   const soleMat=new THREE.MeshStandardMaterial({color:palette.soleColor,roughness:.9});
@@ -2300,6 +2419,7 @@ function makeRiggedPlayer(playerData,isUser) {
     const heelTab=addOwnedMesh(shoeGroup,new THREE.BoxGeometry(.078,.042,.018),shoeAccent,ownedGeometries,ownedMaterials);
     heelTab.position.set(0,.079,-.105);
   }
+  }
   const wristSides=look.wristbands==='both'?['l','r']:look.wristbands==='left'?['l']:look.wristbands==='right'?['r']:[];
   for(const side of wristSides){
     const wristBone=rig.getObjectByName('hand_'+side);
@@ -2311,7 +2431,7 @@ function makeRiggedPlayer(playerData,isUser) {
     color:palette.shortsColor,map:jerseyFabric,roughness:.88,side:THREE.DoubleSide
   });
   ownedMaterials.add(compressionMat);
-  if(look.armSleeve==='left'||look.armSleeve==='right'){
+  if(!hasCustomAthlete&&(look.armSleeve==='left'||look.armSleeve==='right')){
     const sleeveSide=look.armSleeve==='left'?'l':'r';
     const sleeveBone=rig.getObjectByName('lowerarm_'+sleeveSide);
     if(sleeveBone){
@@ -2323,7 +2443,7 @@ function makeRiggedPlayer(playerData,isUser) {
       }
     }
   }
-  for(const legSide of ['l','r']){
+  if(!hasCustomAthlete)for(const legSide of ['l','r']){
     const calfBone=rig.getObjectByName('calf_'+legSide);
     if(!calfBone)continue;
     const sockMat=new THREE.MeshStandardMaterial({color:palette.sockColor,roughness:.9,side:THREE.DoubleSide});
@@ -2334,7 +2454,7 @@ function makeRiggedPlayer(playerData,isUser) {
     const legSleeveTop=addOwnedMesh(calfBone,new THREE.TorusGeometry(.061,.008,5,16),accentMat,ownedGeometries,ownedMaterials);
     legSleeveTop.rotation.x=Math.PI/2;legSleeveTop.position.set(0,-.018,0);
   }
-  naturalizeRigArms(rig);
+  if(!hasCustomAthlete)naturalizeRigArms(rig);
   const dribbleRest={},dribbleBones={};
   ['upperarm_l','lowerarm_l','hand_l','upperarm_r','lowerarm_r','hand_r',
    'spine_02','spine_03','pelvis','thigh_l','thigh_r','calf_l','calf_r','foot_l','foot_r'].forEach(name=>{
@@ -2745,6 +2865,7 @@ async function startGame() {
   startButton.disabled=true;
   startButton.innerHTML='<span>선수 배치 중...</span><b>⌛</b>';
   try{
+    await Promise.all([playerBasePromise,playerAthletePromise]);
     for(const player of matchPlayers){
       scene.remove(player.group);
       disposePlayer(player);
