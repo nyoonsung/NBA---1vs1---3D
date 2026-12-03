@@ -9,6 +9,7 @@ import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePa
 import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculateStaminaProfile, advancePlayerStamina } from './player-movement.js';
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
+import { resolveAthleteSkinWeights } from './athlete-skinning.js';
 import { getStableThreeVThreeCameraTargets, dampCameraValue } from './camera-behavior.js';
 import {
   getPlayerShotForm,getPlayerMotionProfile,evaluateShotPose,evaluateShotGatherPose,evaluateDribblePose,evaluateFinishPose,evaluateRunPose,advanceJumpMotion,
@@ -118,6 +119,18 @@ const playerBasePromise = playerBaseLoader.loadAsync('/assets/player-base.glb')
   })
   .catch((error) => {
     console.error('Rigged player asset could not be loaded; using the procedural fallback.', error);
+    return null;
+  });
+
+let playerAthleteScene = null;
+const playerAthleteLoader = new GLTFLoader();
+const playerAthletePromise = playerAthleteLoader.loadAsync('/assets/player-athlete.glb')
+  .then((gltf) => {
+    playerAthleteScene = gltf.scene;
+    return playerAthleteScene;
+  })
+  .catch((error) => {
+    console.warn('Uploaded athlete model could not be loaded; keeping the original animated player.', error);
     return null;
   });
 
@@ -1997,6 +2010,234 @@ function skinGarmentGroup(sourceGroup,bindingMesh,ownedGeometries,weightResolver
   return converted;
 }
 
+function setBoneWorldPositionFromRigLocal(rig,bone,position) {
+  if(!bone?.parent)return false;
+  rig.updateMatrixWorld(true);
+  const worldPosition=rig.localToWorld(new THREE.Vector3(position[0],position[1],position[2]));
+  bone.parent.updateWorldMatrix(true,false);
+  bone.position.copy(bone.parent.worldToLocal(worldPosition));
+  bone.updateMatrix();
+  rig.updateMatrixWorld(true);
+  return true;
+}
+
+function scaleBoneChildLength(childBone,length) {
+  const current=childBone?.position?.length?.()??0;
+  if(!childBone||current<1e-6||!Number.isFinite(length)||length<=0)return false;
+  childBone.position.multiplyScalar(length/current);
+  childBone.updateMatrix();
+  return true;
+}
+
+function alignBoneWithChildDirection(rig,bone,childBone,fromPoint,toPoint) {
+  if(!bone?.parent||!childBone)return false;
+  rig.updateMatrixWorld(true);
+  const currentDirection=childBone.getWorldPosition(new THREE.Vector3())
+    .sub(bone.getWorldPosition(new THREE.Vector3()));
+  const startWorld=rig.localToWorld(new THREE.Vector3(fromPoint[0],fromPoint[1],fromPoint[2]));
+  const endWorld=rig.localToWorld(new THREE.Vector3(toPoint[0],toPoint[1],toPoint[2]));
+  const targetDirection=endWorld.sub(startWorld);
+  if(currentDirection.lengthSq()<1e-8||targetDirection.lengthSq()<1e-8)return false;
+  const worldRotation=new THREE.Quaternion()
+    .setFromUnitVectors(currentDirection.normalize(),targetDirection.normalize())
+    .multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+  bone.quaternion.copy(
+    bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(worldRotation)
+  );
+  bone.updateMatrix();
+  rig.updateMatrixWorld(true);
+  return true;
+}
+
+function prepareUploadedAthleteRestPose(rig,bindingMesh,minY,height) {
+  const skeleton=bindingMesh?.skeleton;
+  if(!skeleton||!Number.isFinite(minY)||!Number.isFinite(height)||height<=0)return null;
+  const boneNames=[
+    'clavicle_l','upperarm_l','lowerarm_l','hand_l',
+    'clavicle_r','upperarm_r','lowerarm_r','hand_r',
+    'thigh_l','calf_l','foot_l','thigh_r','calf_r','foot_r'
+  ];
+  const bones=new Map();
+  for(const name of boneNames){
+    const bone=rig.getObjectByName(name);
+    if(bone)bones.set(name,{
+      position:bone.position.clone(),
+      quaternion:bone.quaternion.clone(),
+      scale:bone.scale.clone()
+    });
+  }
+  const originalInverses=skeleton.boneInverses.map(matrix=>matrix.clone());
+  const y=value=>minY+value*height;
+  const point=(x,vertical)=>[x*height,y(vertical),0];
+  try{
+    for(const side of ['l','r']){
+      const sign=side==='l'?1:-1;
+      const clavicle=rig.getObjectByName('clavicle_'+side);
+      const upperarm=rig.getObjectByName('upperarm_'+side);
+      const lowerarm=rig.getObjectByName('lowerarm_'+side);
+      const hand=rig.getObjectByName('hand_'+side);
+      const thigh=rig.getObjectByName('thigh_'+side);
+      const calf=rig.getObjectByName('calf_'+side);
+      const foot=rig.getObjectByName('foot_'+side);
+      if(!clavicle||!upperarm||!lowerarm||!hand||!thigh||!calf||!foot){
+        throw new Error('The player skeleton is missing an expected limb bone.');
+      }
+
+      const shoulder=point(sign*.102,.73);
+      const elbow=point(sign*.25,.63);
+      const wrist=point(sign*.123,.48);
+      const hip=point(sign*.078,.44);
+      const knee=point(sign*.085,.22);
+      const ankle=point(sign*.085,.05);
+
+      if(!setBoneWorldPositionFromRigLocal(rig,clavicle,point(sign*.045,.72))||
+         !setBoneWorldPositionFromRigLocal(rig,upperarm,shoulder)){
+        throw new Error('Could not position the athlete shoulder bones.');
+      }
+      const upperLength=new THREE.Vector3(...elbow).distanceTo(new THREE.Vector3(...shoulder));
+      const lowerLength=new THREE.Vector3(...wrist).distanceTo(new THREE.Vector3(...elbow));
+      if(!scaleBoneChildLength(lowerarm,upperLength)||
+         !alignBoneWithChildDirection(rig,upperarm,lowerarm,shoulder,elbow)||
+         !scaleBoneChildLength(hand,lowerLength)||
+         !alignBoneWithChildDirection(rig,lowerarm,hand,elbow,wrist)){
+        throw new Error('Could not align the uploaded athlete arm bones.');
+      }
+
+      if(!setBoneWorldPositionFromRigLocal(rig,thigh,hip)){
+        throw new Error('Could not position the athlete hip bones.');
+      }
+      const thighLength=new THREE.Vector3(...knee).distanceTo(new THREE.Vector3(...hip));
+      const calfLength=new THREE.Vector3(...ankle).distanceTo(new THREE.Vector3(...knee));
+      if(!scaleBoneChildLength(calf,thighLength)||
+         !alignBoneWithChildDirection(rig,thigh,calf,hip,knee)||
+         !scaleBoneChildLength(foot,calfLength)||
+         !alignBoneWithChildDirection(rig,calf,foot,knee,ankle)){
+        throw new Error('Could not align the uploaded athlete leg bones.');
+      }
+    }
+    rig.updateMatrixWorld(true);
+    skeleton.calculateInverses();
+    skeleton.update();
+    return {bones,originalInverses};
+  }catch(error){
+    for(const [name,snapshot] of bones){
+      const bone=rig.getObjectByName(name);
+      bone.position.copy(snapshot.position);
+      bone.quaternion.copy(snapshot.quaternion);
+      bone.scale.copy(snapshot.scale);
+      bone.updateMatrix();
+    }
+    rig.updateMatrixWorld(true);
+    skeleton.boneInverses=originalInverses;
+    skeleton.update();
+    console.warn('Could not prepare the uploaded athlete rest pose; using the original player rig.',error);
+    return null;
+  }
+}
+
+function restoreUploadedAthleteRestPose(rig,bindingMesh,snapshot) {
+  if(!snapshot)return;
+  for(const [name,pose] of snapshot.bones){
+    const bone=rig.getObjectByName(name);
+    if(!bone)continue;
+    bone.position.copy(pose.position);
+    bone.quaternion.copy(pose.quaternion);
+    bone.scale.copy(pose.scale);
+    bone.updateMatrix();
+  }
+  rig.updateMatrixWorld(true);
+  bindingMesh.skeleton.boneInverses=snapshot.originalInverses.map(matrix=>matrix.clone());
+  bindingMesh.skeleton.update();
+}
+
+function createSkinnedAthleteBody(rig,bindingMesh,look,minY,height,ownedGeometries,ownedMaterials) {
+  if(!playerAthleteScene||!bindingMesh?.skeleton)return false;
+  const restPose=prepareUploadedAthleteRestPose(rig,bindingMesh,minY,height);
+  if(!restPose)return false;
+  const parent=bindingMesh.parent;
+  const originalChildren=new Set(parent?.children??[]);
+  const originalGeometries=new Set(ownedGeometries);
+  const originalMaterials=new Set(ownedMaterials);
+  let bodyGroup=null,sourceGeometry=null,bodyMaterial=null;
+  try{
+    playerAthleteScene.updateMatrixWorld(true);
+    const sourceBounds=new THREE.Box3().setFromObject(playerAthleteScene);
+    const sourceSize=sourceBounds.getSize(new THREE.Vector3());
+    if(!Number.isFinite(sourceSize.y)||sourceSize.y<.1){
+      throw new Error('The uploaded athlete model has invalid dimensions.');
+    }
+    let sourceMesh=null;
+    playerAthleteScene.traverse(object=>{
+      if(!sourceMesh&&object.isMesh&&object.geometry?.attributes?.position)sourceMesh=object;
+    });
+    if(!sourceMesh)throw new Error('The uploaded athlete model contains no mesh.');
+
+    const scale=height/sourceSize.y;
+    const centerX=(sourceBounds.min.x+sourceBounds.max.x)*.5;
+    const centerZ=(sourceBounds.min.z+sourceBounds.max.z)*.5;
+    sourceGeometry=sourceMesh.geometry.clone();
+    const sourcePositions=sourceMesh.geometry.attributes.position;
+    const transformed=new Float32Array(sourcePositions.count*3);
+    const point=new THREE.Vector3();
+    for(let i=0;i<sourcePositions.count;i++){
+      point.fromBufferAttribute(sourcePositions,i).applyMatrix4(sourceMesh.matrixWorld);
+      transformed[i*3]=(point.x-centerX)*scale;
+      transformed[i*3+1]=minY+(point.y-sourceBounds.min.y)*scale;
+      transformed[i*3+2]=(point.z-centerZ)*scale;
+    }
+    sourceGeometry.setAttribute('position',new THREE.BufferAttribute(transformed,3));
+    sourceGeometry.computeVertexNormals();
+    sourceGeometry.computeBoundingBox();
+    sourceGeometry.computeBoundingSphere();
+
+    bodyMaterial=new THREE.MeshStandardMaterial({
+      color:look.skin,roughness:.82,metalness:0,side:THREE.DoubleSide
+    });
+    ownedMaterials.add(bodyMaterial);
+    bodyGroup=new THREE.Group();
+    bodyGroup.name='UploadedAthleteBody';
+    rig.add(bodyGroup);
+    const sourceBody=new THREE.Mesh(sourceGeometry,bodyMaterial);
+    sourceBody.name='UploadedAthleteSourceMesh';
+    sourceBody.castShadow=true;
+    sourceBody.receiveShadow=false;
+    sourceBody.frustumCulled=false;
+    bodyGroup.add(sourceBody);
+    rig.updateMatrixWorld(true);
+
+    const converted=skinGarmentGroup(
+      bodyGroup,bindingMesh,ownedGeometries,
+      position=>resolveAthleteSkinWeights(position,minY,height)
+    );
+    if(converted!==1)throw new Error('Could not bind the uploaded athlete mesh to the game skeleton.');
+    bodyGroup.removeFromParent();
+    sourceGeometry.dispose();
+    sourceGeometry=null;
+    return true;
+  }catch(error){
+    if(bodyGroup?.parent)bodyGroup.removeFromParent();
+    for(const child of [...(parent?.children??[])]){
+      if(!originalChildren.has(child))child.removeFromParent();
+    }
+    for(const geometry of [...ownedGeometries]){
+      if(!originalGeometries.has(geometry)){
+        geometry.dispose();
+        ownedGeometries.delete(geometry);
+      }
+    }
+    for(const material of [...ownedMaterials]){
+      if(!originalMaterials.has(material)){
+        material.dispose();
+        ownedMaterials.delete(material);
+      }
+    }
+    if(sourceGeometry)sourceGeometry.dispose();
+    restoreUploadedAthleteRestPose(rig,bindingMesh,restPose);
+    console.warn('Uploaded athlete skinning failed; using the original rigged player.',error);
+    return false;
+  }
+}
+
 function makeRiggedPlayer(playerData,isUser) {
   const look=playerLook(playerData);
   const rig=cloneSkinnedModel(playerBaseScene);
@@ -2024,10 +2265,13 @@ function makeRiggedPlayer(playerData,isUser) {
   const height=Math.max(1,size.y);
   // The source avatar is kept for its rig only; its one-piece body mesh is replaced by
   // joint-following segments below. The original bounds are measured before hiding it.
-  let rigBindingMesh=null;
+  let rigBindingMesh=null,baseBodyMesh=null;
   rig.traverse((object)=>{
-    if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))rigBindingMesh=object;
-    if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))object.visible=true;
+    if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name)){
+      rigBindingMesh=object;
+      baseBodyMesh=object;
+      object.visible=true;
+    }
     if(/Eyebrows|Eyes/i.test(object.name))object.visible=false;
   });
   const build={
@@ -2041,8 +2285,12 @@ function makeRiggedPlayer(playerData,isUser) {
   const playerHeight=look.height??(playerData.position==='C'?1.12:playerData.position==='PF'?1.06:1);
   rig.scale.set(build[0],build[1]*playerHeight,build[2]);
   rig.updateMatrixWorld(true);
-  // Preserve the original Quaternius skinned anatomy. Rebuilding the body from
-  // primitive cylinders and spheres made the athletes look segmented and toy-like.
+  // Keep the existing animation rig, but replace its visible body surface with
+  // the supplied basketball athlete. Failed skin binding safely keeps the base body.
+  const customBodyApplied=createSkinnedAthleteBody(
+    rig,rigBindingMesh,look,minY,height,ownedGeometries,ownedMaterials
+  );
+  if(customBodyApplied&&baseBodyMesh)baseBodyMesh.visible=false;
   const waistY=minY+height*.48;
   const chestY=minY+height*.68;
   const torsoBone=rig.getObjectByName('spine_02')||rig.getObjectByName('spine_01');
@@ -2334,7 +2582,9 @@ function makeRiggedPlayer(playerData,isUser) {
     const legSleeveTop=addOwnedMesh(calfBone,new THREE.TorusGeometry(.061,.008,5,16),accentMat,ownedGeometries,ownedMaterials);
     legSleeveTop.rotation.x=Math.PI/2;legSleeveTop.position.set(0,-.018,0);
   }
-  naturalizeRigArms(rig);
+  // Keep the uploaded model's hands-on-hips rest pose; only the original body
+  // needs the old arm-straightening correction.
+  if(!customBodyApplied)naturalizeRigArms(rig);
   const dribbleRest={},dribbleBones={};
   ['upperarm_l','lowerarm_l','hand_l','upperarm_r','lowerarm_r','hand_r',
    'spine_02','spine_03','pelvis','thigh_l','thigh_r','calf_l','calf_r','foot_l','foot_r'].forEach(name=>{
@@ -2356,7 +2606,7 @@ function makeRiggedPlayer(playerData,isUser) {
     data:playerData,look,group,rig,armL,armR,elbowL,elbowR,handL,handR,legL,legR,kneeL,kneeR,
     torso:rig.getObjectByName('spine_02'),head:headBone,shoeL:rig.getObjectByName('Shoe_l'),shoeR:rig.getObjectByName('Shoe_r'),
     shadow,mixer,animations,dribbleRest,dribbleBones,currentAnimation:'',currentAnimationAction:null,isRigged:true,
-    ownedGeometries,ownedMaterials,ownedTextures,
+    ownedGeometries,ownedMaterials,ownedTextures,isUploadedAthlete:customBodyApplied,
     isUser,x:0,z:0,vx:0,vz:0,vy:0,jumpHeight:0,onGround:true,stamina:100,moveX:0,moveZ:0,anim:0,jumpTime:0,
     dribbleHand:isUser?1:-1,action:'idle',actionTime:0,buffUntil:0,buffStat:'',buffAmount:0,
     signatureReady:true,signatureCooldown:0,stealCooldown:0,blockCooldown:0,skillCooldown:0,skillName:'',
@@ -2745,6 +2995,9 @@ async function startGame() {
   startButton.disabled=true;
   startButton.innerHTML='<span>선수 배치 중...</span><b>⌛</b>';
   try{
+    // Wait for both character assets before constructing a lineup, preventing
+    // a match from being created with a different model while loading.
+    await Promise.all([playerBasePromise,playerAthletePromise]);
     for(const player of matchPlayers){
       scene.remove(player.group);
       disposePlayer(player);

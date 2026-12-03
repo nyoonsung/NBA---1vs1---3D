@@ -80,11 +80,16 @@ test('rigged uniform set is lifted together and uses a clean front jersey mark',
   assert.ok(source.includes('jerseyMarks.front.position.set')===false);
 });
 
-test('rigged avatars keep the detailed skinned source body instead of a primitive mannequin replacement', async () => {
+test('uploaded athlete model is skinned to the existing gameplay skeleton with a safe fallback', async () => {
   const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
-  assert.ok(source.includes('const rig=cloneSkinnedModel(playerBaseScene);'));
-  assert.ok(source.includes('if(object.isSkinnedMesh&&/SuperHero_Male/i.test(object.name))object.visible=true;'));
-  assert.ok(source.includes('if(/Eyebrows|Eyes/i.test(object.name))object.visible=false;'));
+  assert.ok(source.includes("playerAthleteLoader.loadAsync('/assets/player-athlete.glb')"));
+  assert.ok(source.includes('await Promise.all([playerBasePromise,playerAthletePromise])'));
+  assert.ok(source.includes('createSkinnedAthleteBody('));
+  assert.ok(source.includes('const converted=skinGarmentGroup(\n      bodyGroup,bindingMesh,ownedGeometries'));
+  assert.ok(source.includes('resolveAthleteSkinWeights(position,minY,height)'));
+  assert.ok(source.includes('if(customBodyApplied&&baseBodyMesh)baseBodyMesh.visible=false;'));
+  assert.ok(source.includes('if(!customBodyApplied)naturalizeRigArms(rig);'));
+  assert.ok(source.includes('isUploadedAthlete:customBodyApplied'));
   assert.ok(!source.includes('createSegmentedRigBody(rig,bodySkinMat,ownedGeometries,ownedMaterials)'));
 });
 
@@ -111,4 +116,13 @@ test('jersey and shorts panels are skinned to the same avatar skeleton to preven
     'skinGarmentGroup(shortsGroup,rigBindingMesh,ownedGeometries,shortsSkinWeights)',
     'sourceMesh.visible=false'
   ]) assert.ok(source.includes(fragment),fragment);
+});
+
+test('the uploaded body geometry is converted into a new skinned mesh with computed normals',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  assert.ok(source.includes('sourceGeometry=sourceMesh.geometry.clone();'));
+  assert.ok(source.includes('sourceGeometry.computeVertexNormals();'));
+  assert.ok(source.includes('color:look.skin,roughness:.82,metalness:0,side:THREE.DoubleSide'));
+  assert.ok(source.includes('bodyGroup.removeFromParent();'));
+  assert.ok(source.includes('sourceGeometry.dispose();'));
 });
