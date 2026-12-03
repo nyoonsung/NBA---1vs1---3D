@@ -21,7 +21,9 @@ test('left and right upper arms follow the correct bent-arm chain',()=>{
 });
 test('forearms and hands follow the return path toward the hips',()=>{
   const wrist=resolveAthleteSkinWeights({x:.13,y:.49,z:0},0,1);
-  assert.ok(weight(wrist,'lowerarm_l')+weight(wrist,'hand_l')>.55);
+  assert.ok(weight(wrist,'lowerarm_l')+weight(wrist,'hand_l')>.70);
+  assert.ok(weight(wrist,'hand_l')>.45);
+  assert.ok(weight(wrist,'thigh_l')+weight(wrist,'calf_l')<.15);
   assert.equal(weight(wrist,'lowerarm_r')+weight(wrist,'hand_r'),0);
 });
 test('legs blend from hips through thighs, calves and feet',()=>{
