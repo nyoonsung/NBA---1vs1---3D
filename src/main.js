@@ -3484,7 +3484,7 @@ function releaseShot(type='jump') {
   const inPaintShot=isInPaintArea(user.x,user.z,hoopTarget);
   const timing=getShotTimingScore(power,inPaintShot);
   const defendingPlayers=selectedMode==='3v3'&&cpuTeam.length?cpuTeam:[cpu];
-  const defenderDist=findNearestPlayer(defendingPlayers,user).distance;
+  const defenderDist=findNearestPlayer(defendingPlayers,user,nearestPlayerScratch).distance;
   const contest=clamp((1.75-defenderDist)/1.75,0,1);
   const shotStat=getEffectiveStat(user,'shooting');
   const quality=clamp((shotStat/100)*.62+timing*.43-contest*.23+(type==='layup'?.12:0),.12,1);
@@ -3756,13 +3756,19 @@ function checkBall() {
   showToast('CHECK!','#ffbe74');return true;
 }
 
-function findNearestPlayer(players,point) {
+const nearestPlayerScratch={player:null,distance:Infinity};
+const cpuDefenseTargetScratch={x:0,z:0};
+function findNearestPlayer(players,point,result=nearestPlayerScratch) {
   let best=null,distance=Infinity;
   for(const player of players){
-    const d=Math.hypot(player.x-point.x,player.z-point.z);
-    if(d<distance){best=player;distance=d;}
+    if(!player||!Number.isFinite(player.x)||!Number.isFinite(player.z))continue;
+    const dx=player.x-point.x,dz=player.z-point.z;
+    const candidateDistance=Math.hypot(dx,dz);
+    if(candidateDistance<distance){best=player;distance=candidateDistance;}
   }
-  return {player:best,distance};
+  result.player=best;
+  result.distance=distance;
+  return result;
 }
 function startCpuDribble(name,direction=0) {
   if(cpu.aiMoveCooldown>game.clock||cpu.aiBurst)return false;
@@ -3833,6 +3839,10 @@ function launchCpuShot(type='jump',pressure=0) {
   game.aiShotCooldown=game.clock+clamp(3.1-(shooting-70)*.012+pressure*.7,2.25,4.2);
   setStatus('CONTEST THE SHOT','READ THE RELEASE · TIME YOUR BLOCK · G');
 }
+const cpuOffenseIntentScratch={
+  distanceToHoop:0,defenderDistance:0,shooting:75,drive:70,handle:70,dunk:60,
+  shotClock:12,openPassScore:-Infinity,threeVThree:false,dribbleReady:true
+};
 function cpuThink(dt) {
   if(!game.started||game.paused||game.finished||!user||!cpu)return;
   syncHoopTarget(game.carrier);
@@ -3847,7 +3857,7 @@ function cpuThink(dt) {
   let targetX=cpu.x,targetZ=cpu.z;
 
   if(userHasBall){
-    const spot=calculateCpuDefenseTarget(user,hoopTarget,.1);
+    const spot=calculateCpuDefenseTarget(user,hoopTarget,.1,cpuDefenseTargetScratch);
     targetX=spot.x;targetZ=spot.z;faceToward(cpu,user.x,user.z);
     const distance=Math.hypot(cpu.x-user.x,cpu.z-user.z);
     if(distance<1.02&&cpu.stealCooldown<game.clock&&Math.random()<dt*.3){
@@ -3861,27 +3871,32 @@ function cpuThink(dt) {
     }
   }else if(cpuHasBall){
     const defenders=userTeam.length?userTeam:[user];
-    const nearest=findNearestPlayer(defenders,cpu);
+    const nearest=findNearestPlayer(defenders,cpu,nearestPlayerScratch);
     const defenderDistance=nearest.distance;
     const distanceToHoop=Math.hypot(cpu.x-hoopTarget.x,cpu.z-hoopTarget.z);
     let bestPassPlayer=null,bestPassScore=-Infinity;
     if(selectedMode==='3v3'&&game.clock>=game.cpuPassCooldown){
       for(const teammate of cpuTeam){
         if(teammate===cpu)continue;
-        const score=scoreCpuPassTarget(teammate,defenders,{x:hoopTarget.x,z:hoopTarget.z});
+        const score=scoreCpuPassTarget(teammate,defenders,hoopTarget);
         if(score>bestPassScore){
           bestPassScore=score;
           bestPassPlayer=teammate;
         }
       }
     }
-    const intent=chooseCpuOffenseIntent({
-      distanceToHoop,defenderDistance,shooting:getEffectiveStat(cpu,'shooting'),
-      drive:getEffectiveStat(cpu,'drive'),handle:getEffectiveStat(cpu,'handle'),
-      dunk:getEffectiveStat(cpu,'dunk'),shotClock:game.shotClock,
-      openPassScore:bestPassScore,
-      threeVThree:selectedMode==='3v3',dribbleReady:cpu.aiMoveCooldown<=game.clock
-    });
+    const intentOptions=cpuOffenseIntentScratch;
+    intentOptions.distanceToHoop=distanceToHoop;
+    intentOptions.defenderDistance=defenderDistance;
+    intentOptions.shooting=getEffectiveStat(cpu,'shooting');
+    intentOptions.drive=getEffectiveStat(cpu,'drive');
+    intentOptions.handle=getEffectiveStat(cpu,'handle');
+    intentOptions.dunk=getEffectiveStat(cpu,'dunk');
+    intentOptions.shotClock=game.shotClock;
+    intentOptions.openPassScore=bestPassScore;
+    intentOptions.threeVThree=selectedMode==='3v3';
+    intentOptions.dribbleReady=cpu.aiMoveCooldown<=game.clock;
+    const intent=chooseCpuOffenseIntent(intentOptions);
     if(intent==='pass'&&bestPassPlayer&&game.clock>=game.cpuPassCooldown){
       game.cpuPassCooldown=game.clock+2.4;beginTeamPass('cpu',cpu,bestPassPlayer);return;
     }

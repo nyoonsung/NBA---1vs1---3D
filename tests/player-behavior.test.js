@@ -367,3 +367,15 @@ test('defensive matchups can reuse a caller-owned result object',()=>{
   assert.equal(updated,scratch);
   assert.equal(updated.player,second);
 });
+
+test('CPU defense targets can update a caller-owned vector without replacing it',()=>{
+  const handler={x:2,z:3,vx:.5,vz:-.2,dribbleHand:1};
+  const scratch={x:0,z:0};
+  const target=calculateCpuDefenseTarget(handler,{x:0,z:-6.35},.1,scratch);
+  assert.equal(target,scratch);
+  assert.ok(Number.isFinite(target.x)&&Number.isFinite(target.z));
+  handler.x=-2;
+  const second=calculateCpuDefenseTarget(handler,{x:0,z:-6.35},.1,scratch);
+  assert.equal(second,scratch);
+  assert.notEqual(second.x,2);
+});

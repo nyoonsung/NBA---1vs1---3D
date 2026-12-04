@@ -302,3 +302,19 @@ test('starting a fresh match resets CPU shot and block cooldowns tied to the old
   assert.ok(init.includes('game.passInterceptionAttempted=false;game.autoBlockAttempted=false'));
   assert.ok(init.includes('game.cpuPassCooldown=2.8'));
 });
+
+test('CPU tactical update reuses nearest-player, defense-target and intent option buffers',async()=>{
+  const source=await readFile(new URL('../src/main.js',import.meta.url),'utf8');
+  const cpuStart=source.indexOf('function cpuThink(dt)');
+  const cpuEnd=source.indexOf('const makeRotationTrack',cpuStart);
+  const cpu=source.slice(cpuStart,cpuEnd);
+  assert.ok(source.includes('const nearestPlayerScratch={player:null,distance:Infinity}'));
+  assert.ok(source.includes('const cpuDefenseTargetScratch={x:0,z:0}'));
+  assert.ok(source.includes('const cpuOffenseIntentScratch={'));
+  assert.ok(cpu.includes('findNearestPlayer(defenders,cpu,nearestPlayerScratch)'));
+  assert.ok(cpu.includes('calculateCpuDefenseTarget(user,hoopTarget,.1,cpuDefenseTargetScratch)'));
+  assert.ok(cpu.includes('const intentOptions=cpuOffenseIntentScratch'));
+  assert.ok(cpu.includes('scoreCpuPassTarget(teammate,defenders,hoopTarget)'));
+  assert.ok(!cpu.includes('chooseCpuOffenseIntent({'));
+  assert.ok(!cpu.includes('scoreCpuPassTarget(teammate,defenders,{'));
+});
