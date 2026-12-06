@@ -387,11 +387,9 @@ function renderSelectedCard() {
     '<div class="selected-level">레벨 <strong>' + level + '</strong><span> / 10</span></div>' +
     '<div class="level-track"><i style="width:' + (level * 10) + '%"></i></div>' +
     '<div class="selected-stats">' +
-      '<span>슛 <b>' + Math.min(120,player.stats.shooting + (level-1)*2) + '</b></span>' +
-      '<span>3점슛 <b>' + Math.min(120,player.stats.threePoint + (level-1)*2) + '</b></span>' +
+      '<span>슛 <b>' + Math.min(120,Math.max(player.stats.shooting,player.stats.threePoint) + (level-1)*2) + '</b></span>' +
       '<span>드리블 <b>' + Math.min(120,player.stats.handle + (level-1)*2) + '</b></span>' +
       '<span>속도 <b>' + Math.min(120,player.stats.speed + (level-1)*2) + '</b></span>' +
-      '<span>민첩 <b>' + Math.min(120,player.stats.agility + (level-1)*2) + '</b></span>' +
       '<span>수비 <b>' + Math.min(120,player.stats.defense + (level-1)*2) + '</b></span>' +
     '</div>' +
     '<div class="upgrade-cost">다음 강화 · ' + nextCost.toLocaleString() + ' 코인 + 훈련권 1개</div>';
