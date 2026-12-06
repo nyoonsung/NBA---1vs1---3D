@@ -18,6 +18,7 @@ import {
   calculateCpuDefenseTarget,isBlockInRange,chooseAttackLane,scoreCpuPassTarget,chooseCpuOffenseIntent,findPassInterceptor,chooseCpuDribbleMove,calculateOffBallSupportTarget,findBestBlocker,chooseDefensiveMark
 } from './player-behavior.js';
 import './style.css';
+import { OWNED_PLAYER_RARITY_ORDER, sortOwnedPlayers } from './player-collection.js';
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -25,7 +26,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 const rand = (min, max) => min + Math.random() * (max - min);
 const POSITION_LABELS = { PG:'포인트가드', SG:'슈팅가드', SF:'스몰포워드', PF:'파워포워드', C:'센터' };
 const TIER_LABELS = { SUPERSTAR:'슈퍼스타', 'ELITE / STAR':'올스타' };
-const RARITY_LABELS = { LEGEND:'전설', EPIC:'에픽', RARE:'레어' };
+const RARITY_LABELS = { LEGEND:'전설', EPIC:'에픽', RARE:'레어', COMMON:'커먼' };
 const STAT_LABELS = { shooting:'슛', handle:'드리블', speed:'속도', defense:'수비' };
 const positionLabel = (position) => POSITION_LABELS[position] || position;
 const tierLabel = (tier) => TIER_LABELS[tier] || tier;
@@ -236,7 +237,7 @@ const LEGENDARY_IDS = new Set([
   'lebron-james','kevin-durant','giannis-antetokounmpo','victor-wembanyama',
   'nikola-jokic','hakeem-olajuwon'
 ]);
-const rarityOf = (player) => LEGENDARY_IDS.has(player.id) ? 'LEGEND' : player.tier === 'SUPERSTAR' ? 'EPIC' : 'RARE';
+const rarityOf = (player) => LEGENDARY_IDS.has(player.id) ? 'LEGEND' : player.rarity === 'COMMON' ? 'COMMON' : player.tier === 'SUPERSTAR' ? 'EPIC' : 'RARE';
 const defaultSave = () => ({
   version: 1, coins: 2600, training: 4, wins: 0, matches: 0,
   owned: {
@@ -283,13 +284,10 @@ function persistPlayerSave() {
   }
 }
 function ownedPlayers() {
-  return Object.keys(playerSave.owned)
+  const players = Object.keys(playerSave.owned)
     .map(id => roster.find(player => player.id === id))
-    .filter(Boolean)
-    .sort((a,b) => {
-      const order = { LEGEND: 0, EPIC: 1, RARE: 2 };
-      return order[rarityOf(a)] - order[rarityOf(b)] || a.name.localeCompare(b.name);
-    });
+    .filter(Boolean);
+  return sortOwnedPlayers(players, rarityOf);
 }
 function progressPlayerData(base) {
   const record = playerSave.owned[base.id];
@@ -315,32 +313,40 @@ function rollPlayerFromPack() {
 function rarityStars(rarity) {
   return rarity === 'LEGEND' ? '★★★★★' : rarity === 'EPIC' ? '★★★★' : '★★★';
 }
-function refreshOwnedPlayerSelects() {
+function populateOwnedPlayerSelect(select, fallbackId = null) {
+  if (!select) return;
   const owned = ownedPlayers();
-  const previous = playerSelect.value;
-  playerSelect.innerHTML = '';
-  for (const player of owned) {
-    const option = document.createElement('option');
-    option.value = player.id;
-    option.textContent = player.name + ' · 레벨 ' + (playerSave.owned[player.id]?.level || 1);
-    playerSelect.appendChild(option);
-  }
-  playerSelect.value = owned.some(p => p.id === previous) ? previous : (playerSave.lineup[0] || owned[0]?.id);
-}
-function refreshTeamSlots() {
-  const slots = [ $('team-slot-1'), $('team-slot-2'), $('team-slot-3') ];
-  const owned = ownedPlayers();
-  slots.forEach((select,index) => {
-    if (!select) return;
-    const previous = playerSave.lineup[index] || STARTER_IDS[index];
-    select.innerHTML = '';
-    owned.forEach(player => {
+  const previous = select.value;
+  select.innerHTML = '';
+  for (const rarity of OWNED_PLAYER_RARITY_ORDER) {
+    const tierPlayers = owned.filter(player => rarityOf(player) === rarity);
+    if (!tierPlayers.length) continue;
+    const group = document.createElement('optgroup');
+    group.label = rarityLabel(rarity);
+    for (const player of tierPlayers) {
       const option = document.createElement('option');
       option.value = player.id;
       option.textContent = player.name + ' · 레벨 ' + (playerSave.owned[player.id]?.level || 1);
-      select.appendChild(option);
-    });
-    select.value = owned.some(p => p.id === previous) ? previous : (owned[index]?.id || owned[0]?.id);
+      group.appendChild(option);
+    }
+    select.appendChild(group);
+  }
+  const preferred = owned.some(player => player.id === previous)
+    ? previous
+    : owned.some(player => player.id === fallbackId)
+      ? fallbackId
+      : owned[0]?.id;
+  if (preferred) select.value = preferred;
+}
+function refreshOwnedPlayerSelects() {
+  populateOwnedPlayerSelect(playerSelect, playerSave.lineup[0]);
+}
+function refreshTeamSlots() {
+  const slots = [ $('team-slot-1'), $('team-slot-2'), $('team-slot-3') ];
+  slots.forEach((select,index) => {
+    if (!select) return;
+    const previous = playerSave.lineup[index] || STARTER_IDS[index];
+    populateOwnedPlayerSelect(select, previous);
   });
 }
 function renderPackResults() {
@@ -494,7 +500,7 @@ const fillRoster = (select, players = roster) => {
     select.appendChild(group);
   });
 };
-fillRoster(playerSelect, ownedPlayers());
+populateOwnedPlayerSelect(playerSelect, playerSave.lineup[0]);
 fillRoster(opponentSelect, roster);
 playerSelect.value = playerSave.lineup[0] || STARTER_IDS[0];
 opponentSelect.value = roster.find((p) => p.name === 'Kawhi Leonard').id;
