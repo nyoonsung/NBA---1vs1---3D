@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculatePlayerSeparation, calculateStaminaProfile, advancePlayerStamina } from '../src/player-movement.js';
+import { calculateSpecialDribbleMove, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculateAgilityMovementProfile, calculatePlayerSeparation, calculateStaminaProfile, advancePlayerStamina } from '../src/player-movement.js';
 
 const moves = ['cross','legs','behind','spin','inout','reverse'];
 
@@ -276,4 +276,21 @@ test('CPU and teammates use the same endurance model as the player',()=>{
   assert.ok(highEndurance.stamina>lowEndurance.stamina);
   assert.ok(highEndurance.speedScale>=lowEndurance.speedScale);
   assert.throws(()=>advancePlayerStamina(50,80,.1,true),TypeError);
+});
+
+
+test('agility improves acceleration and direction-change responsiveness without changing baseline players', () => {
+  assert.deepEqual(calculateAgilityMovementProfile(80), {
+    agility: 80,
+    responsivenessScale: 1
+  });
+  assert.deepEqual(calculateAgilityMovementProfile(120), {
+    agility: 120,
+    responsivenessScale: 1.2
+  });
+  assert.deepEqual(calculateAgilityMovementProfile(40), {
+    agility: 40,
+    responsivenessScale: .8
+  });
+  assert.throws(() => calculateAgilityMovementProfile(NaN), TypeError);
 });

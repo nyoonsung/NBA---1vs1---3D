@@ -273,7 +273,7 @@ export function getPlayerMotionProfile(name,position='PG',stats={}) {
   const base=MOTION_ARCHETYPES[style];
   const hash=hashName(name);
   const variation=((hash%7)-3)*.018;
-  const speed=clamp(stats.speed??75,40,100);
+  const speed=clamp(stats.speed??75,40,110);
   return {
     ...base,style,
     cadence:base.cadence*(1+variation),

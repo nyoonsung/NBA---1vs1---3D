@@ -367,3 +367,10 @@ test('defensive matchups can reuse a caller-owned result object',()=>{
   assert.equal(updated,scratch);
   assert.equal(updated.player,second);
 });
+
+
+test('elite speed ratings above 100 produce a visibly longer running stride',()=>{
+  const curryAt100=getPlayerMotionProfile('Stephen Curry','PG',{speed:100});
+  const curryAt105=getPlayerMotionProfile('Stephen Curry','PG',{speed:105});
+  assert.ok(curryAt105.stride>curryAt100.stride);
+});

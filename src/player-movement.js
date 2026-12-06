@@ -1,5 +1,18 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+/**
+ * Convert agility into acceleration and braking responsiveness.
+ * 80 is the neutral baseline; elite 120 agility is 20% more responsive.
+ */
+export function calculateAgilityMovementProfile(agilityStat=80) {
+  if(!Number.isFinite(agilityStat)) {
+    throw new TypeError('Agility stat must be a finite number');
+  }
+  const agility=clamp(agilityStat,40,120);
+  const responsivenessScale=clamp(1+(agility-80)*.005,.8,1.2);
+  return { agility, responsivenessScale };
+}
+
 const SPECIAL_DRIBBLE_DISTANCE_SCALE = 1.05;
 const SPECIAL_DRIBBLE_LATERAL_POWER = 1.2;
 const SPECIAL_DRIBBLE_DURATION_SCALE = .82;

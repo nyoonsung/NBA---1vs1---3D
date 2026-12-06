@@ -6,7 +6,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { BALL_PHYSICS, advanceBallFrame as simulateBallPhysicsFrame, calculatePassFlight, getOutOfBoundsRestartTeam, interpolatePassPosition, isTwoPointShot, solveBallisticVelocity } from './ball-physics.js';
-import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculateStaminaProfile, advancePlayerStamina } from './player-movement.js';
+import { calculateSpecialDribbleMove, resolvePlayerMovementInput, advanceMovementVelocity, evaluateMovementArc, calculateDriveBurstProfile, calculateAgilityMovementProfile, calculateStaminaProfile, advancePlayerStamina } from './player-movement.js';
 import { DEFAULT_KEY_BINDINGS, normalizeKeyBindings, isPauseShortcut } from './key-bindings.js';
 import { applyPlayerAppearance, getPlayerUniformPalette, getTeamBrand, getShotChargeDuration, getPlayerGearProfile } from './player-style.js';
 import { resolveAthleteSkinWeights } from './athlete-skinning.js';
@@ -145,16 +145,18 @@ const baseStats = {
 };
 const addRoster = (position, players) => {
   players.forEach(([name, tier, style, signature, boosts = {}]) => {
+    const stats = { ...baseStats[position], ...boosts };
+    stats.threePoint = Number.isFinite(boosts.threePoint) ? boosts.threePoint : stats.shooting;
+    stats.agility = Number.isFinite(boosts.agility) ? boosts.agility : 80;
     roster.push({
       id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
-      name, position, tier, style, signature,
-      stats: { ...baseStats[position], ...boosts }
+      name, position, tier, style, signature, stats
     });
   });
 };
 
 addRoster('PG', [
-  ['Stephen Curry','SUPERSTAR','3PT · HANDLE','LIMITLESS RANGE',{shooting:100,handle:98,speed:91,drive:76,defense:57}],
+  ['Stephen Curry','SUPERSTAR','3PT · HANDLE','LIMITLESS RANGE',{shooting:108,threePoint:120,handle:104,speed:105,agility:120,drive:90,stamina:94,defense:57}],
   ['Shai Gilgeous-Alexander','SUPERSTAR','MIDRANGE · DRIVE','SHIFTS & SCORES',{shooting:88,handle:96,speed:90,drive:97,defense:79}],
   ['Luka Dončić','SUPERSTAR','PASS · STEPBACK','LUKA MAGIC',{shooting:94,handle:94,speed:68,drive:90,strength:86}],
   ['Kyrie Irving','SUPERSTAR','HANDLE · FINISH','UNCLE DREW',{shooting:91,handle:100,speed:93,drive:96,dunk:63}],
@@ -386,8 +388,10 @@ function renderSelectedCard() {
     '<div class="level-track"><i style="width:' + (level * 10) + '%"></i></div>' +
     '<div class="selected-stats">' +
       '<span>슛 <b>' + Math.min(120,player.stats.shooting + (level-1)*2) + '</b></span>' +
+      '<span>3점슛 <b>' + Math.min(120,player.stats.threePoint + (level-1)*2) + '</b></span>' +
       '<span>드리블 <b>' + Math.min(120,player.stats.handle + (level-1)*2) + '</b></span>' +
       '<span>속도 <b>' + Math.min(120,player.stats.speed + (level-1)*2) + '</b></span>' +
+      '<span>민첩 <b>' + Math.min(120,player.stats.agility + (level-1)*2) + '</b></span>' +
       '<span>수비 <b>' + Math.min(120,player.stats.defense + (level-1)*2) + '</b></span>' +
     '</div>' +
     '<div class="upgrade-cost">다음 강화 · ' + nextCost.toLocaleString() + ' 코인 + 훈련권 1개</div>';
@@ -3312,7 +3316,8 @@ function moveSupportPlayer(player,targetX,targetZ,dt) {
   player.stamina=stamina.stamina;
   const maxSpeed=(player.data.stats.speed||70)/100*TEAMMATE_MOVE_SPEED*(sprinting?1.14:1)*stamina.speedScale;
   const targetVX=distance>.12?dx/distance*maxSpeed:0,targetVZ=distance>.12?dz/distance*maxSpeed:0;
-  const velocity=advanceMovementVelocity(player.vx||0,player.vz||0,targetVX,targetVZ,dt,20,27);
+  const agilityScale=getPlayerAgilityScale(player);
+  const velocity=advanceMovementVelocity(player.vx||0,player.vz||0,targetVX,targetVZ,dt,20*agilityScale,27*agilityScale);
   player.vx=velocity.x;player.vz=velocity.z;
   const speed=Math.hypot(player.vx,player.vz);
   player.isSprinting=sprinting&&speed>3.2;
@@ -3436,7 +3441,16 @@ function updateTeamAI(dt) {
 
 function getEffectiveStat(player,key) {
   const base=player.data.stats[key]??70;
-  return player.buffUntil>game.clock&&player.buffStat===key?Math.min(110,base+player.buffAmount):base;
+  return player.buffUntil>game.clock&&player.buffStat===key?Math.min(120,base+player.buffAmount):base;
+}
+function getEffectiveShotStat(player,isPerimeterShot=false) {
+  const baseShooting=getEffectiveStat(player,'shooting');
+  return isPerimeterShot
+    ?Math.max(baseShooting,getEffectiveStat(player,'threePoint'))
+    :baseShooting;
+}
+function getPlayerAgilityScale(player) {
+  return calculateAgilityMovementProfile(getEffectiveStat(player,'agility')).responsivenessScale;
 }
 function triggerSignature() {
   if(!game.started||game.paused||game.finished||game.pendingCheck||game.carrier!=='user'||game.ballState!=='held')return;
@@ -3492,7 +3506,8 @@ function releaseShot(type='jump') {
   const defendingPlayers=selectedMode==='3v3'&&cpuTeam.length?cpuTeam:[cpu];
   const defenderDist=findNearestPlayer(defendingPlayers,user).distance;
   const contest=clamp((1.75-defenderDist)/1.75,0,1);
-  const shotStat=getEffectiveStat(user,'shooting');
+  const perimeterShot=isTwoPointShot(user,hoopTarget.z-getAttackDirection('user')*.65);
+  const shotStat=getEffectiveShotStat(user,perimeterShot);
   const quality=clamp((shotStat/100)*.62+timing*.43-contest*.23+(type==='layup'?.12:0),.12,1);
   const accuracy=(1-quality)*.7;
   const aimErrorX=rand(-accuracy,accuracy)*.72;
@@ -3810,7 +3825,8 @@ function advanceCpuBurst(dt) {
 }
 function launchCpuShot(type='jump',pressure=0) {
   syncHoopTarget('cpu');
-  const shooting=getEffectiveStat(cpu,'shooting');
+  const perimeterShot=isTwoPointShot(cpu,hoopTarget.z-getAttackDirection('cpu')*.65);
+  const shooting=getEffectiveShotStat(cpu,perimeterShot);
   applyShotGatherPose(cpu,.9);
   cpu.group.updateWorldMatrix(true,true);
   const start=ballReleasePoint(cpu);
@@ -3945,7 +3961,8 @@ function cpuThink(dt) {
   cpu.stamina=cpuStamina.stamina;
   const max=cpu.data.stats.speed/100*CPU_MOVE_SPEED*defensePace*cpuStamina.speedScale;
   const targetVX=d>.025?dx/d*max:0,targetVZ=d>.025?dz/d*max:0;
-  const velocity=advanceMovementVelocity(cpu.vx||0,cpu.vz||0,targetVX,targetVZ,dt,23,29);
+  const agilityScale=getPlayerAgilityScale(cpu);
+  const velocity=advanceMovementVelocity(cpu.vx||0,cpu.vz||0,targetVX,targetVZ,dt,23*agilityScale,29*agilityScale);
   cpu.vx=velocity.x;cpu.vz=velocity.z;
   const currentSpeed=Math.hypot(cpu.vx,cpu.vz);
   if(currentSpeed>.015)setPlayerPosition(cpu,cpu.x+cpu.vx*dt,cpu.z+cpu.vz*dt);
@@ -4388,8 +4405,9 @@ function updateMovement(dt) {
       user.driveDuration=.32;
     }
   }
+  const agilityScale=getPlayerAgilityScale(user);
   const velocity=advanceMovementVelocity(user.vx||0,user.vz||0,targetVX,targetVZ,dt,
-    driveActive?29:22,30);
+    (driveActive?29:22)*agilityScale,30*agilityScale);
   user.vx=velocity.x;user.vz=velocity.z;
   const currentSpeed=Math.hypot(user.vx,user.vz);
   if(currentSpeed>.015)setPlayerPosition(user,user.x+user.vx*dt,user.z+user.vz*dt);
